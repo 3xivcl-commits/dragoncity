@@ -1,0 +1,91 @@
+// Le cœur du jeu : ce que donne le mélange de deux dragons. Fonctions pures.
+import { ELS, SPECIES, SPECIES_IDS, PRISM, TRAITS, TIER_POWER, ELEMENTS, key } from './data.js';
+
+// Part de chaque complexité (1, 2, 3 essences, prisme) selon le nombre d'essences réunies.
+const SIZE_SHARE = {
+  1: { 1: 1 },
+  2: { 1: .28, 2: .72 },
+  3: { 1: .06, 2: .5, 3: .44 },
+  4: { 2: .42, 3: .58 },
+  5: { 2: .28, 3: .72 },
+  6: { 2: .2, 3: .68, 4: .12 },
+};
+
+export const union = (a, b) => key([...SPECIES[a].els, ...SPECIES[b].els]);
+
+/** Chances de chaque espèce, triées. opts : { lab, catEl, catN, pity, found, daily } */
+export function odds(a, b, { lab = 1, catEl = null, catN = 0, pity = 0, found = {}, daily = null, first = false } = {}) {
+  const U = union(a, b), share = SIZE_SHARE[U.length], A = SPECIES[a].els, B = SPECIES[b].els;
+  const top = Math.max(...Object.keys(share).map(Number));
+  const groups = {};
+  for (const id of SPECIES_IDS) {
+    const s = SPECIES[id];
+    if (first && s.tier !== top) continue; // la première fusion donne toujours un mélange
+    if (!share[s.tier] || !s.els.every((e) => U.includes(e))) continue;
+    // Un alliage doit devoir quelque chose à chacun des parents.
+    if (s.tier > 1 && !(s.els.some((e) => A.includes(e)) && s.els.some((e) => B.includes(e)))) continue;
+    (groups[s.tier] ||= []).push(id);
+  }
+  const w = {};
+  for (const [tier, ids] of Object.entries(groups)) for (const id of ids) {
+    let x = share[tier] / ids.length;
+    if (+tier === top && top > 1) x *= 1 + .18 * (lab - 1);
+    if (id !== PRISM && catEl && U.includes(catEl) && id.includes(catEl)) x *= 1 + 1.2 * catN;
+    if (!found[id]) x *= 1 + .25 * pity;
+    if (id === daily) x *= 2;
+    w[id] = x;
+  }
+  const sum = Object.values(w).reduce((p, c) => p + c, 0);
+  return Object.entries(w).map(([id, x]) => ({ id, p: x / sum })).sort((p, q) => q.p - p.p);
+}
+
+export function pick(list, rnd) {
+  let x = rnd();
+  for (const o of list) if ((x -= o.p) < 0) return o.id;
+  return list[list.length - 1].id;
+}
+
+const TRAIT_IDS = Object.keys(TRAITS);
+export function newDragon(sp, rnd = Math.random, extra = {}) {
+  const gene = () => 1 + Math.floor(rnd() * 4);
+  return { sp, lv: 1, g: [gene(), gene(), gene()], trait: TRAIT_IDS[Math.floor(rnd() * TRAIT_IDS.length)], pearl: false, ...extra };
+}
+
+/** Le petit : espèce tirée selon les chances, gènes hérités avec mutations. */
+export function breed(a, b, opts, rnd = Math.random) {
+  const sp = pick(odds(a.sp, b.sp, opts), rnd);
+  const g = a.g.map((x, i) => {
+    const y = b.g[i], m = rnd();
+    const base = rnd() < .5 ? Math.max(x, y) : Math.round((x + y) / 2);
+    return Math.max(0, Math.min(10, base + (m < .06 ? 2 : m < .36 ? 1 : m > .92 ? -1 : 0)));
+  });
+  const t = rnd();
+  const trait = t < .4 ? a.trait : t < .8 ? b.trait : TRAIT_IDS[Math.floor(rnd() * TRAIT_IDS.length)];
+  return { sp, lv: 1, g, trait, pearl: rnd() < (a.pearl || b.pearl ? .15 : .04) };
+}
+
+export function stats(d) {
+  const s = SPECIES[d.sp], avg = (k) => s.els.reduce((p, e) => p + ELEMENTS[e][k], 0) / s.els.length;
+  const m = TIER_POWER[s.tier] * (1 + .13 * (d.lv - 1)) * (d.pearl ? 1.1 : 1);
+  const votes = {};
+  for (const e of s.els) votes[ELEMENTS[e].pref] = (votes[ELEMENTS[e].pref] || 0) + 1;
+  const best = Object.entries(votes).sort((x, y) => y[1] - x[1]);
+  const pref = best.length > 1 && best[0][1] === best[1][1] ? 'proche' : best[0][0];
+  return {
+    hp: Math.round(320 * avg('hp') * m * (1 + .05 * d.g[0]) * (d.trait === 'cuirasse' ? 1.2 : 1)),
+    dmg: Math.round(24 * avg('dmg') * m * (1 + .05 * d.g[1]) * (d.trait === 'feroce' ? 1.15 : 1)),
+    spd: 2.1 * avg('spd') * (1 + .04 * d.g[2]) * (d.trait === 'veloce' ? 1.25 : 1),
+    rng: avg('rng') * (d.trait === 'perçant' ? 1.25 : 1),
+    react: d.trait === 'alchimiste' ? 1.3 : 1,
+    pref,
+  };
+}
+export const power = (d) => { const s = stats(d); return Math.round(Math.sqrt(s.hp * s.dmg) * (.8 + s.spd / 10) / 2); };
+
+/** Mélange du jour : le même pour tout le monde à une date donnée. */
+export function dailySpecies(date = new Date()) {
+  const n = date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate();
+  const ids = SPECIES_IDS.filter((id) => SPECIES[id].tier === 2 || SPECIES[id].tier === 3);
+  return ids[(n * 17) % ids.length];
+}
+export { ELS };

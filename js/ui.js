@@ -1,0 +1,261 @@
+// Interface : HUD, panneaux, HUD de combat, écrans de fusion et de révélation.
+import { ELS, ELEMENTS, SPECIES, SPECIES_IDS, REACTIONS, TRAITS, BUILDINGS, STAGES, TIERS, PREFS, PRISM, key, reactionsOf } from './data.js';
+import * as G from './state.js';
+import { odds, stats, power, dailySpecies } from './fusion.js';
+import { drawDragon, drawEgg, drawBuilding, ICONS } from './art.js';
+import { reward, GAUGE, DURATION } from './battle.js';
+import { fmt, calm } from './world.js';
+
+const $ = (s) => document.querySelector(s);
+const SVG = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const I = {
+  gem: SVG('M12 1l7 9-7 13-7-13z'), fusion: SVG('M8 3a6 6 0 0 1 4 1.6A6 6 0 1 1 18 14a6.5 6.5 0 1 1-12 0A6 6 0 0 1 8 3zm4 6.500a3.500 3.500 0 0 0 0 5 3.500 3.500 0 0 0 0-5z'),
+  dragons: SVG('M2 4c6 0 8 3 10 7 2-4 4-7 10-7-2 3-2 5-1 8-3-1-5 0-6 3l-3 6-3-6c-1-3-3-4-6-3 1-3 1-5-1-8z'), book: SVG('M3 4c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2z'),
+  raid: SVG('M3 2l9 8 9-8-5 12 4 4-3 3-5-5-5 5-3-3 4-4z'), build: SVG('M13 2l9 7-3 4-3-2-9 11-4-3 9-11-3-2z'), sound: SVG('M3 9h4l6-5v16l-6-5H3zM16 8c3 2 3 6 0 8zM19 5c5 4 5 10 0 14l-1-2c3-3 3-7 0-10z'), mute: SVG('M3 9h4l6-5v16l-6-5H3zM16 9l5 6-1 1-5-6zM20 8l1 1-5 7-1-1z'),
+  star: SVG('M12 1l3.300 7 7.700 1-5.600 5.300 1.400 7.700L12 18.300 5.200 22l1.400-7.700L1 9l7.700-1z'), time: SVG('M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v5l4 2-1 2-5-3V7z'),
+};
+const eic = (e) => `<span class="el" style="background:${ELEMENTS[e].d}" title="${ELEMENTS[e].name}">${SVG(ICONS[e])}</span>`;
+const pips = (id) => `<span class="pips">${SPECIES[id].els.map(eic).join('')}</span>`;
+const dr = (sp, w = 88, h = 66, o = {}) => `<canvas class="dr" data-k="d" data-sp="${sp}" data-w="${w}" data-h="${h}" ${o.dark ? 'data-dark="1"' : ''} ${o.pearl ? 'data-pearl="1"' : ''} ${o.live ? 'data-live="1"' : ''}></canvas>`;
+const n = (x) => Math.floor(x).toLocaleString('fr-FR');
+const stars = (k) => `<span class="stars" aria-label="${k} étoiles sur 3">${[0, 1, 2].map((i) => `<span class="${i < k ? 'on' : ''}">${I.star}</span>`).join('')}</span>`;
+const pct = (p) => (p < .01 ? '<1' : Math.round(p * 100)) + ' %';
+const genes = (d) => `<div class="genes">${['Vigueur', 'Griffe', 'Allure'].map((g, i) => `<div class="gene"><span>${g}</span><span class="bar"><i style="width:${d.g[i] * 10}%"></i></span><span class="num">${d.g[i]}/10</span></div>`).join('')}</div>`;
+
+export class UI {
+  constructor(app) {
+    this.app = app; this.view = null; this.mix = { a: null, b: null, el: null, n: 0 }; this.pair = []; this.sel = 0; this.rend = '';
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+      app.sound('tap'); const [act, ...args] = b.dataset.act.split(':'); this[act]?.(...args);
+    });
+    addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (this.app.place) this.cancelPlace(); else if (!$('#overlay').hidden) { if (this.skippable) this.closeOverlay(); } else this.close(); });
+  }
+  get S() { return this.app.S; }
+
+  // ---------- HUD ----------
+  hud() {
+    const S = this.S, q = G.QUESTS[S.quest], ready = S.eggs.filter((e) => e.until <= Date.now()).length;
+    const pend = ELS.some((e) => S.pend[e] >= 4) || S.buildings.some((b) => b.pend >= 20);
+    let h = `<div class="top"><div class="chipbar num"><span title="Éclats" style="color:#ffd45e">${I.gem}${n(S.eclats)}</span>${ELS.map((e) => `<span title="${ELEMENTS[e].name}"><span class="el" style="background:${ELEMENTS[e].c};width:21px;height:21px">${SVG(ICONS[e])}</span>${n(S.ess[e])}</span>`).join('')}</div>`;
+    if (q) { const [a, b] = q.p(S), ok = a >= b; h += `<button class="quest ${ok ? 'done' : ''}" data-act="quest"><span>${q.t}</span><small>${ok ? `Récupérer ${n(q.e)} éclats` : `${Math.min(a, b)} sur ${b}, récompense ${n(q.e)}`}</small></button>`; }
+    h += `<button class="sq" data-act="mute" aria-label="${S.mute ? 'Activer' : 'Couper'} le son">${S.mute ? I.mute : I.sound}</button></div>`;
+    if (this.app.place) h += `<div class="mid"><button class="btn red" data-act="cancelPlace">Annuler le placement</button></div>`;
+    else {
+      h += `<div class="mid">${pend ? `<button class="btn" data-act="collect">${I.gem}Tout récolter</button>` : ''}</div><nav class="dock">
+      <button data-act="open:dragons">${I.dragons}Dragons</button><button data-act="open:grimoire">${I.book}Grimoire</button>
+      <button class="main" data-act="open:fusion">${I.fusion}Creuset${ready ? `<span class="dot">${ready}</span>` : ''}</button>
+      <button data-act="open:raid">${I.raid}Raids</button><button data-act="open:build">${I.build}Bâtir</button></nav>`;
+    }
+    if (h !== this.rend) { this.rend = h; $('#hud').innerHTML = h; }
+  }
+  quest() {
+    const q = G.claim(this.S);
+    if (q) { this.toast(`${q.t} : +${n(q.e)} éclats`); this.app.sound('coin'); this.app.save(); return this.hud(); }
+    const go = G.QUESTS[this.S.quest].go; if (BUILDINGS[go]) { const b = this.S.buildings.find((x) => x.type === go); return this.open('building', b.id); } this.open(go);
+  }
+  mute() { this.S.mute = !this.S.mute; this.app.applyMute(); this.hud(); }
+  collect() { this.app.collect(); }
+  cancelPlace() { this.app.place = null; this.hud(); }
+  toast(t) { const d = document.createElement('div'); d.textContent = t; $('#toasts').append(d); setTimeout(() => d.remove(), 2800); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); }
+  no(err) { this.toast(err); this.app.sound('no'); }
+
+  // ---------- Panneaux ----------
+  open(name, arg) { this.view = { name, arg }; $('#panel').hidden = false; this.draw(true); }
+  close() { this.view = null; $('#panel').hidden = true; }
+  draw(top) {
+    if (!this.view) return;
+    const el = $('#panel'), old = el.querySelector('.body')?.scrollTop || 0, r = this['v_' + this.view.name](this.view.arg);
+    if (!r) return this.close();
+    el.innerHTML = `<header><h2>${r.t}</h2><button data-act="close" aria-label="Fermer">×</button></header><div class="body">${r.b}</div>${r.f ? `<div class="foot">${r.f}</div>` : ''}`;
+    el.setAttribute('aria-label', r.t); if (!top) el.querySelector('.body').scrollTop = old;
+    this.paint(el);
+  }
+  paint(root, t = 1.2, only = false) {
+    for (const c of root.querySelectorAll(only ? 'canvas[data-live]' : 'canvas[data-k]')) {
+      const w = +c.dataset.w, h = +c.dataset.h, r = Math.min(2, devicePixelRatio || 1);
+      if (c.width !== w * r) { c.width = w * r; c.height = h * r; c.style.width = w + 'px'; } const x = c.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
+      if (c.dataset.k === 'd') { const T = SPECIES[c.dataset.sp].tier, s = Math.min(w / 172, h / 126) * [0, 1.35, 1.14, .98, .82][T]; x.translate(w * (.5 + .035 * T), h * .93); x.scale(s, s); drawDragon(x, c.dataset.sp, t, { dark: !!c.dataset.dark, pearl: !!c.dataset.pearl }); }
+      else if (c.dataset.k === 'e') { x.translate(w / 2, h - 5); x.scale(h / 68, h / 68); drawEgg(x, c.dataset.sp, t, !!c.dataset.ready); }
+      else { x.translate(w / 2, h * .84); x.scale(h / 84, h / 84); drawBuilding(x, c.dataset.sp, +c.dataset.lv || 1, t); }
+    }
+  }
+  live(t) { if (this.view) this.paint($('#panel'), t, true); if (!$('#overlay').hidden) this.paint($('#overlay'), t, true); }
+  /** Chaque seconde : compte à rebours, et nouveau dessin si une échéance est passée. */
+  second() {
+    this.hud(); if (!this.view) return; let redo = false; const now = Date.now();
+    for (const e of $('#panel').querySelectorAll('[data-until]')) { const l = +e.dataset.until - now; if (l <= 0) redo = true; else e.textContent = fmt(l); }
+    if (redo) this.draw();
+  }
+
+  card(d, o = {}) {
+    const rest = d.rest > Date.now();
+    return `<button class="card ${o.on ? 'on' : ''} ${o.off || (o.rest && rest) ? 'off' : ''}" data-act="${o.act}:${d.id}" aria-pressed="${!!o.on}">${dr(d.sp, 88, 62, { pearl: d.pearl })}<span>${SPECIES[d.sp].name}</span>${pips(d.sp)}<small>${o.rest && rest ? `repos <span data-until="${d.rest}">${fmt(d.rest - Date.now())}</span>` : `niv. ${d.lv}, force ${power(d)}`}</small></button>`;
+  }
+  sorted() { return [...this.S.dragons].sort((a, b) => power(b) - power(a)); }
+  D(id) { return this.S.dragons.find((d) => d.id === +id); }
+
+  v_fusion() {
+    const S = this.S, m = this.mix, a = m.a && this.D(m.a), b = m.b && this.D(m.b), now = Date.now(), daily = dailySpecies(), lab = G.lvOf(S, 'creuset');
+    if (!a) m.a = null; if (!b) m.b = null;
+    const slot = (d, k) => `<button class="slot ${d ? 'on' : ''}" data-act="unslot:${k}">${d ? dr(d.sp, 120, 88, { live: 1, pearl: d.pearl }) + SPECIES[d.sp].name + pips(d.sp) : 'Choisis un dragon'}</button>`;
+    let h = `<div class="mixer">${slot(a, 'a')}<div class="plus">+</div>${slot(b, 'b')}</div>`;
+    if (S.eggs.length) h += `<div class="eggs">${S.eggs.map((e) => { const ok = e.until <= now; return `<div class="egg"><canvas class="dr" data-k="e" data-sp="${e.d.sp}" data-w="60" data-h="62" ${ok ? 'data-ready="1" data-live="1"' : ''}></canvas>${ok ? `<button class="btn" data-act="hatch:${e.id}">Éclore</button>` : `<span class="num" data-until="${e.until}">${fmt(e.until - now)}</span>`}</div>`; }).join('')}</div>`;
+    let f = '';
+    if (a && b) {
+      const U = key([...SPECIES[a.sp].els, ...SPECIES[b.sp].els]);
+      if (!U.includes(m.el)) { m.el = null; m.n = 0; }
+      const list = odds(a.sp, b.sp, G.fuseOpts(S, m.el, m.n)), fresh = list.filter((o) => !S.found[o.id]).reduce((p, o) => p + o.p, 0), cross = [];
+      for (const x of SPECIES[a.sp].els) for (const y of SPECIES[b.sp].els) { const k = key([x, y]); if (x !== y && !cross.includes(k)) cross.push(k); }
+      if (cross.length) h += `<div class="reacts">${cross.map((k) => `<span class="tag">${pips(k)} ${REACTIONS[k].name}</span>`).join('')}</div>`;
+      h += `<div class="row sp"><h3>Ce que le creuset peut donner</h3><span class="tag">${pct(fresh)} d'inédit</span></div><div class="odds">${list.slice(0, 9).map((o) => { const k = S.found[o.id]; return `<div class="odd">${dr(o.id, 46, 36, { dark: !k })}<div>${k ? SPECIES[o.id].name : 'Espèce inconnue'} ${k ? '' : pips(o.id)}${o.id === daily ? ' <span class="tag" style="background:var(--sun)">du jour</span>' : ''}<div class="bar"><i style="width:${o.p * 100}%"></i></div></div><span class="num">${pct(o.p)}</span></div>`; }).join('')}</div>${list.length > 9 ? `<p class="muted">Et ${list.length - 9} autres issues plus rares.</p>` : ''}`;
+      const max = Math.min(3, lab);
+      if (U.length > 1) h += `<div><h3>Catalyseur</h3><p class="muted">Verse une essence pour attirer les espèces qui la portent : ${G.CAT_COST} par dose, ${max} dose${max > 1 ? 's' : ''} au plus. Touche encore pour augmenter.</p></div><div class="cats">${[...U].map((e) => `<button class="${m.el === e ? 'on' : ''}" data-act="cat:${e}">${eic(e)}${ELEMENTS[e].name}${m.el === e ? ` ×${m.n}` : ''}</button>`).join('')}</div>`;
+      if (S.pity) h += `<p class="muted">Instinct ${S.pity} : après ${S.pity} fusion${S.pity > 1 ? 's' : ''} sans découverte, l'inédit devient plus probable.</p>`;
+      const why = G.fuseBlock(S, a, b) || (m.n && S.ess[m.el] < m.n * G.CAT_COST ? `Pas assez d'essence de ${ELEMENTS[m.el].name}.` : '');
+      f = `${why ? `<span class="why">${why}</span>` : ''}<button class="btn red big" data-act="fuse" ${why ? 'disabled' : ''}>Fusionner, ${G.fuseCost(a, b)} ${I.gem}</button>`;
+    } else h += `<p class="muted">Réunis deux dragons : leurs essences se combinent et leurs gènes se transmettent. Les parents ne disparaissent pas, ils se reposent. Mélange du jour, deux fois plus probable : <b>${S.found[daily] ? SPECIES[daily].name : 'espèce inconnue'}</b> ${pips(daily)}</p>`;
+    h += `<h3>Tes dragons (${S.dragons.length + S.eggs.length} sur ${G.housing(S)} places)</h3><div class="grid">${this.sorted().map((d) => this.card(d, { act: 'slot', on: d.id === m.a || d.id === m.b, rest: 1 })).join('')}</div>`;
+    return { t: 'Le creuset', b: h, f };
+  }
+  slot(id) { const m = this.mix; id = +id; if (m.a === id) m.a = null; else if (m.b === id) m.b = null; else if (!m.a) m.a = id; else m.b = id; this.draw(); if (m.a && m.b) $('#panel .body').scrollTop = 0; }
+  unslot(k) { this.mix[k] = null; this.draw(); }
+  cat(e) { const m = this.mix, max = Math.min(3, G.lvOf(this.S, 'creuset')); if (m.el !== e) { m.el = e; m.n = 1; } else if (++m.n > max) { m.el = null; m.n = 0; } this.draw(); }
+  fuse() {
+    const S = this.S, a = this.D(this.mix.a), b = this.D(this.mix.b), r = G.fuse(S, a, b, this.mix.el, this.mix.n);
+    if (r.err) return this.no(r.err);
+    this.app.save(); this.app.sound('fuse'); navigator.vibrate?.(60); this.mix.el = null; this.mix.n = 0; this.fuseShow(a, b, r.egg);
+  }
+  fuseShow(a, b, egg) {
+    const o = $('#overlay'); o.hidden = false; this.skippable = false; const w = Math.min(480, innerWidth - 40), h = Math.min(400, innerHeight - 190);
+    o.innerHTML = `<div class="in"><canvas style="width:${w}px;height:${h}px"></canvas><div class="fin" style="min-height:120px"></div></div>`;
+    const c = o.querySelector('canvas'), x = c.getContext('2d'); c.width = w * 2; c.height = h * 2;
+    const T = calm ? .3 : 2.3, t0 = performance.now(), ea = SPECIES[a.sp].els, eb = SPECIES[b.sp].els; let fin = false;
+    const loop = () => {
+      if (!c.isConnected) return; const t = (performance.now() - t0) / 1e3, u = Math.min(1, t / T); x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, w, h);
+      const gl = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .5); gl.addColorStop(0, `rgba(255,190,90,${.15 + u * .5})`); gl.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = gl; x.fillRect(0, 0, w, h);
+      if (u < 1) {
+        for (const [d, sgn] of [[a, -1], [b, 1]]) { x.save(); x.globalAlpha = Math.max(0, 1 - u * 1.5); x.translate(w / 2 + sgn * w * .29 * (1 - u * u), h * .66); x.scale(-sgn * w / 480, w / 480); drawDragon(x, d.sp, t * 2, { fly: true, pearl: d.pearl }); x.restore(); }
+        for (let i = 0; i < 90; i++) { const L = i % 2 ? ea : eb, E = ELEMENTS[L[(i >> 1) % L.length]], ph = i * 2.4 + t * (3 + u * 9), R = w * .42 * (1 - u) ** .8 * (.5 + (i % 7) / 12) + 5; x.fillStyle = i % 3 ? E.c : E.l; x.globalAlpha = Math.min(1, u * 3); x.beginPath(); x.arc(w / 2 + Math.cos(ph) * R, h / 2 + Math.sin(ph) * R * .7, 3 + (i % 4) * 1.6, 0, 7); x.fill(); } x.globalAlpha = 1;
+      } else {
+        const p = Math.min(1, (t - T) * 3); x.save(); x.translate(w / 2, h * .8); x.scale(3.4 * p * h / 400, 3.4 * p * h / 400); drawEgg(x, egg.d.sp, t); x.restore();
+        const fl = Math.max(0, 1 - (t - T) * 2.5); if (fl && !calm) { x.fillStyle = `rgba(255,255,255,${fl * .8})`; x.fillRect(0, 0, w, h); }
+        if (!fin) { fin = true; this.skippable = true; o.querySelector('.fin').innerHTML = `<h2>Un œuf !</h2><p class="muted" style="margin:8px 0 14px">Il mûrit au couvoir pendant ${fmt(egg.total)}. Sa coquille donne déjà des indices.</p><button class="btn" data-act="closeOverlay">Au couvoir</button>`; }
+      }
+      requestAnimationFrame(loop);
+    }; loop();
+  }
+  closeOverlay() { $('#overlay').hidden = true; $('#overlay').innerHTML = ''; if (this.view) this.draw(true); }
+  hatch(id) {
+    const r = G.hatch(this.S, +id); if (r.err) return this.no(r.err); this.app.save(); this.app.sound('hatch'); navigator.vibrate?.([30, 40, 80]);
+    const d = r.d, s = SPECIES[d.sp], o = $('#overlay'); o.hidden = false; this.skippable = true;
+    o.innerHTML = `<div class="in">${dr(d.sp, Math.min(360, innerWidth - 40), 260, { live: 1, pearl: d.pearl })}<h2>${s.name}</h2><div class="row" style="justify-content:center">${r.isNew ? `<span class="tag" style="background:var(--sun)">Nouvelle espèce, +${80 * s.tier ** 2} éclats</span>` : ''}${r.daily ? '<span class="tag" style="background:var(--sun)">Mélange du jour, +400 éclats</span>' : ''}${d.pearl ? '<span class="tag">Nacré, +10 % partout</span>' : ''}<span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">${TRAITS[d.trait].name}</span></div><p class="muted">${s.txt}</p>${genes(d)}<div class="row" style="justify-content:center"><button class="btn alt" data-act="closeOverlay">Fermer</button><button class="btn" data-act="mixWith:${d.id}">Fusionner avec lui</button></div></div>`;
+    this.paint(o); this.hud();
+  }
+  mixWith(id) { this.mix = { a: +id, b: null, el: null, n: 0 }; $('#overlay').hidden = true; this.open('fusion'); }
+
+  v_dragons() { return { t: 'Tes dragons', b: `<p class="muted">${this.S.dragons.length} dragons pour ${G.housing(this.S)} places. Chacun produit les essences qu'il porte.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: 'open:dragon' })).join('')}</div>` }; }
+  v_dragon(id) {
+    const d = this.D(id); if (!d) return null; const s = SPECIES[d.sp], st = stats(d), c = G.feedCost(d), full = d.lv >= G.MAX_DLV;
+    return { t: s.name, b: `<div class="hero">${dr(d.sp, 280, 200, { live: 1, pearl: d.pearl })}</div><p>${s.txt}</p><div class="reacts"><span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">Niveau ${d.lv}</span>${d.pearl ? '<span class="tag">Nacré</span>' : ''}<span class="tag">Vie ${st.hp}</span><span class="tag">Dégâts ${st.dmg}</span></div>
+      <p><b>${TRAITS[d.trait].name}</b> : ${TRAITS[d.trait].txt.toLowerCase()}. En raid, il vise ${PREFS[st.pref]}.</p><h3>Gènes transmissibles</h3>${genes(d)}
+      ${s.tier > 1 ? `<h3>Réactions en combat</h3><div>${reactionsOf(d.sp).slice(0, s.tier === 4 ? 15 : 3).map((r) => `<p><b>${REACTIONS[r].name}</b> : <span class="muted">${REACTIONS[r].txt}</span></p>`).join('')}</div>` : '<p class="muted">Un pur marque sa cible de son essence. Une autre essence par-dessus déclenche la réaction.</p>'}
+      <div class="row"><button class="btn alt" data-act="mixWith:${d.id}">Au creuset</button><button class="btn alt" data-act="release:${d.id}">Libérer contre des essences</button></div>`,
+      f: `<button class="btn big" data-act="feed:${d.id}" ${full ? 'disabled' : ''}>${full ? 'Niveau maximal' : `Nourrir : ${n(c.e)} ${I.gem} et ${c.s} ${pips(d.sp)}`}</button>` };
+  }
+  feed(id) { const r = G.feed(this.S, this.D(id)); if (r.err) return this.no(r.err); this.app.sound('coin'); this.app.save(); this.draw(); this.hud(); }
+  release(id) {
+    if (this.sure !== id) { this.sure = id; setTimeout(() => { this.sure = null; }, 3500); return this.toast('Touche encore pour le libérer définitivement.'); }
+    const r = G.release(this.S, this.D(id)); if (r.err) return this.no(r.err); this.app.save(); this.open('dragons');
+  }
+
+  v_grimoire() {
+    const S = this.S, k = SPECIES_IDS.filter((i) => S.found[i]).length;
+    const sec = [1, 2, 3, 4].map((T) => { const ids = SPECIES_IDS.filter((i) => SPECIES[i].tier === T); return `<div class="row sp"><h3>${['', 'Purs', 'Alliages', 'Trinités', 'Prisme'][T]}</h3><span class="muted">${ids.filter((i) => S.found[i]).length} sur ${ids.length}</span></div><div class="grid">${ids.map((i) => `<button class="card" data-act="open:species:${i}">${dr(i, 88, 62, { dark: !S.found[i] })}<span>${S.found[i] ? SPECIES[i].name : 'Inconnu'}</span>${pips(i)}</button>`).join('')}</div>`; }).join('');
+    return { t: `Grimoire, ${k} sur ${SPECIES_IDS.length}`, b: `${sec}<h3>Table des réactions</h3><p class="muted">La même table sert au creuset et au combat.</p><div>${Object.entries(REACTIONS).map(([r, R]) => `<p style="padding:5px 0">${pips(r)} <b>${R.name}</b> : <span class="muted">${R.txt}</span></p>`).join('')}</div>` };
+  }
+  v_species(id) {
+    const s = SPECIES[id], S = this.S, ok = S.found[id], best = [];
+    const own = [...new Set(S.dragons.map((d) => d.sp))];
+    own.forEach((a, i) => own.slice(i).forEach((b) => { if (a === b && S.dragons.filter((d) => d.sp === a).length < 2) return; const o = odds(a, b, G.fuseOpts(S, null, 0)).find((x) => x.id === id); if (o) best.push([a, b, o.p]); })); best.sort((x, y) => y[2] - x[2]);
+    const src = id.length === 1 && STAGES.findIndex((x) => x.gift === id);
+    return { t: ok ? s.name : 'Espèce inconnue', b: `<div class="hero">${dr(id, 280, 200, { dark: !ok, live: 1 })}</div><div><span class="tag">${TIERS[s.tier]} ${pips(id)}</span></div><p>${ok ? s.txt : id === PRISM ? 'Le premier dragon portait les six essences. Fusionne deux dragons qui, à eux deux, les réunissent toutes.' : 'Réunis ces essences au creuset pour le faire naître.'}</p><h3>Tes meilleurs couples</h3>${best.length ? best.slice(0, 4).map(([a, b, p]) => `<button class="stage" style="grid-template-columns:62px 62px minmax(0,1fr)" data-act="pairUp:${a}:${b}">${dr(a, 62, 46)}${dr(b, 62, 46)}<span>${SPECIES[a].name} + ${SPECIES[b].name}<br><small>${pct(p)} de chances</small></span></button>`).join('') : `<p class="muted">${src >= 0 && src !== false ? `Son œuf se gagne au raid ${src + 1}, ${STAGES[src].name}.` : 'Il te manque une essence. Les raids en offrent de nouvelles.'}</p>`}`, f: `<button class="btn alt" data-act="open:grimoire">Retour au grimoire</button>` };
+  }
+  pairUp(a, b) { const x = this.S.dragons.filter((d) => d.sp === a).sort((p, q) => p.rest - q.rest)[0], y = this.S.dragons.filter((d) => d.sp === b && d !== x).sort((p, q) => p.rest - q.rest)[0]; this.mix = { a: x.id, b: y.id, el: null, n: 0 }; this.open('fusion'); }
+
+  v_build() {
+    const S = this.S;
+    return { t: 'Bâtir', b: `<p class="muted">Maçons libres : ${G.BUILDERS - G.busy(S)} sur ${G.BUILDERS}. Le Cœur de caldeira débloque davantage de bâtiments.</p>` + ['nid', 'puits', 'perchoir', 'obelisque', 'coffre'].map((t) => { const c = G.count(S, t), m = G.maxCount(S, t), cost = G.upCost(t, 0); return `<div class="line"><canvas class="dr" data-k="b" data-sp="${t}" data-w="78" data-h="76"></canvas><div><b class="n">${BUILDINGS[t].name}, ${c} sur ${m}</b><p>${BUILDINGS[t].txt}</p></div><button class="btn" data-act="place:${t}" ${c >= m || S.eclats < cost || G.busy(S) >= G.BUILDERS ? 'disabled' : ''}>${n(cost)} ${I.gem}</button></div>`; }).join('') };
+  }
+  place(t) { this.close(); this.app.place = { type: t }; this.toast('Touche une colonne libre pour bâtir.'); this.hud(); }
+  move(id) { this.close(); this.app.place = { id: +id }; this.toast('Touche la colonne de destination.'); this.hud(); }
+
+  v_building(id) {
+    const S = this.S, b = S.buildings.find((x) => x.id === +id); if (!b) return null; const B = BUILDINGS[b.type], why = G.upgradeBlock(S, b);
+    let x = '';
+    if (b.type === 'puits') x = `<p>Production : ${n(G.wellRate(b))} éclats par minute. En réserve : ${n(b.pend)} sur ${n(G.wellCap(b))}.</p>`;
+    if (b.type === 'coffre') x = `<p>Réserve totale : ${n(G.capE(S))} éclats, ${n(G.capS(S))} de chaque essence. Elle grandit aussi avec le Cœur.</p>`;
+    if (b.type === 'nid') x = `<p>${S.dragons.length} dragons pour ${G.housing(S)} places en tout.</p>`;
+    if (b.type === 'coeur') x = `<p>Escouade de raid : ${G.teamSize(S)} dragons.</p>`;
+    if (b.type === 'creuset' || b.type === 'couvoir') x = '<div><button class="btn red" data-act="open:fusion">Ouvrir le creuset</button></div>';
+    if (b.type === 'perchoir') x = `<h3>Gardien</h3><p class="muted">Ses essences et ses réactions deviennent celles de la tour. Un gardien ne part pas en raid. Touche-le pour le retirer.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: `guard:${b.id}`, on: b.guard === d.id, off: b.guard !== d.id && G.guards(S).has(d.id) })).join('')}</div>`;
+    return { t: `${B.name}, niveau ${b.lv}`, b: `<div class="hero"><canvas class="dr" data-k="b" data-sp="${b.type}" data-lv="${b.lv}" data-w="220" data-h="160" data-live="1"></canvas></div><p>${B.txt}</p>${x}<div class="row"><button class="btn alt" data-act="move:${b.id}">Déplacer</button></div>`,
+      f: b.until ? `<span>Travaux : <b data-until="${b.until}">${fmt(b.until - Date.now())}</b></span>` : `${why ? `<span class="why">${why}</span>` : ''}${b.lv < 6 ? `<button class="btn big" data-act="up:${b.id}" ${why ? 'disabled' : ''}>Niveau ${b.lv + 1} : ${n(G.upCost(b.type, b.lv))} ${I.gem}, ${fmt(G.upTime(b.type, b.lv))}</button>` : ''}` };
+  }
+  up(id) { const r = G.upgrade(this.S, this.S.buildings.find((b) => b.id === +id)); if (r.err) return this.no(r.err); this.app.sound('build'); this.app.save(); this.close(); this.hud(); }
+  guard(bid, id) { const b = this.S.buildings.find((x) => x.id === +bid); G.setGuard(this.S, b, b.guard === +id ? null : +id); this.app.save(); this.draw(); this.hud(); }
+
+  // ---------- Raids ----------
+  team() {
+    const S = this.S, g = G.guards(S), ok = this.sorted().filter((d) => !g.has(d.id)); let t = S.team.filter((id) => ok.some((d) => d.id === id)).slice(0, G.teamSize(S));
+    if (!t.length) t = ok.slice(0, G.teamSize(S)).map((d) => d.id); S.team = t; return t.map((id) => this.D(id));
+  }
+  v_raid() {
+    const S = this.S, team = this.team(), g = G.guards(S), wait = S.nextInc > Date.now(), next = S.stars.findIndex((x) => !x), lvl = S.held;
+    const st = STAGES.map((s, i) => { const lock = i > 0 && !S.stars[i - 1], r = reward(i); return `<button class="stage ${i === next ? 'next' : ''}" data-act="raid:${i}" ${lock ? 'disabled' : ''}><span class="no">${i + 1}</span><span>${s.name}<br><small>${lock ? 'Gagne le raid précédent' : `${n(r.e)} éclats${s.gift && !S.stars[i] ? `, œuf ${ELEMENTS[s.gift].name}` : ''}`}</small></span>${stars(S.stars[i])}</button>`; }).join('');
+    return { t: 'Raids', b: `<h3>Escouade, ${team.length} sur ${G.teamSize(S)}</h3><p class="muted">Mélange les essences : deux essences différentes sur une même cible déclenchent une réaction.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: 'pickTeam', on: S.team.includes(d.id), off: g.has(d.id) })).join('')}</div>
+      <div class="stage" style="grid-template-columns:minmax(0,1fr) auto;background:#d5f3ee"><span class="disp">Défendre ta caldeira<br><small>Vague ${lvl + 1}, ${n(reward(lvl).e)} éclats si le Cœur tient. ${wait ? `Prochaine dans <span data-until="${S.nextInc}">${fmt(S.nextInc - Date.now())}</span>.` : ''}</small></span><button class="btn" data-act="defend" ${wait ? 'disabled' : ''}>Défendre</button></div>
+      <h3>Caldeiras rivales</h3>${st}${S.stars[11] ? `<button class="stage next" data-act="raid:${12 + S.rift}"><span class="no">∞</span><span>Faille, profondeur ${S.rift + 1}<br><small>Bases sans fin, ${n(reward(Math.min(16, 12 + S.rift * .5)).e)} éclats</small></span></button>` : ''}` };
+  }
+  pickTeam(id) { const S = this.S; id = +id; if (G.guards(S).has(id)) return this.no('Ce dragon garde un perchoir.'); if (S.team.includes(id)) { if (S.team.length === 1) return this.no('Garde au moins un dragon.'); S.team = S.team.filter((x) => x !== id); } else if (S.team.length >= G.teamSize(S)) return this.no('Escouade complète : retire un dragon d\'abord.'); else S.team.push(id); this.draw(); }
+  raid(i) { const t = this.team(); if (!t.length) return this.no('Aucun dragon disponible.'); this.close(); this.app.startRaid(+i, t); }
+  defend() { this.close(); this.app.startDefense(); }
+
+  startBattle(B, title) { this.pair = []; this.sel = 0; this.bt = title; $('#hud').hidden = true; $('#battle').hidden = false; this.battle(B, true); }
+  endBattle() { $('#hud').hidden = false; $('#battle').hidden = true; this.app.aim = null; this.hud(); }
+  usable(B) { return new Set(B.living(B.player).flatMap((e) => (e.dmg ? e.els : []))); }
+  pairKey() { return this.pair.length === 2 ? key(this.pair) : null; }
+  armed(B) { return this.pair.length === 2 && B.gauge >= GAUGE; }
+  battle(B, full) {
+    const el = $('#battle'), us = this.usable(B), k = this.pairKey(), R = REACTIONS[k];
+    this.pair = this.pair.filter((e) => us.has(e));
+    if (full) {
+      el.innerHTML = `<div class="bt"><div class="chipbar num"><span>${I.time}<span id="b-t"></span></span><span id="b-p"></span><span id="b-s"></span></div><div class="row"><button class="btn alt" data-act="speed" id="b-x">×${this.app.speed}</button><button class="btn alt" data-act="quit">${B.player === 'att' ? 'Finir' : 'Abandonner'}</button></div></div>
+      <div class="bb"><div class="mixbar"><p id="b-m"></p><div class="gauge"><i id="b-g"></i></div><div class="els">${ELS.map((e) => `<button data-act="el:${e}" data-e="${e}" style="background:${ELEMENTS[e].c}" aria-label="${ELEMENTS[e].name}">${SVG(ICONS[e])}</button>`).join('')}</div></div>${B.player === 'att' ? `<div class="army">${B.army.map((a, i) => `<button data-act="unit:${i}" data-u="${i}">${dr(a.d.sp, 62, 44, { pearl: a.d.pearl })}niv. ${a.d.lv}<span class="hpb"><i></i></span></button>`).join('')}</div>` : ''}</div>`;
+      this.paint(el);
+    }
+    const set = (id, v, html) => { const x = $(id); if (x && x.dataset.v !== v) { x.dataset.v = v; if (html) x.innerHTML = v; else x.textContent = v; } };
+    set('#b-t', String(Math.ceil(DURATION - B.t))); set('#b-p', B.player === 'att' ? Math.floor(B.pct() * 100) + ' %' : `Cœur ${Math.ceil(100 * Math.max(0, B.ents.find((e) => e.type === 'coeur').hp) / B.ents.find((e) => e.type === 'coeur').max)} %`);
+    set('#b-s', B.player === 'att' ? stars(B.stars()) : ((k) => `${k} assaillant${k > 1 ? 's' : ''}`)(B.living('att').length + B.army.filter((a) => !a.used).length), true);
+    const g = B.gauge >= GAUGE; $('#b-g').style.width = B.gauge + '%';
+    set('#b-m', !g ? (R ? `${R.name} : ${R.txt} En charge…` : 'Résonance en charge : chaque réaction la remplit') : R ? `${R.name} prête : touche le terrain. ${R.txt}` : 'Résonance pleine : choisis deux essences à mélanger');
+    for (const b of el.querySelectorAll('[data-e]')) { b.classList.toggle('on', this.pair.includes(b.dataset.e)); b.disabled = !us.has(b.dataset.e); }
+    if (B.army[this.sel]?.used) { const i = B.army.findIndex((a) => !a.used); if (i >= 0) this.sel = i; }
+    for (const b of el.querySelectorAll('[data-u]')) { const a = B.army[b.dataset.u]; b.classList.toggle('on', !a.used && +b.dataset.u === this.sel); b.classList.toggle('used', a.used); b.querySelector('.hpb i').style.width = (a.ent ? Math.max(0, a.ent.hp / a.ent.max) * 100 : 100) + '%'; }
+  }
+  el(e) { if (this.pair.includes(e)) this.pair = this.pair.filter((x) => x !== e); else { this.pair.push(e); if (this.pair.length > 2) this.pair.shift(); } }
+  unit(i) { this.sel = +i; }
+  speed() { this.app.speed = this.app.speed === 1 ? 2 : 1; $('#b-x').textContent = '×' + this.app.speed; }
+  quit() { this.app.quit(); }
+  result(r) {
+    const o = $('#overlay'); o.hidden = false; this.skippable = true;
+    o.innerHTML = `<div class="in">${r.gift ? `<canvas data-k="e" data-sp="${r.gift}" data-w="130" data-h="140" data-live="1" data-ready="1"></canvas>` : ''}<h2>${r.title}</h2>${r.stars == null ? '' : stars(r.stars)}<p>${r.txt}</p><div class="row" style="justify-content:center">${r.e ? `<span class="tag">${I.gem} +${n(r.e)}</span>` : ''}${Object.entries(r.ess || {}).map(([e, v]) => `<span class="tag">${eic(e)} +${v}</span>`).join('')}<span class="tag">${r.reactions} réactions</span></div><div class="row" style="justify-content:center">${r.win ? '' : '<button class="btn red" data-act="toFusion">Créer plus fort</button>'}<button class="btn" data-act="closeOverlay">Rentrer</button></div></div>`;
+    this.paint(o);
+  }
+  toFusion() { $('#overlay').hidden = true; this.open('fusion'); }
+  welcome() {
+    const o = $('#overlay'); o.hidden = false; this.skippable = true;
+    o.innerHTML = `<div class="in">${dr(PRISM, Math.min(400, innerWidth - 40), 270, { live: 1 })}<h2 style="font-size:52px">Mélandrake</h2><p>Six essences dorment dans la caldeira. Mélange tes dragons pour créer 42 espèces, bâtis ton refuge, puis utilise les mêmes mélanges au combat.</p><button class="btn big" data-act="begin">Allumer le creuset</button></div>`; this.paint(o);
+  }
+  begin() { const [a, b] = this.S.dragons; $('#overlay').hidden = true; this.mix = { a: a.id, b: b.id, el: null, n: 0 }; this.open('fusion'); }
+}

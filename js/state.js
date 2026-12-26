@@ -1,0 +1,205 @@
+// Progression, économie et sauvegarde. Aucune dépendance au DOM ; les temps sont en millisecondes.
+import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, STAGES, SPECIES_IDS, allHexes, hexDist } from './data.js';
+import { breed, newDragon, dailySpecies } from './fusion.js';
+
+const SAVE = 'melandrake.v1';
+const OFFLINE_MAX = 8 * 3600e3;
+export const BUILDERS = 2;
+
+export function fresh(now = Date.now(), rnd = Math.random) {
+  const s = {
+    v: 1, uid: 1, last: now, eclats: 500, ess: { B: 15, M: 15, S: 0, O: 0, G: 0, R: 0 },
+    pend: { B: 0, M: 0, S: 0, O: 0, G: 0, R: 0 }, buildings: [], dragons: [], eggs: [], found: {},
+    stars: STAGES.map(() => 0), rift: 0, held: 0, nextInc: 0, pity: 0, fusions: 0, quest: 0, team: [], daily: '', mute: false,
+  };
+  const put = (type, q, r) => s.buildings.push({ id: s.uid++, type, lv: 1, q, r, pend: 0 });
+  put('coeur', 0, 0); put('creuset', -1, 2); put('couvoir', 1, 1); put('nid', 2, -1);
+  put('puits', -2, 0); put('perchoir', 0, -2); put('coffre', -1, -1);
+  for (const sp of ['B', 'M']) addDragon(s, newDragon(sp, rnd));
+  return s;
+}
+
+export function addDragon(s, d) {
+  const o = { ...d, id: s.uid++, rest: 0 };
+  s.dragons.push(o);
+  const isNew = !s.found[d.sp];
+  s.found[d.sp] = (s.found[d.sp] || 0) + 1;
+  return { d: o, isNew };
+}
+
+const built = (b) => !b.until || b.fromLv; // en amélioration : fonctionne à son ancien niveau
+export const lvOf = (s, type) => s.buildings.filter((b) => b.type === type && built(b)).reduce((p, b) => Math.max(p, b.lv), 0);
+const sumLv = (s, type) => s.buildings.filter((b) => b.type === type && built(b)).reduce((p, b) => p + b.lv, 0);
+export const housing = (s) => sumLv(s, 'nid') * 4 + 2;
+export const slots = (s) => 1 + lvOf(s, 'couvoir');
+export const teamSize = (s) => 3 + lvOf(s, 'coeur');
+export const capE = (s) => 1500 + sumLv(s, 'coffre') * 1500 * lvOf(s, 'coeur');
+export const capS = (s) => 100 + sumLv(s, 'coffre') * 60;
+export const wellRate = (b) => 45 * b.lv ** 1.25; // éclats par minute
+export const wellCap = (b) => wellRate(b) * 60;
+export const essRate = (d) => 1.6 * (d.trait === 'prospecteur' ? 2 : 1) * (1 + .1 * (d.lv - 1)); // par minute, réparti
+export const incTime = (s, sp) => [0, 8, 20, 50, 150][SPECIES[sp].tier] * 1e3 * (1 - .1 * (lvOf(s, 'couvoir') - 1));
+export const restTime = (d) => [0, 10, 25, 45, 90][SPECIES[d.sp].tier] * 1e3 * (d.trait === 'infatigable' ? .5 : 1);
+export const fuseCost = (a, b) => 30 * (SPECIES[a.sp].tier + SPECIES[b.sp].tier);
+export const feedCost = (d) => ({ e: Math.round(60 * SPECIES[d.sp].tier * 1.45 ** (d.lv - 1)), s: Math.round((3 + 3 * d.lv) / Math.min(3, SPECIES[d.sp].els.length)) + 1 });
+export const MAX_DLV = 10;
+export const upCost = (type, lv) => Math.round(BUILDINGS[type].cost * 2.1 ** lv / 10) * 10;
+export const upTime = (type, lv) => BUILDINGS[type].time * 1e3 * 2 ** lv;
+export const maxCount = (s, type) => BUILDINGS[type].max[lvOf(s, 'coeur') - 1];
+export const count = (s, type) => s.buildings.filter((b) => b.type === type).length;
+export const busy = (s) => s.buildings.filter((b) => b.until).length;
+export const guards = (s) => new Set(s.buildings.map((b) => b.guard).filter(Boolean));
+export const at = (s, q, r) => s.buildings.find((b) => b.q === q && b.r === r);
+
+export function gain(s, e = 0, ess = {}) {
+  s.eclats = Math.max(s.eclats, Math.min(capE(s), s.eclats + e));
+  for (const k in ess) s.ess[k] = Math.max(s.ess[k], Math.min(capS(s), s.ess[k] + ess[k]));
+}
+
+/** Avance le temps ; renvoie les bâtiments terminés. */
+export function tick(s, now = Date.now()) {
+  const dt = Math.max(0, Math.min(OFFLINE_MAX, now - s.last)) / 60e3, done = [];
+  s.last = now;
+  for (const b of s.buildings) {
+    if (b.until && now >= b.until) { b.lv = b.toLv; delete b.until; delete b.fromLv; delete b.toLv; delete b.total; done.push(b); }
+    if (b.type === 'puits' && built(b)) b.pend = Math.min(wellCap(b), b.pend + wellRate(b) * dt);
+  }
+  const cap = 30 * lvOf(s, 'nid') + 20;
+  for (const d of s.dragons) {
+    const els = SPECIES[d.sp].els, per = essRate(d) * dt / els.length;
+    for (const e of els) s.pend[e] = Math.min(cap, s.pend[e] + per);
+  }
+  return done;
+}
+
+export function collect(s) {
+  let e = 0; const ess = {};
+  const room = Math.max(0, capE(s) - s.eclats);
+  for (const b of s.buildings) if (b.type === 'puits') { const x = Math.min(Math.floor(b.pend), Math.floor(room - e)); if (x > 0) { e += x; b.pend -= x; } }
+  for (const k of ELS) { const x = Math.min(Math.floor(s.pend[k]), Math.max(0, Math.floor(capS(s) - s.ess[k]))); if (x > 0) { ess[k] = x; s.pend[k] -= x; } }
+  gain(s, e, ess);
+  return { e, ess };
+}
+
+// Les actions renvoient { err } en cas de refus.
+export function build(s, type, q, r, now = Date.now()) {
+  const cost = upCost(type, 0);
+  if (at(s, q, r)) return { err: 'Cette colonne est occupée.' };
+  if (count(s, type) >= maxCount(s, type)) return { err: 'Améliore le Cœur pour en bâtir davantage.' };
+  if (busy(s) >= BUILDERS) return { err: 'Tes deux maçons sont déjà occupés.' };
+  if (s.eclats < cost) return { err: 'Pas assez d\'éclats.' };
+  s.eclats -= cost;
+  const b = { id: s.uid++, type, lv: 1, toLv: 1, q, r, pend: 0, until: now + upTime(type, 0), total: upTime(type, 0) };
+  s.buildings.push(b);
+  return { b };
+}
+export function upgradeBlock(s, b) {
+  if (b.until) return 'Travaux en cours.';
+  if (b.lv >= MAX_LV) return 'Niveau maximal atteint.';
+  if (b.type !== 'coeur' && b.lv >= lvOf(s, 'coeur')) return 'Améliore d\'abord le Cœur de caldeira.';
+  if (busy(s) >= BUILDERS) return 'Tes deux maçons sont déjà occupés.';
+  if (s.eclats < upCost(b.type, b.lv)) return 'Pas assez d\'éclats.';
+  return null;
+}
+export function upgrade(s, b, now = Date.now()) {
+  const err = upgradeBlock(s, b);
+  if (err) return { err };
+  s.eclats -= upCost(b.type, b.lv);
+  b.fromLv = b.lv; b.toLv = b.lv + 1; b.total = upTime(b.type, b.lv); b.until = now + b.total;
+  return { b };
+}
+export function move(s, b, q, r) {
+  if (!allHexes().some((h) => h.q === q && h.r === r)) return { err: 'Hors de la caldeira.' };
+  const o = at(s, q, r);
+  if (o) { o.q = b.q; o.r = b.r; }
+  b.q = q; b.r = r;
+  return {};
+}
+
+export function fuseBlock(s, a, b, now = Date.now()) {
+  if (!a || !b) return 'Choisis deux dragons.';
+  if (a.id === b.id) return 'Il faut deux dragons différents.';
+  if (a.rest > now || b.rest > now) return 'Un des parents se repose encore.';
+  if (s.eggs.length >= slots(s)) return 'Le couvoir est plein.';
+  if (s.dragons.length + s.eggs.length >= housing(s)) return 'Tes nids sont pleins : libère un dragon ou agrandis un nid.';
+  if (s.eclats < fuseCost(a, b)) return 'Pas assez d\'éclats.';
+  return null;
+}
+export const CAT_COST = 6;
+export const fuseOpts = (s, catEl, catN) => ({ lab: lvOf(s, 'creuset'), catEl, catN, pity: s.pity, found: s.found, daily: dailySpecies(), first: !s.fusions });
+export function fuse(s, a, b, catEl = null, catN = 0, now = Date.now(), rnd = Math.random) {
+  const err = fuseBlock(s, a, b, now) || (catN && s.ess[catEl] < catN * CAT_COST ? 'Pas assez d\'essence.' : null);
+  if (err) return { err };
+  s.eclats -= fuseCost(a, b);
+  if (catN) s.ess[catEl] -= catN * CAT_COST;
+  const child = breed(a, b, fuseOpts(s, catEl, catN), rnd);
+  const known = s.found[child.sp] || s.eggs.some((e) => e.d.sp === child.sp);
+  s.pity = known ? Math.min(12, s.pity + 1) : 0;
+  s.fusions++;
+  a.rest = now + restTime(a); b.rest = now + restTime(b);
+  const total = incTime(s, child.sp), egg = { id: s.uid++, d: child, until: now + total, total };
+  s.eggs.push(egg);
+  return { egg };
+}
+export function hatch(s, id, now = Date.now()) {
+  const i = s.eggs.findIndex((e) => e.id === id);
+  if (i < 0 || s.eggs[i].until > now) return { err: 'Pas encore mûr.' };
+  const [egg] = s.eggs.splice(i, 1), r = addDragon(s, egg.d);
+  if (r.isNew) gain(s, 80 * SPECIES[egg.d.sp].tier ** 2);
+  if (egg.d.sp === dailySpecies()) { const day = new Date().toDateString(); if (s.daily !== day) { s.daily = day; r.daily = true; gain(s, 400, Object.fromEntries(ELS.filter((e) => egg.d.sp.includes(e)).map((e) => [e, 20]))); } }
+  return r;
+}
+export function feed(s, d) {
+  const c = feedCost(d), els = SPECIES[d.sp].els;
+  if (d.lv >= MAX_DLV) return { err: 'Niveau maximal atteint.' };
+  if (s.eclats < c.e) return { err: 'Pas assez d\'éclats.' };
+  if (els.some((e) => s.ess[e] < c.s)) return { err: 'Pas assez d\'essences.' };
+  s.eclats -= c.e; els.forEach((e) => { s.ess[e] -= c.s; }); d.lv++;
+  return {};
+}
+export function release(s, d) {
+  if (s.dragons.length <= 2) return { err: 'Garde au moins deux dragons pour fusionner.' };
+  const mine = (e) => s.dragons.filter((x) => x.sp === e).length;
+  if (d.sp.length === 1 && mine(d.sp) === 1) return { err: 'C\'est ta seule source pure de cette essence.' };
+  s.dragons = s.dragons.filter((x) => x !== d);
+  s.buildings.forEach((b) => { if (b.guard === d.id) delete b.guard; });
+  s.team = s.team.filter((x) => x !== d.id);
+  gain(s, 20 * d.lv, Object.fromEntries(SPECIES[d.sp].els.map((e) => [e, 6 + 2 * d.lv])));
+  return {};
+}
+export function setGuard(s, b, id) {
+  s.buildings.forEach((x) => { if (x.guard === id) delete x.guard; });
+  if (id) b.guard = id; else delete b.guard;
+  s.team = s.team.filter((x) => x !== id);
+}
+export const homeBase = (s) => s.buildings.filter(built).map((b) => ({ type: b.type, lv: b.lv, q: b.q, r: b.r, guard: b.guard ? s.dragons.find((d) => d.id === b.guard) : null }));
+
+const T = (n) => (s) => [Object.keys(s.found).length, n];
+const wins = (s) => s.stars.filter(Boolean).length;
+export const QUESTS = [
+  { t: 'Fusionne Braise et Marée', go: 'fusion', p: (s) => [s.fusions, 1], e: 120 },
+  { t: 'Fais éclore un alliage', go: 'fusion', p: (s) => [Object.keys(s.found).filter((k) => k.length === 2).length, 1], e: 200 },
+  { t: 'Remporte ton premier raid', go: 'raid', p: (s) => [wins(s), 1], e: 200 },
+  { t: 'Installe un gardien au perchoir', go: 'perchoir', p: (s) => [guards(s).size, 1], e: 150 },
+  { t: 'Nourris un dragon au niveau 3', go: 'dragons', p: (s) => [Math.max(...s.dragons.map((d) => d.lv)), 3], e: 250 },
+  { t: 'Découvre 6 espèces', go: 'grimoire', p: T(6), e: 300 },
+  { t: 'Passe le Cœur au niveau 2', go: 'coeur', p: (s) => [lvOf(s, 'coeur'), 2], e: 300 },
+  { t: 'Repousse une incursion', go: 'raid', p: (s) => [s.held, 1], e: 350 },
+  { t: 'Fais éclore une trinité', go: 'fusion', p: (s) => [Object.keys(s.found).filter((k) => k.length === 3).length, 1], e: 500 },
+  { t: 'Remporte 6 raids', go: 'raid', p: (s) => [wins(s), 6], e: 700 },
+  { t: 'Découvre 18 espèces', go: 'grimoire', p: T(18), e: 1200 },
+  { t: 'Passe le Cœur au niveau 4', go: 'coeur', p: (s) => [lvOf(s, 'coeur'), 4], e: 1500 },
+  { t: 'Remporte les 12 raids', go: 'raid', p: (s) => [wins(s), 12], e: 2500 },
+  { t: 'Éveille le Mélandrake', go: 'fusion', p: (s) => [s.found[PRISM] || 0, 1], e: 5000 },
+  { t: 'Complète le grimoire', go: 'grimoire', p: T(SPECIES_IDS.length), e: 9999 },
+];
+export function claim(s) {
+  const q = QUESTS[s.quest]; if (!q) return null;
+  const [n, m] = q.p(s); if (n < m) return null;
+  gain(s, q.e); s.quest++; return q;
+}
+export const freeHex = (s) => allHexes().filter((h) => !at(s, h.q, h.r)).sort((a, b) => hexDist(a, { q: 0, r: 0 }) - hexDist(b, { q: 0, r: 0 }))[0];
+
+export function save(s) { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* stockage indisponible : la partie continue en mémoire */ } }
+export function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s?.v === 1 ? s : null; } catch { return null; } }
+export function wipe() { try { localStorage.removeItem(SAVE); } catch { /* rien à effacer */ } }
