@@ -2,7 +2,9 @@
 import { ELS, ELEMENTS, SPECIES, STAGES, hexPos } from './data.js';
 import * as G from './state.js';
 import { newDragon } from './fusion.js';
-import { Battle, enemyBase, incursion, reward } from './battle.js';
+import { Battle, TPS, enemyBase, incursion, reward } from './battle.js';
+import { net, api, connect, join, refresh } from './net.js';
+import { encodeDuel, coreLv } from './rules.js';
 import { World } from './world.js';
 import { UI } from './ui.js';
 import { sfx, unlock, setMute } from './audio.js';
@@ -17,6 +19,53 @@ const app = {
     if (!got.length) return ui.no('Tes réserves sont pleines : améliore la grande jarre.');
     ui.toast(got.join(', ')); sfx('coin'); this.save(); ui.hud();
   },
+  // ---------- Vrais joueurs ----------
+  async sync(force) {
+    if (!net.token) return; const S = this.S, body = { base: G.homeBase(S), eclats: Math.floor(S.eclats) }, k = JSON.stringify(body.base) + Math.floor(S.eclats / 250);
+    if (k === this.sent && !force) return;
+    await api('PUT', 'base', body); this.sent = k;
+  },
+  async pull(rivals) {
+    if (this.S.pendingRaid) await this.settle();
+    if (!net.token) return; await refresh(rivals);
+    const S = this.S, fresh = net.me.log.filter((l) => l.n > (S.lastSeen || 0)), lost = fresh.reduce((p, l) => p + l.lost, 0);
+    if (fresh.length) { // chaque attaque subie n'est déduite qu'une fois
+      S.lastSeen = Math.max(...fresh.map((l) => l.n)); S.eclats = Math.max(0, S.eclats - lost); this.save(); ui.hud();
+      ui.toast(`${fresh.length} attaque${fresh.length > 1 ? 's' : ''} pendant ton absence${lost ? `, ${lost} éclats perdus` : ', rien de perdu'}.`);
+    }
+  },
+  async enlist(name) { await join(name); this.S.name = name; this.S.lastSeen = 0; this.sent = null; this.save(); await this.sync(true); await this.pull(true); },
+  async attack(target) {
+    await this.settle(); const team = ui.team(); await this.sync(); const r = await api('POST', 'attack', { target, army: team });
+    this.speed = 1; this.pvp = { kind: 'online', id: r.id, name: r.name }; ui.close(); this.begin(new Battle(r)); ui.toast(`À l'assaut de la caldeira de ${r.name} !`);
+  },
+  duel(d) { this.speed = 1; this.pvp = { kind: 'code', uid: d.uid, name: d.name, core: coreLv(d.base) }; ui.close(); this.begin(new Battle({ base: d.base, army: ui.team(), seed: 1 })); ui.toast(`Duel contre ${d.name} !`); },
+  myCode(name) { const S = this.S; S.name = name; S.duelId ||= Array.from(crypto.getRandomValues(new Uint8Array(9)), (x) => x.toString(16).padStart(2, '0')).join(''); this.save(); return encodeDuel({ uid: S.duelId, name, base: G.homeBase(S) }); },
+  async watch(id) { const r = await api('GET', 'replay?id=' + encodeURIComponent(id)); this.speed = 1; this.pvp = { kind: 'film', name: r.name }; ui.close(); this.begin(new Battle({ ...r, script: r.log, endTick: r.ticks })); ui.toast(`Ralenti de l'attaque de ${r.name}.`); },
+  /** Envoie le combat au serveur, qui le rejoue. Gardé en mémoire tant qu'il n'a pas répondu. */
+  async settle() {
+    const S = this.S, p = S.pendingRaid; if (!p) return null;
+    let r; try { r = await api('POST', 'finish', p); } catch (e) { if (e.code >= 400 && e.code < 500 && e.code !== 429) { delete S.pendingRaid; this.save(); } throw e; }
+    if (S.pendingRaid === p) { delete S.pendingRaid; G.gain(S, r.loot); this.save(); ui.hud(); } return r;
+  },
+  async finishPvp(B, P) {
+    const S = this.S;
+    if (P.kind === 'film') return ui.open('pvp');
+    const st = B.stars(), win = st > 0, res = { win, stars: st, reactions: B.reactions, title: win ? 'Victoire !' : 'Attaque repoussée' };
+    if (P.kind === 'code') {
+      const day = new Date().toDateString(), again = S.duels?.[P.uid] === day, self = P.uid === S.duelId;
+      res.txt = `Tu as détruit ${Math.floor(B.pct() * 100)} % de la caldeira de ${P.name}.`;
+      if (win && self) res.txt += ' C\'est ta propre base : bon entraînement, sans butin.'; else if (win && again) res.txt += ' Butin déjà gagné contre ce joueur aujourd\'hui.';
+      else if (win) { S.duels = { ...S.duels, [P.uid]: day }; res.e = Math.round(reward(P.core).e * (.4 + st * .2)); G.gain(S, res.e); }
+      sfx(win ? 'win' : 'lose'); this.save(); ui.hud(); return ui.result(res);
+    }
+    S.pendingRaid = { id: P.id, log: B.log, ticks: B.tick }; this.save(); ui.waiting('Le serveur vérifie ton combat…');
+    try {
+      const r = await this.settle(); Object.assign(res, { stars: r.stars, win: r.stars > 0, e: r.loot, title: r.stars ? 'Victoire !' : 'Attaque repoussée', txt: `${P.name} : ${Math.floor(r.pct * 100)} % détruits. Trophées ${r.trophies >= 0 ? '+' : ''}${r.trophies}, total ${r.total}.` });
+      net.rivals = null; if (net.me) net.me.trophies = r.total;
+    } catch (e) { res.title = 'Résultat en attente'; res.stars = null; res.win = true; res.txt = S.pendingRaid ? 'Le serveur ne répond pas. Ton combat est gardé et sera renvoyé tout seul.' : e.message; }
+    sfx(res.win ? 'win' : 'lose'); ui.result(res);
+  },
   startRaid(level, team) { this.level = level; this.speed = 1; this.begin(new Battle({ base: enemyBase(level), army: team, seed: level + 1 })); ui.toast('Touche le bord de la caldeira pour lâcher tes dragons.'); },
   startDefense() {
     this.level = this.S.held; this.speed = 1;
@@ -27,6 +76,7 @@ const app = {
   quit() { if (this.B) { this.B.over = true; this.B.gaveUp = true; } },
   finish() {
     const B = this.B, S = this.S; this.B = null; ui.endBattle(); world.fx = []; world.fit();
+    if (this.pvp) { const P = this.pvp; this.pvp = null; return this.finishPvp(B, P); }
     const rw = reward(Math.min(16, this.level < 12 ? this.level : 12 + (this.level - 12) * .5)), res = { reactions: B.reactions };
     if (B.player === 'att') {
       const st = B.stars(), win = st > 0, first = win && this.level < 12 && !S.stars[this.level], k = win ? .4 + st * .2 : B.pct() * .3;
@@ -70,6 +120,7 @@ addEventListener('resize', () => { world.resize(); world.fit(!!app.B); });
 function tap(x, y) {
   const S = app.S;
   if (app.B) {
+    if (app.B.script) return;
     const B = app.B, p = world.toWorld(x, y);
     if (ui.armed(B)) { if (B.cast(...ui.pair, p.x, p.y)) { sfx('cast'); navigator.vibrate?.(50); ui.pair = []; app.aim = null; } return; }
     if (B.player === 'att' && B.army.some((a) => !a.used)) { if (B.deploy(ui.sel, p.x, p.y)) sfx('build'); else ui.no('Trop près : pose tes dragons hors de la zone rouge.'); }
@@ -97,14 +148,14 @@ function frame(ts) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (ts - last) / 1e3 || 0); last = ts;
   if (app.B) {
-    acc += dt * app.speed; while (acc >= 1 / 30) { app.B.step(1 / 30); acc -= 1 / 30; }
+    acc += dt * app.speed; while (acc >= 1 / TPS) { app.B.step(1 / TPS); acc -= 1 / TPS; }
     if (app.B.events.some((e) => e.k === 'react' && !e.big)) sfx('react');
     world.absorb(app.B); app.pair = ui.pairKey(); if (!ui.armed(app.B)) app.aim = null;
     world.battle(app.B, dt, app); ui.battle(app.B);
     if (app.B.over) app.finish();
   } else world.home(app.S, dt, app);
   ui.live(ts / 1e3);
-  if (ts - sec > 1000) { sec = ts; for (const b of G.tick(app.S)) { ui.toast('Travaux terminés.'); sfx('build'); if (ui.view) ui.draw(); } ui.second(); if (Math.floor(ts / 1e3) % 5 === 0) app.save(); }
+  if (ts - sec > 1000) { sec = ts; for (const b of G.tick(app.S)) { ui.toast('Travaux terminés.'); sfx('build'); if (ui.view) ui.draw(); } ui.second(); if (Math.floor(ts / 1e3) % 5 === 0) app.save(); if (net.token && !app.B && Math.floor(ts / 1e3) % 20 === 0) app.sync().catch(() => {}); }
 }
 addEventListener('visibilitychange', () => { if (document.hidden && app.S) app.save(); });
 
@@ -113,6 +164,7 @@ function start(data) {
   const before = S.eclats, away = Date.now() - S.last; G.tick(S); setMute(S.mute); world.fit(); ui.hud();
   if (!S.fusions) ui.welcome(); else if (away > 6e4 && before >= 0) ui.toast('Bon retour ! Tes puits et tes nids ont travaillé.');
   requestAnimationFrame(frame);
+  connect().then((ok) => { if (ok) return app.pull(true); }).catch(() => {}).finally(() => { if (ui.view?.name === 'pvp') ui.draw(); });
 }
 hot?.snapshot?.(() => ({ S: app.S }));
 if (hot?.ready) hot.ready(start); else start(hot?.data);

@@ -5,6 +5,8 @@ import { odds, stats, power, dailySpecies } from './fusion.js';
 import { drawDragon, drawEgg, drawBuilding, ICONS } from './art.js';
 import { reward, GAUGE, DURATION } from './battle.js';
 import { fmt, calm } from './world.js';
+import { net } from './net.js';
+import { decodeDuel, cleanName } from './rules.js';
 
 const $ = (s) => document.querySelector(s);
 const SVG = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -19,6 +21,7 @@ const pips = (id) => `<span class="pips">${SPECIES[id].els.map(eic).join('')}</s
 const dr = (sp, w = 88, h = 66, o = {}) => `<canvas class="dr" data-k="d" data-sp="${sp}" data-w="${w}" data-h="${h}" ${o.dark ? 'data-dark="1"' : ''} ${o.pearl ? 'data-pearl="1"' : ''} ${o.live ? 'data-live="1"' : ''}></canvas>`;
 const n = (x) => Math.floor(x).toLocaleString('fr-FR');
 const stars = (k) => `<span class="stars" aria-label="${k} étoiles sur 3">${[0, 1, 2].map((i) => `<span class="${i < k ? 'on' : ''}">${I.star}</span>`).join('')}</span>`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pct = (p) => (p < .01 ? '<1' : Math.round(p * 100)) + ' %';
 const genes = (d) => `<div class="genes">${['Vigueur', 'Griffe', 'Allure'].map((g, i) => `<div class="gene"><span>${g}</span><span class="bar"><i style="width:${d.g[i] * 10}%"></i></span><span class="num">${d.g[i]}/10</span></div>`).join('')}</div>`;
 
@@ -29,6 +32,7 @@ export class UI {
       const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
       app.sound('tap'); const [act, ...args] = b.dataset.act.split(':'); this[act]?.(...args);
     });
+    document.addEventListener('input', (e) => { if (e.target.id === 'p-name') this.nameDraft = e.target.value; if (e.target.id === 'p-code') this.codeDraft = e.target.value; });
     addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (this.app.place) this.cancelPlace(); else if (!$('#overlay').hidden) { if (this.skippable) this.closeOverlay(); } else this.close(); });
   }
   get S() { return this.app.S; }
@@ -213,10 +217,44 @@ export class UI {
   v_raid() {
     const S = this.S, team = this.team(), g = G.guards(S), wait = S.nextInc > Date.now(), next = S.stars.findIndex((x) => !x), lvl = S.held;
     const st = STAGES.map((s, i) => { const lock = i > 0 && !S.stars[i - 1], r = reward(i); return `<button class="stage ${i === next ? 'next' : ''}" data-act="raid:${i}" ${lock ? 'disabled' : ''}><span class="no">${i + 1}</span><span>${s.name}<br><small>${lock ? 'Gagne le raid précédent' : `${n(r.e)} éclats${s.gift && !S.stars[i] ? `, œuf ${ELEMENTS[s.gift].name}` : ''}`}</small></span>${stars(S.stars[i])}</button>`; }).join('');
-    return { t: 'Raids', b: `<h3>Escouade, ${team.length} sur ${G.teamSize(S)}</h3><p class="muted">Mélange les essences : deux essences différentes sur une même cible déclenchent une réaction.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: 'pickTeam', on: S.team.includes(d.id), off: g.has(d.id) })).join('')}</div>
+    return { t: 'Raids', b: `<button class="btn red big" data-act="pvp">${I.raid}Attaquer de vrais joueurs</button><h3>Escouade, ${team.length} sur ${G.teamSize(S)}</h3><p class="muted">Mélange les essences : deux essences différentes sur une même cible déclenchent une réaction.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: 'pickTeam', on: S.team.includes(d.id), off: g.has(d.id) })).join('')}</div>
       <div class="stage" style="grid-template-columns:minmax(0,1fr) auto;background:#d5f3ee"><span class="disp">Défendre ta caldeira<br><small>Vague ${lvl + 1}, ${n(reward(lvl).e)} éclats si le Cœur tient. ${wait ? `Prochaine dans <span data-until="${S.nextInc}">${fmt(S.nextInc - Date.now())}</span>.` : ''}</small></span><button class="btn" data-act="defend" ${wait ? 'disabled' : ''}>Défendre</button></div>
       <h3>Caldeiras rivales</h3>${st}${S.stars[11] ? `<button class="stage next" data-act="raid:${12 + S.rift}"><span class="no">∞</span><span>Faille, profondeur ${S.rift + 1}<br><small>Bases sans fin, ${n(reward(Math.min(16, 12 + S.rift * .5)).e)} éclats</small></span></button>` : ''}` };
   }
+  // ---------- Vrais joueurs ----------
+  pvp() { this.open('pvp'); if (net.token) this.run(() => this.app.pull(false)); }
+  /** Lance une action réseau : une seule à la fois, erreurs affichées, panneau redessiné. */
+  async run(fn) {
+    if (this.busy) return; this.busy = true;
+    try { await fn(); } catch (e) { this.no(e.message); } finally { this.busy = false; if (this.view?.name === 'pvp') this.draw(); }
+  }
+  v_pvp() {
+    const S = this.S, me = net.me, team = this.team(), name = `<input id="p-name" maxlength="16" autocomplete="off" placeholder="Ton nom de dragonnier" aria-label="Ton nom de dragonnier" value="${esc(this.nameDraft ?? S.name ?? '')}">`;
+    let h = `<div class="row sp"><p class="muted">Escouade : ${team.map((d) => SPECIES[d.sp].name).join(', ')}.</p><button class="btn alt" data-act="open:raid">Changer</button></div>`;
+    if (net.online && !net.token) h += `<h3>Entrer dans l'arène</h3><p class="muted">Choisis un nom visible de tous. Ta base devient attaquable, et tu peux attaquer celle des autres. Aucun mot de passe : le compte reste dans ce navigateur.</p><div class="duo">${name}<button class="btn" data-act="enlist">Rejoindre</button></div>`;
+    else if (net.online && me) {
+      const sh = me.shield - Date.now();
+      h += `<div class="row"><span class="tag" style="background:var(--sun)">${I.star}${n(me.trophies)} trophées</span><span class="tag">Rang ${me.rank}</span>${sh > 0 ? `<span class="tag">Bouclier <span data-until="${me.shield}">${fmt(sh)}</span></span>` : ''}</div>${sh > 0 ? '<p class="muted">Attaquer retire ton bouclier.</p>' : ''}
+      <div class="row sp"><h3>Rivaux</h3><button class="btn alt" data-act="reroll">En voir d'autres</button></div>${net.rivals?.length ? net.rivals.map((r) => `<button class="stage" data-act="hit:${esc(r.id)}"><span class="no">${+r.core}</span><span>${esc(r.name)}<br><small>${n(r.trophies)} trophées, jusqu'à ${n(r.loot)} éclats</small></span><b class="n">+${+r.win}</b></button>`).join('') : '<p class="muted">Personne à attaquer pour l\'instant. Invite des amis ou reviens dans quelques minutes.</p>'}
+      <h3>Attaques subies</h3>${me.log.length ? me.log.map((l) => `<div class="stage" style="grid-template-columns:minmax(0,1fr) auto"><span class="disp">${esc(l.name)} ${l.stars ? `t'a pris ${n(l.lost)} éclats` : 'a échoué'}<br><small>${Math.floor(l.pct * 100)} % détruits, trophées ${l.dd > 0 ? '+' : ''}${+l.dd}</small></span><span class="row">${l.film ? `<button class="btn alt" data-act="film:${esc(l.id)}">Revoir</button>` : ''}<button class="btn" data-act="hit:${esc(l.att)}">Vengeance</button></span></div>`).join('') : '<p class="muted">Personne ne t\'a encore attaqué.</p>'}
+      <h3>Classement</h3><div>${me.top.map((p, i) => `<p class="row sp" style="padding:4px 0;${p.me ? 'font-weight:800' : ''}"><span>${i + 1}. ${esc(p.name)}</span><span class="num">${n(p.trophies)}</span></p>`).join('')}</div>`;
+    } else if (net.online) h += '<p class="muted">Connexion à l\'arène…</p>';
+    else h += '<p class="muted">L\'arène en ligne n\'est pas disponible sur cette version. Les duels par code marchent partout.</p>';
+    h += `<h3>Duel par code</h3><p class="muted">Envoie ton code à un ami : il contient ta base et ton nom. Colle le sien pour attaquer sa vraie caldeira. Un butin par joueur et par jour, sans trophées ni pertes.</p>${net.token || (net.online && !net.token) ? '' : `<div class="duo">${name}<button class="btn" data-act="code">Copier mon code</button></div>`}${net.token ? '<button class="btn alt" data-act="code">Copier mon code</button>' : ''}${this.myCode ? `<textarea id="p-mine" rows="3" readonly aria-label="Mon code">${esc(this.myCode)}</textarea>` : ''}<textarea id="p-code" rows="3" placeholder="Colle ici le code d'un ami" aria-label="Code d'un ami">${esc(this.codeDraft || '')}</textarea><button class="btn red" data-act="duel">Attaquer cette base</button>`;
+    return { t: 'Vrais joueurs', b: h };
+  }
+  name() { const v = cleanName($('#p-name')?.value ?? this.S.name ?? ''); if (!v) this.no('Choisis un nom de 3 à 16 lettres ou chiffres.'); return v; }
+  enlist() { const v = this.name(); if (v) this.run(() => this.app.enlist(v)); }
+  reroll() { this.run(() => this.app.pull(true)); }
+  hit(id) { this.run(() => this.app.attack(id)); }
+  film(id) { this.run(() => this.app.watch(id)); }
+  code() {
+    const v = this.name(); if (!v) return; this.myCode = this.app.myCode(v); this.draw();
+    const manual = () => { const t = $('#p-mine'); t?.focus(); t?.select(); this.toast('Sélectionne ton code et copie-le.'); };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(this.myCode).then(() => this.toast('Code copié : envoie-le à un ami.'), manual); else manual();
+  }
+  duel() { const d = decodeDuel($('#p-code').value); if (!d) return this.no('Ce code est incomplet ou invalide.'); this.app.duel(d); }
+  waiting(t) { const o = $('#overlay'); o.hidden = false; this.skippable = false; o.innerHTML = `<div class="in"><h2>${t}</h2></div>`; }
   pickTeam(id) { const S = this.S; id = +id; if (G.guards(S).has(id)) return this.no('Ce dragon garde un perchoir.'); if (S.team.includes(id)) { if (S.team.length === 1) return this.no('Garde au moins un dragon.'); S.team = S.team.filter((x) => x !== id); } else if (S.team.length >= G.teamSize(S)) return this.no('Escouade complète : retire un dragon d\'abord.'); else S.team.push(id); this.draw(); }
   raid(i) { const t = this.team(); if (!t.length) return this.no('Aucun dragon disponible.'); this.close(); this.app.startRaid(+i, t); }
   defend() { this.close(); this.app.startDefense(); }
@@ -227,10 +265,10 @@ export class UI {
   pairKey() { return this.pair.length === 2 ? key(this.pair) : null; }
   armed(B) { return this.pair.length === 2 && B.gauge >= GAUGE; }
   battle(B, full) {
-    const el = $('#battle'), us = this.usable(B), k = this.pairKey(), R = REACTIONS[k];
+    const el = $('#battle'); el.classList.toggle('film', !!B.script); const us = this.usable(B), k = this.pairKey(), R = REACTIONS[k];
     this.pair = this.pair.filter((e) => us.has(e));
     if (full) {
-      el.innerHTML = `<div class="bt"><div class="chipbar num"><span>${I.time}<span id="b-t"></span></span><span id="b-p"></span><span id="b-s"></span></div><div class="row"><button class="btn alt" data-act="speed" id="b-x">×${this.app.speed}</button><button class="btn alt" data-act="quit">${B.player === 'att' ? 'Finir' : 'Abandonner'}</button></div></div>
+      el.innerHTML = `<div class="bt"><div class="chipbar num"><span>${I.time}<span id="b-t"></span></span><span id="b-p"></span><span id="b-s"></span></div><div class="row"><button class="btn alt" data-act="speed" id="b-x">×${this.app.speed}</button><button class="btn alt" data-act="quit">${B.script ? 'Fermer' : B.player === 'att' ? 'Finir' : 'Abandonner'}</button></div></div>
       <div class="bb"><div class="mixbar"><p id="b-m"></p><div class="gauge"><i id="b-g"></i></div><div class="els">${ELS.map((e) => `<button data-act="el:${e}" data-e="${e}" style="background:${ELEMENTS[e].c}" aria-label="${ELEMENTS[e].name}">${SVG(ICONS[e])}</button>`).join('')}</div></div>${B.player === 'att' ? `<div class="army">${B.army.map((a, i) => `<button data-act="unit:${i}" data-u="${i}">${dr(a.d.sp, 62, 44, { pearl: a.d.pearl })}niv. ${a.d.lv}<span class="hpb"><i></i></span></button>`).join('')}</div>` : ''}</div>`;
       this.paint(el);
     }
@@ -249,7 +287,7 @@ export class UI {
   quit() { this.app.quit(); }
   result(r) {
     const o = $('#overlay'); o.hidden = false; this.skippable = true;
-    o.innerHTML = `<div class="in">${r.gift ? `<canvas data-k="e" data-sp="${r.gift}" data-w="130" data-h="140" data-live="1" data-ready="1"></canvas>` : ''}<h2>${r.title}</h2>${r.stars == null ? '' : stars(r.stars)}<p>${r.txt}</p><div class="row" style="justify-content:center">${r.e ? `<span class="tag">${I.gem} +${n(r.e)}</span>` : ''}${Object.entries(r.ess || {}).map(([e, v]) => `<span class="tag">${eic(e)} +${v}</span>`).join('')}<span class="tag">${r.reactions} réactions</span></div><div class="row" style="justify-content:center">${r.win ? '' : '<button class="btn red" data-act="toFusion">Créer plus fort</button>'}<button class="btn" data-act="closeOverlay">Rentrer</button></div></div>`;
+    o.innerHTML = `<div class="in">${r.gift ? `<canvas data-k="e" data-sp="${r.gift}" data-w="130" data-h="140" data-live="1" data-ready="1"></canvas>` : ''}<h2>${r.title}</h2>${r.stars == null ? '' : stars(r.stars)}<p>${r.txt}</p><div class="row" style="justify-content:center">${r.e ? `<span class="tag">${I.gem} +${n(r.e)}</span>` : ''}${Object.entries(r.ess || {}).map(([e, v]) => `<span class="tag">${eic(e)} +${v}</span>`).join('')}<span class="tag">${r.reactions} réaction${r.reactions > 1 ? 's' : ''}</span></div><div class="row" style="justify-content:center">${r.win ? '' : '<button class="btn red" data-act="toFusion">Créer plus fort</button>'}<button class="btn" data-act="closeOverlay">Rentrer</button></div></div>`;
     this.paint(o);
   }
   toFusion() { $('#overlay').hidden = true; this.open('fusion'); }

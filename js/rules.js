@@ -1,0 +1,65 @@
+// Validation des données venues d'autres joueurs. Partagé par le serveur et les duels par code.
+import { SPECIES, TRAITS, BUILDINGS, MAX_LV, allHexes } from './data.js';
+
+const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
+const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
+const HEX = new Set(allHexes().map((h) => h.q + ',' + h.r));
+
+/** Copie propre d'un dragon, ou null s'il est impossible. */
+export function cleanDragon(d) {
+  if (!d || !own(SPECIES, d.sp) || !own(TRAITS, d.trait) || !int(d.lv, 1, 10)) return null;
+  if (!Array.isArray(d.g) || d.g.length !== 3 || !d.g.every((x) => int(x, 0, 10))) return null;
+  return { sp: d.sp, lv: d.lv, g: [...d.g], trait: d.trait, pearl: d.pearl === true };
+}
+export function cleanBase(list) {
+  if (!Array.isArray(list) || list.length > 60) return null;
+  const core = list.filter((b) => b?.type === 'coeur'), seen = new Set(), n = {}, out = [];
+  if (core.length !== 1 || !int(core[0].lv, 1, MAX_LV)) return null;
+  const top = core[0].lv;
+  for (const b of list) {
+    if (!b || !own(BUILDINGS, b.type) || !int(b.lv, 1, top) || !int(b.q, -9, 9) || !int(b.r, -9, 9)) return null;
+    const h = b.q + ',' + b.r; if (!HEX.has(h) || seen.has(h)) return null; seen.add(h);
+    if ((n[b.type] = (n[b.type] || 0) + 1) > BUILDINGS[b.type].max[top - 1]) return null;
+    const guard = b.type === 'perchoir' && b.guard ? cleanDragon(b.guard) : null;
+    if (b.type === 'perchoir' && b.guard && !guard) return null;
+    out.push({ type: b.type, lv: b.lv, q: b.q, r: b.r, guard });
+  }
+  return out;
+}
+export const coreLv = (base) => base.find((b) => b.type === 'coeur').lv;
+export function cleanArmy(list, core) {
+  if (!Array.isArray(list) || !list.length || list.length > 3 + core) return null;
+  const out = list.map(cleanDragon); return out.every(Boolean) ? out : null;
+}
+export function cleanName(s) {
+  if (typeof s !== 'string') return null;
+  s = s.normalize('NFC').trim().replace(/\s+/g, ' ');
+  return /^[\p{L}\p{N} _'-]{3,16}$/u.test(s) ? s : null;
+}
+/** Journal d'un combat : [tick,'d',i,x,y] ou [tick,'c',e1,e2,x,y]. */
+export function cleanLog(log, ticks) {
+  if (!Array.isArray(log) || log.length > 80) return null;
+  let last = 0;
+  for (const a of log) {
+    if (!Array.isArray(a) || !int(a[0], last, ticks)) return null; last = a[0];
+    const xy = a.slice(-2); if (!xy.every((v) => Number.isFinite(v) && Math.abs(v) < 40)) return null;
+    if (a[1] === 'd' ? a.length !== 5 || !int(a[2], 0, 8) : a[1] === 'c' ? a.length !== 6 || !'BMSOGR'.includes(a[2]) || !'BMSOGR'.includes(a[3]) || a[2].length !== 1 || a[3].length !== 1 : true) return null;
+  }
+  return log;
+}
+
+// Codes de duel : une base complète dans un texte à envoyer à un ami.
+const PREFIX = 'MELAN1.';
+export function encodeDuel({ uid, name, base }) {
+  const bytes = new TextEncoder().encode(JSON.stringify({ u: uid, n: name, b: cleanBase(base) }));
+  return PREFIX + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function decodeDuel(text) {
+  try {
+    const m = String(text).replace(/\s+/g, '').match(/MELAN1\.([\w-]{20,12000})/); if (!m) return null;
+    const raw = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))));
+    const base = cleanBase(o.b), name = cleanName(o.n);
+    return base && name && typeof o.u === 'string' && /^[\w-]{6,40}$/.test(o.u) ? { uid: o.u, name, base } : null;
+  } catch { return null; }
+}

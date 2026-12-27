@@ -30,6 +30,26 @@ Aucune dépendance ni étape de build : modules ES, Canvas 2D, Web Audio.
 | `js/battle.js` | simulation des combats, bases ennemies |
 | `js/art.js` | dessin procédural des dragons et bâtiments |
 | `js/world.js` | caméra, décor, effets |
+| `js/net.js`, `js/rules.js` | liaison au serveur, validation et codes de duel |
+| `server/server.js` | comptes, rivaux, arbitrage |
 | `js/ui.js`, `js/main.js` | interface, gestes, boucle |
 
-La partie est enregistrée dans le navigateur (`localStorage`). Les bases rivales sont générées par le jeu : il n'y a pas de multijoueur en ligne.
+La partie est enregistrée dans le navigateur (`localStorage`). Les bases rivales sont générées par le jeu : voir ci-dessous pour affronter de vrais joueurs.
+
+## Multijoueur
+
+`npm start` lance le jeu et le serveur (Node 22.13 ou plus). Les joueurs doivent tous ouvrir la même adresse.
+
+- **Arène** : rivaux de niveau proche, trophées, butin, bouclier de 30 minutes, vengeance, ralentis, classement. Attaques asynchrones : le défenseur n'a pas besoin d'être connecté.
+- **Duels par code** : sans serveur, on échange un texte qui contient la base.
+
+Le navigateur envoie seulement les gestes du joueur ; le serveur rejoue le combat et décide du résultat. Il refuse aussi les bases et dragons impossibles. **Limite connue** : l'élevage et les éclats restent gérés par le navigateur, donc un tricheur peut déclarer des dragons au maximum autorisé.
+
+### Héberger
+
+```sh
+docker build -t melandrake .
+docker run -p 8080:8080 -v melandrake:/app/data melandrake
+```
+
+Tout hébergeur Node ou Docker avec un **disque persistant** convient (la base SQLite est dans `DB_PATH`). Mets le HTTPS devant, et `TRUST_PROXY=1` si un proxy ajoute `X-Forwarded-For`. Un seul processus à la fois.

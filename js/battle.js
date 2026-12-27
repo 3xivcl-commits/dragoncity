@@ -4,16 +4,22 @@ import { stats, newDragon } from './fusion.js';
 
 export const DURATION = 100;
 export const GAUGE = 100;
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export const TPS = 30; // pas de simulation par seconde
+// Racine carrée et produits seulement : hypot et ** peuvent différer d'un moteur JS à l'autre,
+// or le serveur doit retrouver exactement le combat joué dans le navigateur.
+const len = (x, y) => Math.sqrt(x * x + y * y);
+const dist = (a, b) => len(a.x - b.x, a.y - b.y);
+const pow = (b, n) => { let x = 1; while (n-- > 0) x *= b; return x; };
 
 export class Battle {
   /** base : bâtiments ; army : dragons ; player : 'att' ou 'def' */
-  constructor({ base, army, player = 'att', seed = 1, waves = false }) {
+  constructor({ base, army, player = 'att', seed = 1, waves = false, script = null, endTick = Infinity }) {
     this.t = 0; this.over = false; this.events = []; this.player = player; this.gauge = 40; this.reactions = 0;
+    this.tick = 0; this.log = []; this.script = script; this.cursor = 0; this.endTick = endTick;
     this.rnd = rngFrom(seed); this.ents = []; this.n = 0;
     this.army = army.map((d) => ({ d, used: false }));
     for (const b of base) {
-      const e = this.#ent('def', hexPos(b.q, b.r), BUILDINGS[b.type].hp * 1.26 ** (b.lv - 1));
+      const e = this.#ent('def', hexPos(b.q, b.r), BUILDINGS[b.type].hp * pow(1.26, b.lv - 1));
       Object.assign(e, { type: b.type, lv: b.lv, q: b.q, r: b.r, building: true });
       if (b.type === 'perchoir') {
         const g = b.guard && stats(b.guard), k = b.guard?.trait === 'sentinelle' ? 1.3 : 1;
@@ -30,11 +36,12 @@ export class Battle {
     const e = { id: ++this.n, side, x: p.x, y: p.y, hp, max: hp, cd: .5, hits: 0, stun: 0, immune: 0, haste: 0, vuln: 0, crack: 0, burn: 0, burnT: 0, shield: 0, mark: null, markT: 0, rcd: 0 };
     this.ents.push(e); return e;
   }
-  canDeploy(x, y) { return Math.hypot(x, y) < 13 && this.ents.every((e) => !e.building || e.hp <= 0 || dist(e, { x, y }) > 1.9); }
+  canDeploy(x, y) { return len(x, y) < 13 && this.ents.every((e) => !e.building || e.hp <= 0 || dist(e, { x, y }) > 1.9); }
   deploy(i, x, y) {
     const a = this.army[i];
     if (!a || a.used || this.over || !this.canDeploy(x, y)) return false;
     a.used = true;
+    if (!this.waves) this.log.push([this.tick, 'd', i, x, y]);
     const s = stats(a.d), e = this.#ent('att', { x, y }, s.hp);
     Object.assign(e, { d: a.d, els: SPECIES[a.d.sp].els, dmg: s.dmg, rng: s.rng, spd: s.spd, pref: s.pref, react: s.react, dir: x > 0 ? -1 : 1, vorace: a.d.trait === 'vorace' });
     if (a.d.trait === 'tenace') e.shield = s.hp * .25;
@@ -48,6 +55,7 @@ export class Battle {
     const mine = this.ents.filter((e) => e.side === this.player && e.hp > 0 && e.dmg);
     if (!mine.length) return false;
     this.gauge = 0;
+    this.log.push([this.tick, 'c', e1, e2, x, y]);
     this.#react(key([e1, e2]), { side: this.player, dmg: 2.4 * Math.max(...mine.map((e) => e.dmg)), react: 1 }, x, y, 1.35);
     return true;
   }
@@ -92,6 +100,14 @@ export class Battle {
   }
   step(dt) {
     if (this.over) return;
+    if (this.script) { // ralenti ou arbitrage : on rejoue les gestes enregistrés
+      while (this.script[this.cursor]?.[0] <= this.tick) {
+        const [, k, ...a] = this.script[this.cursor++];
+        if (k === 'd') this.deploy(...a); else this.cast(...a);
+      }
+      if (this.tick >= this.endTick) { this.over = true; return; }
+    }
+    this.tick++;
     this.t += dt;
     if (this.player === 'def') this.gauge = Math.min(GAUGE, this.gauge + dt * 2);
     if (this.waves) this.army.forEach((a, i) => {
@@ -129,6 +145,13 @@ export class Battle {
   pct() { return 1 - this.ents.filter((e) => e.building).reduce((p, e) => p + Math.max(0, e.hp), 0) / this.total; }
   coreDown() { return this.ents.find((e) => e.type === 'coeur').hp <= 0; }
   stars() { const p = this.pct(); return (p >= .5 ? 1 : 0) + (this.coreDown() ? 1 : 0) + (p >= .999 ? 1 : 0); }
+}
+
+/** Rejoue un combat complet et rend son résultat. Utilisé par le serveur comme arbitre. */
+export function resim({ base, army, seed, log, ticks }) {
+  const B = new Battle({ base, army, seed, script: log, endTick: ticks });
+  while (!B.over) { B.step(1 / TPS); B.events.length = 0; }
+  return { stars: B.stars(), pct: B.pct(), ticks: B.tick, reactions: B.reactions };
 }
 
 const wildDragon = (rnd, tierMax, lv, pool = ELS) => {
