@@ -1,0 +1,24 @@
+# Hébergement de l'arène sur Render : tableau de bord > New > Blueprint > ce dépôt.
+# Sans champ "plan", Render prend sa plus petite instance payante. L'offre gratuite n'a pas de disque :
+# les comptes et trophées seraient perdus à chaque redémarrage.
+services:
+  - type: web
+    name: melandrake
+    runtime: node
+    region: frankfurt # ne peut plus changer après la création
+    branch: claude/awesome-curie-u4fuhf
+    autoDeployTrigger: commit
+    buildCommand: npm test
+    startCommand: node server/server.js
+    healthCheckPath: /api/status
+    disk:
+      name: melandrake-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+      - key: DB_PATH
+        value: /var/data/melandrake.db
+      - key: IP_HEADER
+        value: cf-connecting-ip

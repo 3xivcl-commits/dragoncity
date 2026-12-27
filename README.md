@@ -48,9 +48,23 @@ Le navigateur envoie seulement les gestes du joueur ; le serveur rejoue le comba
 
 ### Héberger
 
+**Render (recommandé)** : `render.yaml` décrit tout, serveur et disque compris.
+
+1. Sur [dashboard.render.com](https://dashboard.render.com), se connecter avec GitHub et ajouter un moyen de paiement.
+2. **New > Blueprint**, choisir ce dépôt et la branche indiquée dans `render.yaml`.
+3. Vérifier le prix affiché, puis valider. L'adresse du jeu apparaît sur le service `melandrake`.
+
+Chaque commit sur la branche redéploie le jeu après les tests, avec une courte coupure. Ne jamais supprimer le disque : il contient les comptes. Un seul serveur à la fois.
+
+**Ailleurs** : tout hébergeur Node ou Docker avec un **disque persistant** et du HTTPS.
+
 ```sh
 docker build -t melandrake .
 docker run -p 8080:8080 -v melandrake:/app/data melandrake
 ```
 
-Tout hébergeur Node ou Docker avec un **disque persistant** convient (la base SQLite est dans `DB_PATH`). Mets le HTTPS devant, et `TRUST_PROXY=1` si un proxy ajoute `X-Forwarded-For`. Un seul processus à la fois.
+| Variable | Rôle |
+| --- | --- |
+| `PORT` | port d'écoute (8080 par défaut) |
+| `DB_PATH` | fichier SQLite, à placer sur le disque persistant |
+| `IP_HEADER` | en-tête où l'hébergeur écrit l'adresse du joueur (`cf-connecting-ip`, `x-real-ip`). Vide sans proxy, sinon un joueur peut le falsifier |

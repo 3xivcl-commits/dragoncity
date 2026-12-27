@@ -66,6 +66,9 @@ test('refus : triche, noms, accès, fichiers privés, débit', async () => {
     assert.equal((await fetch(S.url + '/')).status, 200);
   } finally { await S.end(); }
   const L = await up({ limit: 3 }); try { let c; for (let i = 0; i < 5; i++) c = (await L.call('GET', 'status')).code; assert.equal(c, 429); } finally { await L.end(); }
+  const from = async (s, ip) => (await fetch(s.url + '/api/status', { headers: { 'x-real-ip': ip } })).status;
+  const P = await up({ limit: 2, ipHeader: 'x-real-ip' }); try { for (let i = 0; i < 3; i++) await from(P, '1.1.1.1'); assert.equal(await from(P, '1.1.1.1'), 429); assert.equal(await from(P, '2.2.2.2'), 200, 'un joueur bloqué ne bloque pas les autres'); } finally { await P.end(); }
+  const N = await up({ limit: 2 }); try { let c; for (let i = 0; i < 4; i++) c = await from(N, '9.9.9.' + i); assert.equal(c, 429, 'en-tête ignoré sans réglage'); } finally { await N.end(); }
 });
 test('codes de duel et trophées', () => {
   const o = { uid: 'abcdef12', name: 'Éloïse', base: base() }, c = encodeDuel(o);

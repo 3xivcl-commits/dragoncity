@@ -1,5 +1,6 @@
 // Serveur multijoueur de Mélandrake : fichiers du jeu, comptes anonymes, rivaux, arbitrage des attaques.
-// Aucune dépendance. Variables : PORT, DB_PATH, TRUST_PROXY=1 derrière un proxy inverse.
+// Aucune dépendance. Variables : PORT, DB_PATH, IP_HEADER (en-tête où l'hébergeur écrit l'adresse du joueur,
+// ex. cf-connecting-ip sur Render, x-real-ip sur Railway ; à laisser vide sans proxy, sinon il est falsifiable).
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { randomBytes, randomInt, createHash } from 'node:crypto';
@@ -22,7 +23,7 @@ export function trophies(att, def, stars) {
   return stars ? Math.max(1, Math.round(36 * (1 - exp) * (stars / 3))) : -Math.min(att, Math.round(24 * exp));
 }
 
-export function createApp({ dbPath = ':memory:', now = Date.now, trustProxy = false, limit = 120 } = {}) {
+export function createApp({ dbPath = ':memory:', now = Date.now, ipHeader = '', limit = 120 } = {}) {
   const db = new DatabaseSync(dbPath);
   db.exec(`PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, name TEXT UNIQUE COLLATE NOCASE NOT NULL,
@@ -101,7 +102,7 @@ export function createApp({ dbPath = ':memory:', now = Date.now, trustProxy = fa
   };
   const pot = (p) => 120 + 40 * coreLv(JSON.parse(p.base)) + Math.min(3000, Math.floor(p.eclats * .15));
 
-  const hits = new Map(); let win = 0;
+  const hits = new Map(); let win = 0, warned = false;
   const flood = (ip, cost) => { const w = Math.floor(Date.now() / 60e3); if (w !== win) { win = w; hits.clear(); } const n = (hits.get(ip) || 0) + cost; hits.set(ip, n); return n > limit; };
   const body = async (req) => {
     let n = 0; const parts = []; for await (const c of req) { if ((n += c.length) > 65536) throw new Refus(413, 'Requête trop lourde.'); parts.push(c); }
@@ -113,7 +114,8 @@ export function createApp({ dbPath = ':memory:', now = Date.now, trustProxy = fa
       const u = new URL(req.url, 'http://x');
       if (u.pathname.startsWith('/api/')) {
         const name = `${req.method} ${u.pathname.slice(5)}`, fn = Object.hasOwn(api, name) && api[name]; if (!fn) throw new Refus(404, 'Inconnu.');
-        const fwd = trustProxy && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+        const fwd = ipHeader && String(req.headers[ipHeader] || '').split(',').pop().trim();
+        if (ipHeader && !fwd && name !== 'GET status' && !warned) { warned = true; console.warn(`En-tête ${ipHeader} absent : tous les joueurs partagent la même limite de débit. Vérifie IP_HEADER.`); }
         if (flood(fwd || req.socket.remoteAddress, name === 'POST join' ? 15 : 1)) throw new Refus(429, 'Trop de demandes, patiente une minute.');
         const open = name === 'GET status' || name === 'POST join'; let me = null;
         const data = req.method === 'GET' ? null : await body(req);
@@ -133,6 +135,6 @@ export function createApp({ dbPath = ':memory:', now = Date.now, trustProxy = fa
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dbPath = path.resolve(process.env.DB_PATH || path.join(ROOT, 'data', 'melandrake.db')), port = +process.env.PORT || 8080;
   await mkdir(path.dirname(dbPath), { recursive: true });
-  const s = createApp({ dbPath, trustProxy: process.env.TRUST_PROXY === '1' }).listen(port, () => console.log(`Mélandrake : http://localhost:${port}`));
+  const s = createApp({ dbPath, ipHeader: (process.env.IP_HEADER || '').toLowerCase() }).listen(port, () => console.log(`Mélandrake : http://localhost:${port}`));
   for (const k of ['SIGINT', 'SIGTERM']) process.on(k, () => { s.close(() => process.exit(0)); s.closeAllConnections(); });
 }

@@ -8,5 +8,4 @@ RUN mkdir data && chown node data
 USER node
 ENV PORT=8080 DB_PATH=/app/data/melandrake.db
 EXPOSE 8080
-VOLUME /app/data
 CMD ["node", "server/server.js"]
