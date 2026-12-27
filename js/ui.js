@@ -2,7 +2,8 @@
 import { ELS, ELEMENTS, SPECIES, SPECIES_IDS, REACTIONS, TRAITS, BUILDINGS, STAGES, TIERS, PREFS, PRISM, key, reactionsOf } from './data.js';
 import * as G from './state.js';
 import { odds, stats, power, dailySpecies } from './fusion.js';
-import { drawDragon, drawEgg, drawBuilding, ICONS } from './art.js';
+import { drawDragon, dragonBox } from './dragons.js';
+import { drawEgg, drawBuilding, ICONS } from './art.js';
 import { reward, GAUGE, DURATION } from './battle.js';
 import { fmt, calm } from './world.js';
 import { net } from './net.js';
@@ -79,7 +80,7 @@ export class UI {
     for (const c of root.querySelectorAll(only ? 'canvas[data-live]' : 'canvas[data-k]')) {
       const w = +c.dataset.w, h = +c.dataset.h, r = Math.min(2, devicePixelRatio || 1);
       if (c.width !== w * r) { c.width = w * r; c.height = h * r; c.style.width = w + 'px'; } const x = c.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
-      if (c.dataset.k === 'd') { const T = SPECIES[c.dataset.sp].tier, s = Math.min(w / 172, h / 126) * [0, 1.35, 1.14, .98, .82][T]; x.translate(w * (.5 + .035 * T), h * .93); x.scale(s, s); drawDragon(x, c.dataset.sp, t, { dark: !!c.dataset.dark, pearl: !!c.dataset.pearl }); }
+      if (c.dataset.k === 'd') { const q = dragonBox(c.dataset.sp), s = Math.min(w * .96 / q.w, h * .94 / q.h); x.translate(w / 2 - (q.x + q.w / 2) * s, h * .97 - (q.y + q.h) * s); x.scale(s, s); drawDragon(x, c.dataset.sp, t, { dark: !!c.dataset.dark, pearl: !!c.dataset.pearl }); }
       else if (c.dataset.k === 'e') { x.translate(w / 2, h - 5); x.scale(h / 68, h / 68); drawEgg(x, c.dataset.sp, t, !!c.dataset.ready); }
       else { x.translate(w / 2, h * .84); x.scale(h / 84, h / 84); drawBuilding(x, c.dataset.sp, +c.dataset.lv || 1, t); }
     }
@@ -165,7 +166,7 @@ export class UI {
       <p><b>${TRAITS[d.trait].name}</b> : ${TRAITS[d.trait].txt.toLowerCase()}. En raid, il vise ${PREFS[st.pref]}.</p><h3>Gènes transmissibles</h3>${genes(d)}
       ${s.tier > 1 ? `<h3>Réactions en combat</h3><div>${reactionsOf(d.sp).slice(0, s.tier === 4 ? 15 : 3).map((r) => `<p><b>${REACTIONS[r].name}</b> : <span class="muted">${REACTIONS[r].txt}</span></p>`).join('')}</div>` : '<p class="muted">Un pur marque sa cible de son essence. Une autre essence par-dessus déclenche la réaction.</p>'}
       <div class="row"><button class="btn alt" data-act="mixWith:${d.id}">Au creuset</button><button class="btn alt" data-act="release:${d.id}">Libérer contre des essences</button></div>`,
-      f: `<button class="btn big" data-act="feed:${d.id}" ${full ? 'disabled' : ''}>${full ? 'Niveau maximal' : `Nourrir : ${n(c.e)} ${I.gem} et ${c.s} ${pips(d.sp)}`}</button>` };
+      f: `<button class="btn big" data-act="feed:${d.id}" ${full ? 'disabled' : ''}>${full ? 'Niveau maximal' : `<span>Nourrir : ${n(c.e)} ${I.gem} et ${c.s} de chaque ${s.tier < 4 ? pips(d.sp) : 'essence'}</span>`}</button>` };
   }
   feed(id) { const r = G.feed(this.S, this.D(id)); if (r.err) return this.no(r.err); this.app.sound('coin'); this.app.save(); this.draw(); this.hud(); }
   release(id) {

@@ -1,6 +1,7 @@
 // Rendu du monde : caméra, lac, colonnes, bâtiments, dragons et effets.
 import { allHexes, hexPos, REACTIONS, ELEMENTS, SPECIES, GRID_R } from './data.js';
-import { drawBuilding, drawDragon, icon, INK, mix } from './art.js';
+import { drawDragon } from './dragons.js';
+import { drawBuilding, icon, INK, mix } from './art.js';
 
 const FLAT = .62, TAU = Math.PI * 2;
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -74,7 +75,7 @@ export class World {
     }
     list.sort((p, q) => p.y - q.y);
     for (const o of list) {
-      if (o.d) { const [x, y] = this.toScreen(o.a.x, o.a.y), up = o.a.wait > 0 ? 0 : z * .5; this.#shadow(x, y, z * .4); this.#sprite(o.d.sp, x, y - up, k * .52, o.a.dir, { fly: !!up, pearl: o.d.pearl }, o.d.id); continue; }
+      if (o.d) { const [x, y] = this.toScreen(o.a.x, o.a.y), up = o.a.wait > 0 ? 0 : z * .5; this.#shadow(x, y, z * .4); this.#sprite(o.d.sp, x, y - up, k * .68, o.a.dir, { fly: !!up, pearl: o.d.pearl }, o.d.id); continue; }
       const b = o.b, p = hexPos(b.q, b.r), [x, y] = this.toScreen(p.x, p.y), g = b.guard && S.dragons.find((d) => d.id === b.guard);
       this.#shadow(x, y + z * .08, z * .62);
       ctx.save(); ctx.translate(x, y + z * .12); ctx.scale(k * 1.12, k * 1.12); if (b.until) ctx.globalAlpha = .55; drawBuilding(ctx, b.type, b.lv, this.t + b.id, { guard: g }); ctx.restore();
@@ -108,7 +109,7 @@ export class World {
         ctx.save(); ctx.translate(x + (e.flash && !calm ? Math.sin(this.t * 70) * 2 : 0), y + z * .12); ctx.scale(k * 1.12, k * 1.12); drawBuilding(ctx, e.type, e.lv, this.t + e.id, { ruin: e.hp <= 0, guard: e.guard }); ctx.restore();
       } else if (e.hp > 0) {
         this.#shadow(x, y, z * .36);
-        this.#sprite(e.d.sp, x, y - z * .55, k * .6, e.dir, { fly: true, pearl: e.d.pearl, hurt: e.flash * .6 }, e.id);
+        this.#sprite(e.d.sp, x, y - z * .55, k * .74, e.dir, { fly: true, pearl: e.d.pearl, hurt: e.flash * .6 }, e.id);
       } else continue;
       if (e.hp <= 0) continue;
       const top = y - z * (e.building ? (e.type === 'perchoir' ? 2 : 1.3) : 1.6);

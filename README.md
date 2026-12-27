@@ -28,7 +28,8 @@ Aucune dépendance ni étape de build : modules ES, Canvas 2D, Web Audio.
 | `js/fusion.js` | chances, hérédité, statistiques |
 | `js/state.js` | économie, progression, sauvegarde |
 | `js/battle.js` | simulation des combats, bases ennemies |
-| `js/art.js` | dessin procédural des dragons et bâtiments |
+| `js/dragons.js` | anatomie des dragons : un corps, des ailes et une matière par essence |
+| `js/art.js` | œufs, bâtiments, pictogrammes |
 | `js/world.js` | caméra, décor, effets |
 | `js/net.js`, `js/rules.js` | liaison au serveur, validation et codes de duel |
 | `server/server.js` | comptes, rivaux, arbitrage |
