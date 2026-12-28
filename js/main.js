@@ -103,19 +103,31 @@ const app = {
 const cv = document.getElementById('world'), world = new World(cv), ui = new UI(app);
 
 // ---------- Gestes : toucher, glisser, pincer, molette ----------
-const ptr = new Map(); let moved = 0, pinch = 0;
-cv.addEventListener('pointerdown', (e) => { unlock(); try { cv.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ } if (!ptr.size) moved = 0; ptr.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
-cv.addEventListener('pointermove', (e) => {
+// Un relâchement peut se perdre (geste du système, cadre, appel) : on repart de zéro dès qu'un premier doigt se pose.
+const ptr = new Map(); let moved = false, from = null, grip = null;
+const release = () => { ptr.clear(); grip = null; };
+const hold = () => { const [a, b] = [...ptr.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])) }; };
+cv.addEventListener('pointerdown', (e) => {
+  unlock(); if (e.isPrimary) release();
+  try { cv.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+  if (!ptr.size) { moved = false; from = [e.clientX, e.clientY]; }
+  ptr.set(e.pointerId, [e.clientX, e.clientY]); grip = null; if (ptr.size > 1) moved = true;
+});
+addEventListener('pointermove', (e) => {
   if (app.B && ui.armed(app.B)) app.aim = [e.clientX, e.clientY];
   const p = ptr.get(e.pointerId); if (!p) return;
-  const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.hypot(dx, dy); ptr.set(e.pointerId, [e.clientX, e.clientY]);
-  const z = world.cam.z;
-  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) world.cam.z *= d / pinch; pinch = d; moved = 99; }
-  else if (moved > 9) { world.cam.x -= dx / z; world.cam.y -= dy / z; }
+  if (e.pointerType === 'mouse' && !e.buttons) return release();
+  const c = world.cam; ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptr.size === 2) { // pincer : zoom autour du milieu des doigts, qui entraîne aussi la vue
+    const h = hold(); if (grip) { const w = world.toWorld(grip.x, grip.y); c.z *= h.d / grip.d; world.clamp(); const q = world.toScreen(w.x, w.y); c.x += (q[0] - h.x) / c.z; c.y += (q[1] - h.y) / c.z; } grip = h;
+  } else if (ptr.size === 1) {
+    const far = Math.hypot(e.clientX - from[0], e.clientY - from[1]) > (e.pointerType === 'mouse' ? 6 : 14); // un doigt tremble toujours un peu
+    if (moved) { c.x -= (e.clientX - p[0]) / c.z; c.y -= (e.clientY - p[1]) / c.z; } else if (far) moved = true;
+  }
   world.clamp();
 });
-const up = (e) => { const had = ptr.delete(e.pointerId); pinch = 0; if (had && e.type === 'pointerup' && moved <= 9 && !ptr.size) tap(e.clientX, e.clientY); };
-cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+const up = (e) => { const had = ptr.delete(e.pointerId); grip = null; if (had && e.type === 'pointerup' && !moved && !ptr.size) tap(e.clientX, e.clientY); };
+addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', release);
 cv.addEventListener('wheel', (e) => { e.preventDefault(); world.cam.z *= Math.exp(-e.deltaY * .0012); world.clamp(); }, { passive: false });
 addEventListener('pointerdown', unlock, { capture: true });
 addEventListener('resize', () => { world.resize(); world.fit(!!app.B); });
@@ -160,7 +172,7 @@ function frame(ts) {
   ui.live(ts / 1e3);
   if (ts - sec > 1000) { sec = ts; for (const b of G.tick(app.S)) { ui.toast('Travaux terminés.'); sfx('build'); if (ui.view) ui.draw(); } ui.second(); if (Math.floor(ts / 1e3) % 5 === 0) app.save(); if (net.token && !app.B && Math.floor(ts / 1e3) % 20 === 0) app.sync().catch(() => {}); }
 }
-addEventListener('visibilitychange', () => { if (document.hidden && app.S) app.save(); });
+addEventListener('visibilitychange', () => { release(); if (document.hidden && app.S) app.save(); });
 
 function start(data) {
   const kept = G.load() || (data?.S?.v === 1 ? G.migrate(data.S) : null), S = app.S = kept || G.fresh();
