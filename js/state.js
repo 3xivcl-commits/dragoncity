@@ -1,5 +1,7 @@
 // Progression, économie et sauvegarde. Aucune dépendance au DOM ; les temps sont en millisecondes.
-import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, STAGES, SPECIES_IDS, allHexes, hexDist } from './data.js';
+import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, SPECIES_IDS, allHexes, hexDist } from './data.js';
+import { STAGES, RAIDS, RELICS, FEATS, MAX_RANK, levelCap, rollMissions, progress } from './content.js';
+import { relicDrop } from './battle.js';
 import { breed, newDragon, dailySpecies } from './fusion.js';
 
 const SAVE = 'melandrake.v1';
@@ -11,6 +13,7 @@ export function fresh(now = Date.now(), rnd = Math.random) {
     v: 1, uid: 1, last: now, eclats: 500, ess: { B: 15, M: 15, S: 0, O: 0, G: 0, R: 0 },
     pend: { B: 0, M: 0, S: 0, O: 0, G: 0, R: 0 }, buildings: [], dragons: [], eggs: [], found: {},
     stars: STAGES.map(() => 0), rift: 0, held: 0, nextInc: 0, pity: 0, fusions: 0, quest: 0, team: [], daily: '', mute: false,
+    stat: {}, feat: {}, relics: [], mis: {}, skin: { th: 'origine', c: 'B', e: 'R', f: 'pointe' },
   };
   const put = (type, q, r) => s.buildings.push({ id: s.uid++, type, lv: 1, q, r, pend: 0 });
   put('coeur', 0, 0); put('creuset', -1, 2); put('couvoir', 1, 1); put('nid', 2, -1);
@@ -32,7 +35,8 @@ export const lvOf = (s, type) => s.buildings.filter((b) => b.type === type && bu
 const sumLv = (s, type) => s.buildings.filter((b) => b.type === type && built(b)).reduce((p, b) => p + b.lv, 0);
 export const housing = (s) => sumLv(s, 'nid') * 4 + 2;
 export const slots = (s) => 1 + lvOf(s, 'couvoir');
-export const teamSize = (s) => 3 + lvOf(s, 'coeur');
+export const teamSize = (s) => Math.min(9, 3 + lvOf(s, 'coeur'));
+export const bump = (s, k, n = 1) => { s.stat[k] = (s.stat[k] || 0) + n; };
 export const capE = (s) => 1500 + sumLv(s, 'coffre') * 1500 * lvOf(s, 'coeur');
 export const capS = (s) => 100 + sumLv(s, 'coffre') * 60;
 export const wellRate = (b) => 45 * b.lv ** 1.25; // éclats par minute
@@ -41,8 +45,7 @@ export const essRate = (d) => 1.6 * (d.trait === 'prospecteur' ? 2 : 1) * (1 + .
 export const incTime = (s, sp) => [0, 8, 20, 50, 150][SPECIES[sp].tier] * 1e3 * (1 - .1 * (lvOf(s, 'couvoir') - 1));
 export const restTime = (d) => [0, 10, 25, 45, 90][SPECIES[d.sp].tier] * 1e3 * (d.trait === 'infatigable' ? .5 : 1);
 export const fuseCost = (a, b) => 30 * (SPECIES[a.sp].tier + SPECIES[b.sp].tier);
-export const feedCost = (d) => ({ e: Math.round(60 * SPECIES[d.sp].tier * 1.45 ** (d.lv - 1)), s: Math.round((3 + 3 * d.lv) / Math.min(3, SPECIES[d.sp].els.length)) + 1 });
-export const MAX_DLV = 10;
+export const feedCost = (d) => ({ e: Math.round(60 * SPECIES[d.sp].tier * 1.45 ** (Math.min(d.lv, 10) - 1) * 1.2 ** Math.max(0, d.lv - 10)), s: Math.round((3 + 3 * d.lv) / Math.min(3, SPECIES[d.sp].els.length)) + 1 });
 export const upCost = (type, lv) => Math.round(BUILDINGS[type].cost * 2.1 ** lv / 10) * 10;
 export const upTime = (type, lv) => BUILDINGS[type].time * 1e3 * 2 ** lv;
 export const maxCount = (s, type) => BUILDINGS[type].max[lvOf(s, 'coeur') - 1];
@@ -61,7 +64,7 @@ export function tick(s, now = Date.now()) {
   const dt = Math.max(0, Math.min(OFFLINE_MAX, now - s.last)) / 60e3, done = [];
   s.last = now;
   for (const b of s.buildings) {
-    if (b.until && now >= b.until) { b.lv = b.toLv; delete b.until; delete b.fromLv; delete b.toLv; delete b.total; done.push(b); }
+    if (b.until && now >= b.until) { b.lv = b.toLv; delete b.until; delete b.fromLv; delete b.toLv; delete b.total; bump(s, 'build'); done.push(b); }
     if (b.type === 'puits' && built(b)) b.pend = Math.min(wellCap(b), b.pend + wellRate(b) * dt);
   }
   const cap = 30 * lvOf(s, 'nid') + 20;
@@ -135,7 +138,7 @@ export function fuse(s, a, b, catEl = null, catN = 0, now = Date.now(), rnd = Ma
   const child = breed(a, b, fuseOpts(s, catEl, catN), rnd);
   const known = s.found[child.sp] || s.eggs.some((e) => e.d.sp === child.sp);
   s.pity = known ? Math.min(12, s.pity + 1) : 0;
-  s.fusions++;
+  s.fusions++; bump(s, 'fuse');
   a.rest = now + restTime(a); b.rest = now + restTime(b);
   const total = incTime(s, child.sp), egg = { id: s.uid++, d: child, until: now + total, total };
   s.eggs.push(egg);
@@ -145,23 +148,76 @@ export function hatch(s, id, now = Date.now()) {
   const i = s.eggs.findIndex((e) => e.id === id);
   if (i < 0 || s.eggs[i].until > now) return { err: 'Pas encore mûr.' };
   const [egg] = s.eggs.splice(i, 1), r = addDragon(s, egg.d);
+  bump(s, 'hatch'); if (egg.d.pearl) bump(s, 'rare');
   if (r.isNew) gain(s, 80 * SPECIES[egg.d.sp].tier ** 2);
   if (egg.d.sp === dailySpecies()) { const day = new Date().toDateString(); if (s.daily !== day) { s.daily = day; r.daily = true; gain(s, 400, Object.fromEntries(ELS.filter((e) => egg.d.sp.includes(e)).map((e) => [e, 20]))); } }
   return r;
 }
 export function feed(s, d) {
   const c = feedCost(d), els = SPECIES[d.sp].els;
-  if (d.lv >= MAX_DLV) return { err: 'Niveau maximal atteint.' };
+  if (d.lv >= levelCap(d)) return { err: (d.rk || 0) < MAX_RANK ? 'Niveau maximal : éveille ce dragon pour aller plus loin.' : 'Niveau maximal atteint.' };
   if (s.eclats < c.e) return { err: 'Pas assez d\'éclats.' };
   if (els.some((e) => s.ess[e] < c.s)) return { err: 'Pas assez d\'essences.' };
-  s.eclats -= c.e; els.forEach((e) => { s.ess[e] -= c.s; }); d.lv++;
+  s.eclats -= c.e; els.forEach((e) => { s.ess[e] -= c.s; }); d.lv++; bump(s, 'feed');
   return {};
 }
+// ---------- Éveil : un jumeau de la même espèce se fond dans le dragon ----------
+export const wakeCost = (d) => ({ e: 2500 * 4 ** (d.rk || 0), s: 30 + 25 * (d.rk || 0) });
+/** Jumeau sacrifié : le plus faible, jamais un gardien ni un membre de l'escouade. */
+export const twin = (s, d) => { const g = guards(s); return s.dragons.filter((x) => x !== d && x.sp === d.sp && !g.has(x.id) && !s.team.includes(x.id)).sort((a, b) => (a.rk || 0) - (b.rk || 0) || a.lv - b.lv || a.pearl - b.pearl)[0]; };
+export function wakeBlock(s, d) {
+  const c = wakeCost(d);
+  if ((d.rk || 0) >= MAX_RANK) return 'Éveil complet.';
+  if (d.lv < levelCap(d)) return `Atteins d'abord le niveau ${levelCap(d)}.`;
+  if (!twin(s, d)) return 'Il te faut un jumeau de la même espèce, hors escouade et hors perchoir.';
+  if (s.eclats < c.e) return 'Pas assez d\'éclats.';
+  if (SPECIES[d.sp].els.some((e) => s.ess[e] < c.s)) return 'Pas assez d\'essences.';
+  return null;
+}
+export function wake(s, d) {
+  const err = wakeBlock(s, d); if (err) return { err };
+  const c = wakeCost(d), t = twin(s, d);
+  s.eclats -= c.e; SPECIES[d.sp].els.forEach((e) => { s.ess[e] -= c.s; });
+  unequip(s, t); s.dragons = s.dragons.filter((x) => x !== t);
+  d.rk = (d.rk || 0) + 1; d.g = d.g.map((x, i) => Math.min(10, Math.max(x, t.g[i]))); if (t.pearl) d.pearl = true; bump(s, 'wake');
+  return { d };
+}
+// ---------- Reliques ----------
+export const RELIC_MAX = 60;
+export function addRelic(s, o) {
+  bump(s, 'relic');
+  if (s.relics.length >= RELIC_MAX) { gain(s, 400 * 3 ** o.r); return null; }
+  const x = { id: s.uid++, ...o }; s.relics.push(x); return x;
+}
+export function unequip(s, d) { if (!d.relic) return; s.relics.push({ id: s.uid++, k: d.relic.k, r: d.relic.r }); delete d.relic; }
+export function equip(s, d, id) {
+  const x = s.relics.find((o) => o.id === id); if (!x) return { err: 'Relique introuvable.' };
+  s.relics = s.relics.filter((o) => o !== x); unequip(s, d); d.relic = { k: x.k, r: x.r }; return {};
+}
+export const forgeable = (s) => Object.keys(RELICS).flatMap((k) => [1, 2, 3].map((r) => ({ k, r, n: s.relics.filter((o) => o.k === k && o.r === r).length }))).filter((x) => x.n >= 3);
+export function forge(s, k, r) {
+  const l = s.relics.filter((o) => o.k === k && o.r === r).slice(0, 3); if (l.length < 3 || r > 3) return { err: 'Il faut trois reliques identiques.' };
+  s.relics = s.relics.filter((o) => !l.includes(o)); const x = { id: s.uid++, k, r: r + 1 }; s.relics.push(x); return { x };
+}
+// ---------- Missions et exploits ----------
+export const missionGain = (s, week) => ({ e: (week ? 2500 : 350) * lvOf(s, 'coeur') ** 1.5 | 0, s: week ? 60 : 12 });
+export function claimMission(s, week, i, rnd = Math.random) {
+  rollMissions(s); const m = s.mis[week ? 'week' : 'day'].l[i]; if (!m || m.done || progress(s, m) < m.goal) return null;
+  m.done = true; const g = missionGain(s, week), far = s.stars.filter(Boolean).length;
+  gain(s, g.e, Object.fromEntries(ELS.filter((e) => s.dragons.some((d) => d.sp.includes(e))).map((e) => [e, g.s])));
+  return { ...g, relic: week ? addRelic(s, relicDrop(far, rnd, 1)) : null };
+}
+export const featGain = (k) => 1000 * 5 ** k;
+export function claimFeat(s, c) {
+  const f = FEATS.find((x) => x[0] === c), k = s.feat[c] || 0; if (!f || k > 2 || (s.stat[c] || 0) < f[3][k]) return null;
+  s.feat[c] = k + 1; gain(s, featGain(k)); return { e: featGain(k), relic: addRelic(s, relicDrop(k * 18 + 17, Math.random, 0)) };
+}
+export const toClaim = (s) => { const m = rollMissions(s); return [...m.day.l, ...m.week.l].filter((x) => !x.done && progress(s, x) >= x.goal).length + FEATS.filter(([c, , , g]) => (s.feat[c] || 0) < 3 && (s.stat[c] || 0) >= g[s.feat[c] || 0]).length; };
 export function release(s, d) {
   if (s.dragons.length <= 2) return { err: 'Garde au moins deux dragons pour fusionner.' };
   const mine = (e) => s.dragons.filter((x) => x.sp === e).length;
   if (d.sp.length === 1 && mine(d.sp) === 1) return { err: 'C\'est ta seule source pure de cette essence.' };
-  s.dragons = s.dragons.filter((x) => x !== d);
+  unequip(s, d); s.dragons = s.dragons.filter((x) => x !== d);
   s.buildings.forEach((b) => { if (b.guard === d.id) delete b.guard; });
   s.team = s.team.filter((x) => x !== d.id);
   gain(s, 20 * d.lv, Object.fromEntries(SPECIES[d.sp].els.map((e) => [e, 6 + 2 * d.lv])));
@@ -189,9 +245,16 @@ export const QUESTS = [
   { t: 'Remporte 6 raids', go: 'raid', p: (s) => [wins(s), 6], e: 700 },
   { t: 'Découvre 18 espèces', go: 'grimoire', p: T(18), e: 1200 },
   { t: 'Passe le Cœur au niveau 4', go: 'coeur', p: (s) => [lvOf(s, 'coeur'), 4], e: 1500 },
-  { t: 'Remporte les 12 raids', go: 'raid', p: (s) => [wins(s), 12], e: 2500 },
+  { t: 'Remporte 12 raids', go: 'raid', p: (s) => [wins(s), 12], e: 2500 },
   { t: 'Éveille le Mélandrake', go: 'fusion', p: (s) => [s.found[PRISM] || 0, 1], e: 5000 },
   { t: 'Complète le grimoire', go: 'grimoire', p: T(SPECIES_IDS.length), e: 9999 },
+  { t: 'Vaincs Karn, le premier boss', go: 'raid', p: (s) => [s.stars[9] ? 1 : 0, 1], e: 1500 },
+  { t: 'Équipe une relique', go: 'relics', p: (s) => [s.dragons.filter((d) => d.relic).length, 1], e: 1500 },
+  { t: 'Éveille un dragon de niveau 10', go: 'dragons', p: (s) => [s.stat.wake || 0, 1], e: 4000 },
+  { t: 'Libère trois biomes', go: 'raid', p: (s) => [[9, 19, 29].filter((i) => s.stars[i]).length, 3], e: 10000 },
+  { t: 'Passe le Cœur au niveau 8', go: 'coeur', p: (s) => [lvOf(s, 'coeur'), 8], e: 25000 },
+  { t: 'Termine la campagne', go: 'raid', p: (s) => [wins(s), RAIDS], e: 60000 },
+  { t: 'Atteins la profondeur 10 de la Faille', go: 'raid', p: (s) => [s.rift, 10], e: 90000 },
 ];
 export function claim(s) {
   const q = QUESTS[s.quest]; if (!q) return null;
@@ -201,5 +264,12 @@ export function claim(s) {
 export const freeHex = (s) => allHexes().filter((h) => !at(s, h.q, h.r)).sort((a, b) => hexDist(a, { q: 0, r: 0 }) - hexDist(b, { q: 0, r: 0 }))[0];
 
 export function save(s) { try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch { /* stockage indisponible : la partie continue en mémoire */ } }
-export function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s?.v === 1 ? s : null; } catch { return null; } }
+export function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s?.v === 1 ? migrate(s) : null; } catch { return null; } }
+/** Complète une partie d'une version antérieure sans rien lui retirer. */
+export function migrate(s) {
+  const d = fresh(s.last); s.stars = STAGES.map((_, i) => s.stars[i] || 0);
+  s.stat ||= { fuse: s.fusions, hatch: s.dragons.length - 2, raid: wins(s), star: s.stars.reduce((p, x) => p + x, 0), defend: s.held, boss: s.stars.filter((x, i) => x && STAGES[i].boss).length };
+  for (const k of ['feat', 'relics', 'mis', 'skin']) s[k] ||= d[k];
+  return s;
+}
 export function wipe() { try { localStorage.removeItem(SAVE); } catch { /* rien à effacer */ } }

@@ -46,6 +46,11 @@ La partie est enregistrée dans le navigateur (`localStorage`). Les bases rivale
 
 Le navigateur envoie seulement les gestes du joueur ; le serveur rejoue le combat et décide du résultat. Il refuse aussi les bases et dragons impossibles. **Limite connue** : l'élevage et les éclats restent gérés par le navigateur, donc un tricheur peut déclarer des dragons au maximum autorisé.
 
+### Contenu et équilibrage
+
+- `js/content.js` : 6 biomes, 60 raids dont 6 boss, 8 reliques, missions, exploits, apparences.
+- `js/balance.js` est **généré**. Après un changement de dragons, de bâtiments ou de combat : `node tools/tune.mjs especes` (à lancer deux fois) puis `node tools/tune.mjs`. L'outil fait jouer les combats et règle la puissance des espèces d'un même rang, puis la force de chaque raid.
+
 ### Héberger
 
 **Render (recommandé)** : `render.yaml` décrit tout, serveur et disque compris.

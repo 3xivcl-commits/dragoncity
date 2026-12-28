@@ -109,25 +109,19 @@ export const TRAITS = {
   infatigable: { name: 'Infatigable', txt: 'Repos deux fois plus court après fusion' },
 };
 
-export const MAX_LV = 6;
+export const MAX_LV = 10;
 export const BUILDINGS = {
-  coeur: { name: 'Cœur de caldeira', txt: 'Fixe le niveau maximal des bâtiments, la taille de l\'escouade et ce que tu peux bâtir.', cost: 500, time: 30, hp: 1300, max: [1, 1, 1, 1, 1, 1] },
-  creuset: { name: 'Creuset', txt: 'Mélange deux dragons. Chaque niveau rend les fusions complexes plus probables et ajoute une dose de catalyseur.', cost: 220, time: 15, hp: 600, max: [1, 1, 1, 1, 1, 1] },
-  couvoir: { name: 'Couvoir', txt: 'Fait mûrir les œufs. Un emplacement de plus par niveau, et 10 % de temps en moins.', cost: 180, time: 12, hp: 500, max: [1, 1, 1, 1, 1, 1] },
-  nid: { name: 'Nid', txt: 'Loge 4 dragons par niveau. Tes dragons y déposent leurs essences.', cost: 150, time: 10, hp: 450, max: [2, 2, 3, 3, 4, 4] },
-  puits: { name: 'Puits d\'éclats', txt: 'Remonte des éclats, même en ton absence.', cost: 100, time: 8, hp: 400, max: [2, 3, 4, 5, 6, 7] },
-  coffre: { name: 'Grande jarre', txt: 'Augmente la réserve d\'éclats et d\'essences.', cost: 130, time: 8, hp: 550, max: [1, 2, 2, 3, 3, 4] },
-  perchoir: { name: 'Perchoir', txt: 'Défense : installe un dragon gardien, il se bat avec ses propres essences et réactions.', cost: 200, time: 12, hp: 700, max: [1, 2, 3, 4, 5, 7] },
-  obelisque: { name: 'Obélisque', txt: 'Protège les bâtiments voisins : ils subissent moitié moins de dégâts tant qu\'il tient.', cost: 240, time: 14, hp: 420, max: [0, 1, 2, 3, 4, 5] },
+  coeur: { name: 'Cœur de caldeira', txt: 'Fixe le niveau maximal des bâtiments, la taille de l\'escouade et ce que tu peux bâtir.', cost: 500, time: 30, hp: 1300, max: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+  creuset: { name: 'Creuset', txt: 'Mélange deux dragons. Chaque niveau rend les fusions complexes plus probables et ajoute une dose de catalyseur.', cost: 220, time: 15, hp: 600, max: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+  couvoir: { name: 'Couvoir', txt: 'Fait mûrir les œufs. Un emplacement de plus par niveau, et 10 % de temps en moins.', cost: 180, time: 12, hp: 500, max: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+  nid: { name: 'Nid', txt: 'Loge 4 dragons par niveau. Tes dragons y déposent leurs essences.', cost: 150, time: 10, hp: 450, max: [2, 2, 3, 3, 4, 4, 4, 5, 5, 6] },
+  puits: { name: 'Puits d\'éclats', txt: 'Remonte des éclats, même en ton absence.', cost: 100, time: 8, hp: 400, max: [2, 3, 4, 5, 6, 7, 7, 8, 8, 9] },
+  coffre: { name: 'Grande jarre', txt: 'Augmente la réserve d\'éclats et d\'essences.', cost: 130, time: 8, hp: 550, max: [1, 2, 2, 3, 3, 4, 4, 5, 5, 6] },
+  perchoir: { name: 'Perchoir', txt: 'Défense : installe un dragon gardien, il se bat avec ses propres essences et réactions.', cost: 200, time: 12, hp: 700, max: [1, 2, 3, 4, 5, 7, 7, 8, 8, 9] },
+  obelisque: { name: 'Obélisque', txt: 'Protège les bâtiments voisins : ils subissent moitié moins de dégâts tant qu\'il tient.', cost: 240, time: 14, hp: 420, max: [0, 1, 2, 3, 4, 5, 5, 6, 6, 7] },
 };
 export const GRID_R = 4;
 
-export const STAGES = [
-  { name: 'Crique tiède', gift: 'S' }, { name: 'Vieux séchoir', gift: 'O' }, { name: 'Pont des brumes' },
-  { name: 'Névé perdu', gift: 'G' }, { name: 'Jardin de soufre' }, { name: 'Carrière muette', gift: 'R' },
-  { name: 'Les trois cheminées' }, { name: 'Marais sifflant' }, { name: 'Phare de basalte' },
-  { name: 'Couronne d\'orage' }, { name: 'Gorge de verre' }, { name: 'Trône des cendres' },
-];
 
 export const hexDist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
 export const hexPos = (q, r) => ({ x: Math.sqrt(3) * (q + r / 2), y: 1.5 * r });

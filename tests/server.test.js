@@ -72,7 +72,16 @@ test('refus : triche, noms, accès, fichiers privés, débit', async () => {
 });
 test('codes de duel et trophées', () => {
   const o = { uid: 'abcdef12', name: 'Éloïse', base: base() }, c = encodeDuel(o);
-  assert.deepEqual(decodeDuel('Attaque-moi ! ' + c), { ...o, base: cleanBase(o.base) });
+  assert.deepEqual(decodeDuel('Attaque-moi ! ' + c), { ...o, base: cleanBase(o.base), skin: { th: 'origine', c: 'B', e: 'R', f: 'pointe' } });
   assert.equal(decodeDuel(c.slice(0, -9)), null); assert.equal(decodeDuel('bonjour'), null);
   assert.ok(trophies(1000, 1400, 3) > trophies(1400, 1000, 3)); assert.equal(trophies(0, 1000, 0), 0 * -1 || trophies(0, 1000, 0));
+});
+test('apparences transmises et anciennes bases de données mises à niveau', async () => {
+  const S = await up(); try {
+    const a = await S.player('Alba'), b = await S.player('Brume'); await S.call('PUT', 'base', b.token, { base: base(), eclats: 5, skin: { th: 'glacier', c: 'G', e: '<b>', f: 1 } });
+    const at = await S.call('POST', 'attack', a.token, { target: b.id, army: [dr('B')] }); assert.deepEqual(at.skin, { th: 'glacier', c: 'G', e: 'R', f: 'pointe' });
+  } finally { await S.end(); }
+  const { DatabaseSync } = await import('node:sqlite'), { mkdtempSync, rmSync } = await import('node:fs'), dir = mkdtempSync((await import('node:os')).tmpdir() + '/mel'), p = dir + '/a.db';
+  const old = new DatabaseSync(p); old.exec("CREATE TABLE players(id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, name TEXT UNIQUE COLLATE NOCASE NOT NULL, trophies INTEGER NOT NULL DEFAULT 1000, base TEXT, eclats INTEGER NOT NULL DEFAULT 0, shield INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL); INSERT INTO players(id,token,name,trophies,seen) VALUES('x','y','Vieux',1234,1)"); old.close();
+  const s = createApp({ dbPath: p }); await new Promise((r) => s.listen(0, r)); await new Promise((r) => s.close(r)); const db = new DatabaseSync(p); assert.equal(db.prepare('SELECT trophies FROM players').get().trophies, 1234); assert.ok(db.prepare('PRAGMA table_info(players)').all().some((c) => c.name === 'skin')); db.close(); rmSync(dir, { recursive: true });
 });

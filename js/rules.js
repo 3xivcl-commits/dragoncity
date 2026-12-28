@@ -1,4 +1,5 @@
 // Validation des données venues d'autres joueurs. Partagé par le serveur et les duels par code.
+import { RELICS, MAX_RANK, cleanSkin } from './content.js';
 import { SPECIES, TRAITS, BUILDINGS, MAX_LV, allHexes } from './data.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
@@ -7,9 +8,11 @@ const HEX = new Set(allHexes().map((h) => h.q + ',' + h.r));
 
 /** Copie propre d'un dragon, ou null s'il est impossible. */
 export function cleanDragon(d) {
-  if (!d || !own(SPECIES, d.sp) || !own(TRAITS, d.trait) || !int(d.lv, 1, 10)) return null;
+  if (!d || !own(SPECIES, d.sp) || !own(TRAITS, d.trait) || !int(d.lv, 1, 10 + 5 * MAX_RANK)) return null;
+  const rk = d.rk ?? 0; if (!int(rk, 0, MAX_RANK) || d.lv > 10 + 5 * rk) return null;
+  if (d.relic && (!own(RELICS, d.relic.k) || !int(d.relic.r, 1, 4))) return null;
   if (!Array.isArray(d.g) || d.g.length !== 3 || !d.g.every((x) => int(x, 0, 10))) return null;
-  return { sp: d.sp, lv: d.lv, g: [...d.g], trait: d.trait, pearl: d.pearl === true };
+  return { sp: d.sp, lv: d.lv, g: [...d.g], trait: d.trait, pearl: d.pearl === true, rk, ...(d.relic && { relic: { k: d.relic.k, r: d.relic.r } }) };
 }
 export function cleanBase(list) {
   if (!Array.isArray(list) || list.length > 60) return null;
@@ -28,7 +31,7 @@ export function cleanBase(list) {
 }
 export const coreLv = (base) => base.find((b) => b.type === 'coeur').lv;
 export function cleanArmy(list, core) {
-  if (!Array.isArray(list) || !list.length || list.length > 3 + core) return null;
+  if (!Array.isArray(list) || !list.length || list.length > Math.min(9, 3 + core)) return null;
   const out = list.map(cleanDragon); return out.every(Boolean) ? out : null;
 }
 export function cleanName(s) {
@@ -50,8 +53,8 @@ export function cleanLog(log, ticks) {
 
 // Codes de duel : une base complète dans un texte à envoyer à un ami.
 const PREFIX = 'MELAN1.';
-export function encodeDuel({ uid, name, base }) {
-  const bytes = new TextEncoder().encode(JSON.stringify({ u: uid, n: name, b: cleanBase(base) }));
+export function encodeDuel({ uid, name, base, skin }) {
+  const bytes = new TextEncoder().encode(JSON.stringify({ u: uid, n: name, b: cleanBase(base), s: cleanSkin(skin) }));
   return PREFIX + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 export function decodeDuel(text) {
@@ -60,6 +63,6 @@ export function decodeDuel(text) {
     const raw = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))));
     const base = cleanBase(o.b), name = cleanName(o.n);
-    return base && name && typeof o.u === 'string' && /^[\w-]{6,40}$/.test(o.u) ? { uid: o.u, name, base } : null;
+    return base && name && typeof o.u === 'string' && /^[\w-]{6,40}$/.test(o.u) ? { uid: o.u, name, base, skin: cleanSkin(o.s) } : null;
   } catch { return null; }
 }

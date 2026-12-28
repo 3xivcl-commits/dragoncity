@@ -64,7 +64,7 @@ export function drawBuilding(ctx, type, lv = 1, t = 0, { ruin = false, guard = n
     ctx.restore(); return;
   }
   const s = 1 + (lv - 1) * .03; ctx.scale(s, s);
-  const trim = ['#54504f', '#7c6248', '#8f6a3c', '#8d9196', '#b9924c', '#d8b566'][Math.min(5, lv - 1)], up = lv * 1.8, fl = .8 + Math.sin(t * 7) * .1 + Math.sin(t * 11) * .08;
+  const trim = ['#54504f', '#7c6248', '#8f6a3c', '#8d9196', '#b9924c', '#d8b566', '#c65a3c', '#6fb0b4', '#a58ad0', '#f0e2b8'][Math.min(9, lv - 1)], up = lv * 1.8, fl = .8 + Math.sin(t * 7) * .1 + Math.sin(t * 11) * .08;
   if (type === 'coeur') {
     drum(ctx, 0, 8, 42, 10, BASALT); [[-30, 30], [-19, 46], [30, 32], [19, 48], [-7, 58], [7, 56]].forEach(([x, h]) => shard(ctx, x, -4 - Math.abs(x) * -.08, 7.5, h + up, BASALT, x * .12));
     glow(ctx, 0, -20, 46, '#ff5a1f', .55 * fl); ctx.fillStyle = '#1a1012'; ctx.fill(poly([[-15, 2], [-17, -22], [-5, -40], [0, -44], [6, -38], [17, -20], [14, 2]]));
@@ -98,3 +98,17 @@ export function drawBuilding(ctx, type, lv = 1, t = 0, { ruin = false, guard = n
   ctx.restore();
 }
 export const buildingName = (t) => BUILDINGS[t].name;
+
+/** Socle d'un boss : dalle fendue et braises de son essence. */
+export function drawPlinth(ctx, t, c) {
+  drum(ctx, 0, 14, 46, 11, BASALT); drum(ctx, 0, 6, 36, 6, STONE); for (const [x, h] of [[-42, 34], [42, 38], [-33, 22], [34, 20]]) shard(ctx, x, 14, 6, h, BASALT, x * .14);
+  glow(ctx, 0, 2, 46, c, .5 + Math.sin(t * 3) * .12);
+}
+/** Bannière : { c } couleur du tissu, { e } emblème, { f } découpe. */
+export function drawBanner(ctx, k, t = 0) {
+  const w = Math.sin(t * 2.2) * 2, v = Math.sin(t * 2.2 + 1.3) * 3, C = ELEMENTS[k.c];
+  const pole = ctx.createLinearGradient(-2, 0, 3, 0); pole.addColorStop(0, '#7d6a52'); pole.addColorStop(1, '#241b16'); ctx.fillStyle = pole; ctx.fillRect(-2, -78, 4, 82); ctx.fillStyle = '#d8b566'; ctx.fill(poly([[0, -90], [4, -80], [0, -75], [-4, -80]])); ctx.fillRect(-3, -76, 33, 3);
+  const low = k.f === 'droite' ? `L${29 + v} -26L${1 + v} -26` : k.f === 'fendue' ? `L${29 + v} -20L${15 + v} -32L${1 + v} -20` : `L${29 + v} -34L${15 + v} -18L${1 + v} -34`;
+  const p = new Path2D(`M2 -73H29C${31 + w} -58 ${27 + w} -44 ${29 + v} -34${low}C${-1 + w} -44 ${4 + w} -58 2 -73Z`), g = ctx.createLinearGradient(2, 0, 30, 0); g.addColorStop(0, mix(C.d, INK, .35)); g.addColorStop(.35, C.d); g.addColorStop(.6, mix(C.c, C.d, .5)); g.addColorStop(1, mix(C.d, INK, .45)); ctx.fillStyle = g; ctx.fill(p); ctx.strokeStyle = '#b8954f'; ctx.lineWidth = 1.5; ctx.stroke(p);
+  icon(ctx, k.e, 15.5 + w * .5, -52, 19, '#e8dcc2');
+}

@@ -1,6 +1,8 @@
 // Simulation des raids et des incursions, sans rendu. Les événements visuels sortent par `events`.
-import { BUILDINGS, REACTIONS, SPECIES, ELS, STAGES, allHexes, hexDist, hexPos, key, rngFrom } from './data.js';
+import { BUILDINGS, REACTIONS, SPECIES, ELS, allHexes, hexDist, hexPos, key, rngFrom } from './data.js';
 import { stats, newDragon } from './fusion.js';
+import { STAGES, RAIDS, biomeOf, biomeFactor, RELIC_IDS } from './content.js';
+import { STRENGTH } from './balance.js';
 
 export const DURATION = 100;
 export const GAUGE = 100;
@@ -13,20 +15,22 @@ const pow = (b, n) => { let x = 1; while (n-- > 0) x *= b; return x; };
 
 export class Battle {
   /** base : bâtiments ; army : dragons ; player : 'att' ou 'def' */
-  constructor({ base, army, player = 'att', seed = 1, waves = false, script = null, endTick = Infinity }) {
+  constructor({ base, army, player = 'att', seed = 1, waves = false, script = null, endTick = Infinity, biome = null, skin = null, force = 1 }) {
     this.t = 0; this.over = false; this.events = []; this.player = player; this.gauge = 40; this.reactions = 0;
     this.tick = 0; this.log = []; this.script = script; this.cursor = 0; this.endTick = endTick;
+    this.biome = biome; this.skin = skin; this.casts = 0;
     this.rnd = rngFrom(seed); this.ents = []; this.n = 0;
     this.army = army.map((d) => ({ d, used: false }));
     for (const b of base) {
-      const e = this.#ent('def', hexPos(b.q, b.r), BUILDINGS[b.type].hp * pow(1.26, b.lv - 1));
+      const e = this.#ent('def', hexPos(b.q, b.r), (b.type === 'boss' ? 2600 : BUILDINGS[b.type].hp) * pow(1.26, b.lv - 1) * force);
       Object.assign(e, { type: b.type, lv: b.lv, q: b.q, r: b.r, building: true });
       if (b.type === 'perchoir') {
         const g = b.guard && stats(b.guard), k = b.guard?.trait === 'sentinelle' ? 1.3 : 1;
-        Object.assign(e, { guard: b.guard, els: g ? SPECIES[b.guard.sp].els : ['R'], dmg: (g ? g.dmg * 1.1 : 14) * k * (1 + .12 * (b.lv - 1)), rng: g ? 3.4 + g.rng * .4 : 3.6, react: g ? g.react : 1 });
-        e.hp = e.max = e.max + (g ? g.hp * .5 : 0);
+        Object.assign(e, { guard: b.guard, els: g ? SPECIES[b.guard.sp].els : ['R'], dmg: (g ? g.dmg * 1.1 : 14) * k * (1 + .12 * (b.lv - 1)) * force, rate: g ? g.rate : 1, rng: g ? 3.4 + g.rng * .4 : 3.6, react: g ? g.react : 1 });
+        e.hp = e.max = e.max + (g ? g.hp * .5 * force : 0);
       }
-      if (b.type === 'coeur') Object.assign(e, { els: ['B'], dmg: 16 + 7 * b.lv, rng: 3.4, react: 1 });
+      if (b.type === 'coeur') Object.assign(e, { els: ['B'], dmg: (16 + 7 * b.lv) * force, rng: 3.4, react: 1 });
+      if (b.type === 'boss') { const g = stats(b.guard); Object.assign(e, { guard: b.guard, name: b.name, els: SPECIES[b.guard.sp].els, dmg: g.dmg * 1.3 * force, rng: 4.6, react: g.react, tele: 5 }); e.hp = e.max = e.max + g.hp * 2 * force; }
     }
     this.total = this.ents.reduce((p, e) => p + e.max, 0);
     if (waves) this.army.forEach((a, i) => { a.at = 1 + Math.floor(i / 2) * 9; });
@@ -43,8 +47,9 @@ export class Battle {
     a.used = true;
     if (!this.waves) this.log.push([this.tick, 'd', i, x, y]);
     const s = stats(a.d), e = this.#ent('att', { x, y }, s.hp);
-    Object.assign(e, { d: a.d, els: SPECIES[a.d.sp].els, dmg: s.dmg, rng: s.rng, spd: s.spd, pref: s.pref, react: s.react, dir: x > 0 ? -1 : 1, vorace: a.d.trait === 'vorace' });
-    if (a.d.trait === 'tenace') e.shield = s.hp * .25;
+    s.dmg *= biomeFactor(this.biome, a.d);
+    Object.assign(e, { d: a.d, els: SPECIES[a.d.sp].els, dmg: s.dmg, rng: s.rng, spd: s.spd, pref: s.pref, react: s.react, dir: x > 0 ? -1 : 1, leech: s.leech, rate: s.rate });
+    e.shield = s.hp * s.guardShield;
     a.ent = e;
     this.events.push({ k: 'deploy', x, y });
     return true;
@@ -54,7 +59,7 @@ export class Battle {
     if (this.gauge < GAUGE || e1 === e2 || this.over) return false;
     const mine = this.ents.filter((e) => e.side === this.player && e.hp > 0 && e.dmg);
     if (!mine.length) return false;
-    this.gauge = 0;
+    this.gauge = 0; this.casts++;
     this.log.push([this.tick, 'c', e1, e2, x, y]);
     this.#react(key([e1, e2]), { side: this.player, dmg: 2.4 * Math.max(...mine.map((e) => e.dmg)), react: 1 }, x, y, 1.35);
     return true;
@@ -78,7 +83,7 @@ export class Battle {
       if (e.side !== src.side) {
         if (R.dmg) this.#hurt(e, R.dmg * P);
         if (R.burn) { e.burn = Math.max(e.burnT > 0 ? e.burn : 0, R.burn * P); e.burnT = 4; }
-        if (R.stun && e.immune <= 0) { e.stun = R.stun; e.immune = R.stun + 2.5; }
+        if (R.stun && e.immune <= 0) { e.stun = R.stun * (e.type === 'boss' ? .6 : 1); e.immune = R.stun + 2.5; if (e.aim) { e.aim = null; e.tele = 7; this.events.push({ k: 'break', x: e.x, y: e.y }); } }
         if (R.vuln) e.vuln = Math.max(e.vuln, R.vuln);
         if (R.crack) e.crack = Math.max(e.crack, R.crack);
       } else {
@@ -97,6 +102,21 @@ export class Battle {
     let pool = foes.filter((o) => o.type === e.pref);
     if (!pool.length) pool = foes;
     return pool.sort((a, b) => dist(a, e) - dist(b, e))[0];
+  }
+  /** Colère d'un boss : annoncée au sol, annulée si on l'étourdit avant l'impact. */
+  #boss(e, dt) {
+    const foes = this.ents.filter((o) => o.side !== e.side && o.hp > 0); if (!foes.length) return;
+    e.tele -= dt;
+    if (e.aim) {
+      if (e.tele > 0) return;
+      const els = e.els, i = Math.floor(this.rnd() * els.length), k = key([els[i], els[(i + 1) % els.length]]);
+      this.#react(k, { side: e.side, dmg: e.dmg * 1.9, react: e.react }, e.aim.x, e.aim.y, 1.6);
+      e.aim = null; e.tele = e.hp < e.max / 2 ? 6 : 9;
+    } else if (e.tele <= 0) {
+      const near = (o) => foes.reduce((n, p) => n + (dist(o, p) < 2 ? 1 : 0), 0); let best = foes[0], bn = 0;
+      for (const o of foes) { const n = near(o); if (n > bn) { bn = n; best = o; } }
+      e.aim = { x: best.x, y: best.y }; e.tele = 1.8; this.events.push({ k: 'warn', x: best.x, y: best.y, t: 1.8, src: e });
+    }
   }
   step(dt) {
     if (this.over) return;
@@ -121,6 +141,7 @@ export class Battle {
       if (e.burnT > 0) { e.burnT -= dt; this.#hurt(e, e.burn * dt); if (e.hp <= 0) continue; }
       if (!e.dmg || e.stun > 0) continue;
       if (!e.tg || e.tg.hp <= 0 || e.building) e.tg = this.#target(e);
+      if (e.type === 'boss') this.#boss(e, dt);
       const tg = e.tg; if (!tg) continue;
       const d = dist(e, tg);
       if (!e.building) {
@@ -129,60 +150,69 @@ export class Battle {
         for (const o of this.ents) if (o !== e && o.d && o.hp > 0) { const s = dist(o, e); if (s < .8 && s > .001) { e.x += (e.x - o.x) / s * dt * .8; e.y += (e.y - o.y) / s * dt * .8; } }
       }
       if (e.cd > 0) continue;
-      e.cd = 1;
+      e.cd = 1 / (e.rate || 1);
       const el = e.els[e.hits++ % e.els.length];
       this.events.push({ k: 'shot', from: e, to: tg, el });
       const done = this.#hurt(tg, e.dmg);
-      if (e.vorace) e.hp = Math.min(e.max, e.hp + done * .15);
+      if (e.leech) e.hp = Math.min(e.max, e.hp + done * e.leech);
       if (tg.markT > 0 && tg.mark !== el && tg.rcd <= 0) {
         this.#react(key([tg.mark, el]), e, tg.x, tg.y); tg.markT = 0; tg.rcd = .9;
       } else { tg.mark = el; tg.markT = 3; }
     }
-    const pct = this.pct(), core = this.ents.find((e) => e.type === 'coeur');
+    const pct = this.pct(), core = this.core();
     const none = this.army.every((a) => a.used) && !this.living('att').length;
     if (this.t >= DURATION || pct >= .999 || none || (this.player === 'def' && core.hp <= 0)) this.over = true;
   }
   pct() { return 1 - this.ents.filter((e) => e.building).reduce((p, e) => p + Math.max(0, e.hp), 0) / this.total; }
-  coreDown() { return this.ents.find((e) => e.type === 'coeur').hp <= 0; }
-  stars() { const p = this.pct(); return (p >= .5 ? 1 : 0) + (this.coreDown() ? 1 : 0) + (p >= .999 ? 1 : 0); }
+  core() { return this.ents.find((e) => e.type === 'coeur' || e.type === 'boss'); }
+  coreDown() { return this.core().hp <= 0; }
+  stars() { const p = this.pct(); if (this.core().type === 'boss' && !this.coreDown()) return 0; return (p >= .5 ? 1 : 0) + (this.coreDown() ? 1 : 0) + (p >= .999 ? 1 : 0); }
 }
 
 /** Rejoue un combat complet et rend son résultat. Utilisé par le serveur comme arbitre. */
-export function resim({ base, army, seed, log, ticks }) {
-  const B = new Battle({ base, army, seed, script: log, endTick: ticks });
+export function resim({ base, army, seed, log, ticks, biome = null, force = 1 }) {
+  const B = new Battle({ base, army, seed, biome, force, script: log, endTick: ticks });
   while (!B.over) { B.step(1 / TPS); B.events.length = 0; }
   return { stars: B.stars(), pct: B.pct(), ticks: B.tick, reactions: B.reactions };
 }
 
-const wildDragon = (rnd, tierMax, lv, pool = ELS) => {
-  const n = Math.min(3, 1 + Math.floor(rnd() * tierMax)), els = [...pool].sort(() => rnd() - .5).slice(0, n);
-  const d = newDragon(key(els), rnd); d.lv = Math.max(1, Math.min(10, lv)); return d;
+const wildDragon = (rnd, tierMax, lv) => {
+  const n = Math.min(3, 1 + Math.floor(rnd() * tierMax)), els = ELS.map((e) => [rnd(), e]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
+  return grow(newDragon(key(els), rnd), lv);
 };
+const grow = (d, lv) => { d.lv = Math.max(1, Math.min(25, Math.floor(lv))); d.rk = Math.max(0, Math.ceil((d.lv - 10) / 5)); return d; };
 
 /** Base ennemie d'un niveau donné (0 = premier raid). Déterministe. */
 export function enemyBase(level, seed = level * 97 + 5) {
-  const rnd = rngFrom(seed), base = [], used = new Set();
-  const lv = Math.min(8, 1 + Math.floor(level / 2.4)), tier = level < 2 ? 1 : level < 6 ? 2 : 3;
+  const rnd = rngFrom(seed), base = [], used = new Set(), boss = level < RAIDS ? STAGES[level].boss : null;
+  const lv = Math.min(10, 1 + Math.floor(level / 6)), tier = level < 3 ? 1 : level < 13 ? 2 : 3, glv = 1 + level * .4;
   const put = (type, ring) => {
     const spots = allHexes().filter((h) => hexDist(h, { q: 0, r: 0 }) === ring && !used.has(h.q + ',' + h.r));
     const h = spots[Math.floor(rnd() * spots.length)]; if (!h) return;
     used.add(h.q + ',' + h.r);
-    base.push({ type, lv, ...h, guard: type === 'perchoir' && level > 0 ? wildDragon(rnd, tier, 1 + Math.floor(level * .5)) : null });
+    base.push({ type, lv, ...h, guard: type === 'perchoir' && level > 0 ? wildDragon(rnd, tier, glv) : null });
   };
-  put('coeur', 0);
-  for (let i = 0; i < Math.min(5, 1 + Math.floor(level / 2)); i++) put('perchoir', 1 + (i % 2) + (level > 7 && i > 3 ? 1 : 0));
-  for (let i = 0; i < Math.min(5, Math.floor((level + 1) / 3)); i++) put('obelisque', 1 + (i % 2));
-  for (let i = 0; i < Math.min(5, 2 + Math.floor(level / 3)); i++) put('puits', 2 + (i % 2));
-  for (let i = 0; i < Math.min(4, 1 + Math.floor(level / 3)); i++) put('nid', 2 + (i % 2));
-  put('coffre', 2);
+  if (boss) { used.add('0,0'); base.push({ type: 'boss', lv, q: 0, r: 0, name: boss[0], guard: grow({ sp: boss[1], g: [6, 6, 6], trait: 'alchimiste', pearl: false }, glv + 2) }); } else put('coeur', 0);
+  const many = (type, n, ring) => { for (let i = 0; i < n; i++) put(type, ring + (i % 2)); };
+  many('perchoir', Math.min(7, 1 + Math.floor((level + 2) / 7)), 1);
+  many('obelisque', Math.min(5, Math.floor((level + 3) / 9)), 1);
+  many('puits', Math.min(6, 2 + Math.floor(level / 10)), 2);
+  many('nid', Math.min(5, 1 + Math.floor(level / 10)), 2);
+  many('coffre', level < 25 ? 1 : 2, 2);
   if (level > 1) put('couvoir', 3);
   if (level > 3) put('creuset', 3);
   return base;
 }
-export const stageBase = (i) => enemyBase(i);
-export const reward = (level) => ({ e: Math.round(180 * 1.27 ** level), s: 6 + Math.floor(level * 1.5) });
+/** Force d'un raid, réglée par simulation ; la Faille continue de monter. */
+export const strength = (level) => (level < RAIDS ? STRENGTH[level] ?? 1 : (STRENGTH[RAIDS - 2] ?? 1) * pow(1.05, level - RAIDS + 1));
+export const raidSetup = (level) => ({ base: enemyBase(Math.min(level, 400)), biome: biomeOf(level), force: strength(level), seed: level + 1 });
+export const reward = (level) => ({ e: Math.round(170 * pow(1.09, Math.min(level, 80))), s: 6 + Math.floor(Math.min(level, 80) * .7) });
 export function incursion(level, seed) {
   const rnd = rngFrom(seed);
-  return Array.from({ length: Math.min(10, 1 + Math.ceil(level * .8)) }, () => wildDragon(rnd, level < 3 ? 1 : level < 7 ? 2 : 3, 1 + Math.floor(level * .55)));
+  return Array.from({ length: Math.min(12, 1 + Math.ceil(level * .45)) }, () => wildDragon(rnd, level < 4 ? 1 : level < 12 ? 2 : 3, 1 + level * .42));
 }
-export { STAGES };
+/** Relique trouvée en raid : rareté selon l'avancée. */
+export function relicDrop(level, rnd = Math.random, bonus = 0) {
+  const top = Math.min(4, 1 + Math.floor(level / 18) + bonus), r = rnd() < .3 + .25 * bonus ? top : Math.max(1, top - 1);
+  return { k: RELIC_IDS[Math.floor(rnd() * RELIC_IDS.length)], r };
+}

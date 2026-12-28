@@ -7,6 +7,7 @@ import { randomBytes, randomInt, createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cleanSkin } from '../js/content.js';
 import { cleanBase, cleanArmy, cleanLog, cleanName, coreLv } from '../js/rules.js';
 import { resim, DURATION, TPS } from '../js/battle.js';
 
@@ -33,9 +34,11 @@ export function createApp({ dbPath = ':memory:', now = Date.now, ipHeader = '', 
       base TEXT NOT NULL, seed INTEGER NOT NULL, started INTEGER NOT NULL, pot INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0,
       log TEXT, ticks INTEGER, stars INTEGER, pct REAL, loot INTEGER, lost INTEGER, da INTEGER, dd INTEGER);
     CREATE INDEX IF NOT EXISTS r_def ON raids(def, done, n); CREATE INDEX IF NOT EXISTS r_att ON raids(att, done);`);
+  // Bases créées avant les apparences : la colonne est ajoutée sans toucher aux comptes.
+  if (!db.prepare('PRAGMA table_info(players)').all().some((c) => c.name === 'skin')) db.exec('ALTER TABLE players ADD COLUMN skin TEXT');
   const q = Object.fromEntries(Object.entries({
     add: 'INSERT INTO players(id,token,name,seen) VALUES(?,?,?,?)', byToken: 'SELECT * FROM players WHERE token=?', byId: 'SELECT * FROM players WHERE id=?', byName: 'SELECT 1 FROM players WHERE name=?',
-    base: 'UPDATE players SET base=?, eclats=?, seen=? WHERE id=?',
+    base: 'UPDATE players SET base=?, eclats=?, skin=?, seen=? WHERE id=?',
     near: 'SELECT id,name,trophies,base,eclats FROM players p WHERE id<>? AND base IS NOT NULL AND shield<? AND NOT EXISTS(SELECT 1 FROM raids r WHERE r.def=p.id AND r.done=0 AND r.started>?) ORDER BY ABS(trophies-?) LIMIT 20',
     raid: 'INSERT INTO raids(id,att,def,army,base,seed,started,pot) VALUES(?,?,?,?,?,?,?,?)', getRaid: 'SELECT * FROM raids WHERE id=?', openBy: 'SELECT * FROM raids WHERE att=? AND done=0', openOn: 'SELECT 1 FROM raids WHERE def=? AND done=0 AND started>?', stale: 'SELECT * FROM raids WHERE done=0 AND started<? LIMIT 50',
     end: 'UPDATE raids SET done=1,log=?,ticks=?,stars=?,pct=?,loot=?,lost=?,da=?,dd=? WHERE id=?', tr: 'UPDATE players SET trophies=MAX(0,trophies+?) WHERE id=?', hit: 'UPDATE players SET shield=?, eclats=MAX(0,eclats-?) WHERE id=?', noShield: 'UPDATE players SET shield=0 WHERE id=?',
@@ -67,7 +70,7 @@ export function createApp({ dbPath = ':memory:', now = Date.now, ipHeader = '', 
     },
     'PUT base': (me, b) => {
       const base = cleanBase(b.base); if (!base) throw new Refus(400, 'Base invalide.');
-      q.base.run(JSON.stringify(base), Math.max(0, Math.min(1e6, Math.floor(+b.eclats) || 0)), now(), me.id); return { ok: true };
+      q.base.run(JSON.stringify(base), Math.max(0, Math.min(1e6, Math.floor(+b.eclats) || 0)), JSON.stringify(cleanSkin(b.skin)), now(), me.id); return { ok: true };
     },
     'GET me': (me) => ({ id: me.id, name: me.name, trophies: me.trophies, shield: me.shield, rank: q.rank.get(me.trophies).r, log: q.journal.all(me.id), top: q.top.all().map((p) => ({ name: p.name, trophies: p.trophies, me: p.id === me.id })) }),
     'GET rivals': (me) => {
@@ -84,7 +87,7 @@ export function createApp({ dbPath = ':memory:', now = Date.now, ipHeader = '', 
       if (q.openOn.get(d.id, now() - RAID_TTL)) throw new Refus(409, `${d.name} est déjà attaqué. Réessaie dans quelques minutes.`);
       const rid = id(), seed = randomInt(1e9); q.noShield.run(me.id);
       q.raid.run(rid, me.id, d.id, JSON.stringify(army), d.base, seed, now(), pot(d));
-      return { id: rid, seed, army, base: JSON.parse(d.base), name: d.name };
+      return { id: rid, seed, army, base: JSON.parse(d.base), name: d.name, skin: skinOf(d) };
     },
     'POST finish': (me, b) => {
       const r = typeof b.id === 'string' && q.getRaid.get(b.id); if (!r || r.att !== me.id) throw new Refus(404, 'Raid introuvable.');
@@ -97,9 +100,10 @@ export function createApp({ dbPath = ':memory:', now = Date.now, ipHeader = '', 
     },
     'GET replay': (me, _, u) => {
       const r = q.getRaid.get(u.searchParams.get('id') || ''); if (!r?.log || (r.def !== me.id && r.att !== me.id)) throw new Refus(404, 'Ralenti introuvable.');
-      return { base: JSON.parse(r.base), army: JSON.parse(r.army), seed: r.seed, log: JSON.parse(r.log), ticks: r.ticks, name: q.byId.get(r.att).name };
+      return { base: JSON.parse(r.base), army: JSON.parse(r.army), seed: r.seed, log: JSON.parse(r.log), ticks: r.ticks, name: q.byId.get(r.att).name, skin: skinOf(q.byId.get(r.def)) };
     },
   };
+  const skinOf = (p) => cleanSkin(p.skin && JSON.parse(p.skin));
   const pot = (p) => 120 + 40 * coreLv(JSON.parse(p.base)) + Math.min(3000, Math.floor(p.eclats * .15));
 
   const hits = new Map(); let win = 0, warned = false;

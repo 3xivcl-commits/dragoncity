@@ -1,8 +1,9 @@
 // Boucle de jeu, gestes et passage entre le village et les combats.
-import { ELS, ELEMENTS, SPECIES, STAGES, hexPos } from './data.js';
+import { ELS, ELEMENTS, SPECIES, hexPos } from './data.js';
+import { STAGES, RAIDS, biomeOf } from './content.js';
 import * as G from './state.js';
 import { newDragon } from './fusion.js';
-import { Battle, TPS, enemyBase, incursion, reward } from './battle.js';
+import { Battle, TPS, raidSetup, relicDrop, incursion, reward } from './battle.js';
 import { net, api, connect, join, refresh } from './net.js';
 import { encodeDuel, coreLv } from './rules.js';
 import { World } from './world.js';
@@ -21,7 +22,7 @@ const app = {
   },
   // ---------- Vrais joueurs ----------
   async sync(force) {
-    if (!net.token) return; const S = this.S, body = { base: G.homeBase(S), eclats: Math.floor(S.eclats) }, k = JSON.stringify(body.base) + Math.floor(S.eclats / 250);
+    if (!net.token) return; const S = this.S, body = { base: G.homeBase(S), eclats: Math.floor(S.eclats), skin: S.skin }, k = JSON.stringify([body.base, S.skin]) + Math.floor(S.eclats / 250);
     if (k === this.sent && !force) return;
     await api('PUT', 'base', body); this.sent = k;
   },
@@ -39,8 +40,8 @@ const app = {
     await this.settle(); const team = ui.team(); await this.sync(); const r = await api('POST', 'attack', { target, army: team });
     this.speed = 1; this.pvp = { kind: 'online', id: r.id, name: r.name }; ui.close(); this.begin(new Battle(r)); ui.toast(`À l'assaut de la caldeira de ${r.name} !`);
   },
-  duel(d) { this.speed = 1; this.pvp = { kind: 'code', uid: d.uid, name: d.name, core: coreLv(d.base) }; ui.close(); this.begin(new Battle({ base: d.base, army: ui.team(), seed: 1 })); ui.toast(`Duel contre ${d.name} !`); },
-  myCode(name) { const S = this.S; S.name = name; S.duelId ||= Array.from(crypto.getRandomValues(new Uint8Array(9)), (x) => x.toString(16).padStart(2, '0')).join(''); this.save(); return encodeDuel({ uid: S.duelId, name, base: G.homeBase(S) }); },
+  duel(d) { this.speed = 1; this.pvp = { kind: 'code', uid: d.uid, name: d.name, core: coreLv(d.base) }; ui.close(); this.begin(new Battle({ base: d.base, skin: d.skin, army: ui.team(), seed: 1 })); ui.toast(`Duel contre ${d.name} !`); },
+  myCode(name) { const S = this.S; S.name = name; S.duelId ||= Array.from(crypto.getRandomValues(new Uint8Array(9)), (x) => x.toString(16).padStart(2, '0')).join(''); this.save(); return encodeDuel({ uid: S.duelId, name, base: G.homeBase(S), skin: S.skin }); },
   async watch(id) { const r = await api('GET', 'replay?id=' + encodeURIComponent(id)); this.speed = 1; this.pvp = { kind: 'film', name: r.name }; ui.close(); this.begin(new Battle({ ...r, script: r.log, endTick: r.ticks })); ui.toast(`Ralenti de l'attaque de ${r.name}.`); },
   /** Envoie le combat au serveur, qui le rejoue. Gardé en mémoire tant qu'il n'a pas répondu. */
   async settle() {
@@ -56,20 +57,20 @@ const app = {
       const day = new Date().toDateString(), again = S.duels?.[P.uid] === day, self = P.uid === S.duelId;
       res.txt = `Tu as détruit ${Math.floor(B.pct() * 100)} % de la caldeira de ${P.name}.`;
       if (win && self) res.txt += ' C\'est ta propre base : bon entraînement, sans butin.'; else if (win && again) res.txt += ' Butin déjà gagné contre ce joueur aujourd\'hui.';
-      else if (win) { S.duels = { ...S.duels, [P.uid]: day }; res.e = Math.round(reward(P.core).e * (.4 + st * .2)); G.gain(S, res.e); }
+      else if (win) { S.duels = { ...S.duels, [P.uid]: day }; G.bump(S, 'duel'); res.e = Math.round(reward(P.core).e * (.4 + st * .2)); G.gain(S, res.e); }
       sfx(win ? 'win' : 'lose'); this.save(); ui.hud(); return ui.result(res);
     }
     S.pendingRaid = { id: P.id, log: B.log, ticks: B.tick }; this.save(); ui.waiting('Le serveur vérifie ton combat…');
     try {
       const r = await this.settle(); Object.assign(res, { stars: r.stars, win: r.stars > 0, e: r.loot, title: r.stars ? 'Victoire !' : 'Attaque repoussée', txt: `${P.name} : ${Math.floor(r.pct * 100)} % détruits. Trophées ${r.trophies >= 0 ? '+' : ''}${r.trophies}, total ${r.total}.` });
-      net.rivals = null; if (net.me) net.me.trophies = r.total;
+      if (r.stars) { G.bump(S, 'duel'); this.save(); } net.rivals = null; if (net.me) net.me.trophies = r.total;
     } catch (e) { res.title = 'Résultat en attente'; res.stars = null; res.win = true; res.txt = S.pendingRaid ? 'Le serveur ne répond pas. Ton combat est gardé et sera renvoyé tout seul.' : e.message; }
     sfx(res.win ? 'win' : 'lose'); ui.result(res);
   },
-  startRaid(level, team) { this.level = level; this.speed = 1; this.begin(new Battle({ base: enemyBase(level), army: team, seed: level + 1 })); ui.toast('Touche le bord de la caldeira pour lâcher tes dragons.'); },
+  startRaid(level, team) { this.level = level; this.speed = 1; this.begin(new Battle({ ...raidSetup(level), army: team })); ui.toast(STAGES[level]?.boss ? 'Le boss prépare ses coups au sol : étourdis-le pour les annuler.' : 'Touche le bord de la caldeira pour lâcher tes dragons.'); },
   startDefense() {
     this.level = this.S.held; this.speed = 1;
-    this.begin(new Battle({ base: G.homeBase(this.S), army: incursion(this.level, 11 + this.level * 7), player: 'def', waves: true, seed: this.level }));
+    this.begin(new Battle({ base: G.homeBase(this.S), army: incursion(this.level, 11 + this.level * 7), player: 'def', waves: true, skin: this.S.skin, seed: this.level }));
     ui.toast('Tes perchoirs se battent seuls. À toi de mélanger les essences.');
   },
   begin(B) { this.B = B; world.fx = []; world.fit(true); ui.startBattle(B); },
@@ -77,21 +78,23 @@ const app = {
   finish() {
     const B = this.B, S = this.S; this.B = null; ui.endBattle(); world.fx = []; world.fit();
     if (this.pvp) { const P = this.pvp; this.pvp = null; return this.finishPvp(B, P); }
-    const rw = reward(Math.min(16, this.level < 12 ? this.level : 12 + (this.level - 12) * .5)), res = { reactions: B.reactions };
+    const rw = reward(this.level), res = { reactions: B.reactions }, L = this.level, camp = L < RAIDS;
+    G.bump(S, 'react', B.reactions); G.bump(S, 'cast', B.casts);
     if (B.player === 'att') {
-      const st = B.stars(), win = st > 0, first = win && this.level < 12 && !S.stars[this.level], k = win ? .4 + st * .2 : B.pct() * .3;
-      const again = !first && this.level < 12 && win ? .6 : 1;
+      const st = B.stars(), win = st > 0, first = win && camp && !S.stars[L], boss = STAGES[L]?.boss, k = win ? .4 + st * .2 : B.pct() * .3;
+      const again = !first && camp && win ? .6 : 1;
       res.win = win; res.stars = st; res.e = Math.round(rw.e * k * again);
       if (win) { const els = [...new Set(B.ents.filter((e) => e.guard).flatMap((e) => e.els))]; res.ess = Object.fromEntries(els.slice(0, 4).map((e) => [e, Math.round(rw.s * again)])); }
-      if (this.level < 12) S.stars[this.level] = Math.max(S.stars[this.level], st); else if (win) S.rift++;
-      res.title = win ? 'Raid gagné' : 'Raid repoussé'; res.txt = win ? `${STAGES[this.level]?.name || 'La faille'} est à toi.` : 'Il faut 50 % de destruction ou le Cœur. De nouvelles espèces changeront la donne.';
-      if (first && STAGES[this.level].gift) { // la place est garantie : l'œuf offert s'ajoute même si le couvoir est plein
-        const g = STAGES[this.level].gift, t = 6e3; S.eggs.push({ id: S.uid++, d: newDragon(g), until: Date.now() + t, total: t }); res.gift = g; res.txt += ` Tu rapportes un œuf de ${SPECIES[g].name}, une essence nouvelle à mélanger.`;
+      if (win) { G.bump(S, 'raid'); if (boss) G.bump(S, 'boss'); if (camp) G.bump(S, 'star', Math.max(0, st - S.stars[L])); const luck = boss && first ? 1 : boss ? .4 : first ? .3 : camp ? .12 : .35; if (L > 2 && Math.random() < luck) { const o = relicDrop(L, Math.random, boss && first ? 1 : 0); G.addRelic(S, o); res.relic = o; } }
+      if (camp) S.stars[L] = Math.max(S.stars[L], st); else if (win) S.rift++;
+      res.title = win ? 'Raid gagné' : 'Raid repoussé'; res.txt = win ? boss ? `${boss[0]} est vaincu.${first ? ' Une nouvelle apparence de caldeira est à toi.' : ''}` : `${STAGES[L]?.name || 'La Faille'} est à toi.` : boss ? `${boss[0]} doit tomber pour gagner. Pose tes dragons espacés et garde un étourdissement pour ses coups au sol.` : 'Il faut 50 % de destruction ou le Cœur. De nouvelles espèces changeront la donne.';
+      if (first && STAGES[L].gift) { // la place est garantie : l'œuf offert s'ajoute même si le couvoir est plein
+        const g = STAGES[L].gift, t = 6e3; S.eggs.push({ id: S.uid++, d: newDragon(g), until: Date.now() + t, total: t }); res.gift = g; res.txt += ` Tu rapportes un œuf de ${SPECIES[g].name}, une essence nouvelle à mélanger.`;
       }
     } else {
       const win = !B.coreDown() && !B.gaveUp; res.win = win; res.title = win ? 'Caldeira sauvée' : 'Le Cœur a cédé';
       res.txt = win ? 'Les assaillants se dispersent.' : 'Rien n\'est perdu, tout est déjà réparé. Installe des gardiens plus forts, ou rapproche un obélisque du Cœur.';
-      if (win) { res.e = rw.e; res.ess = Object.fromEntries(ELS.filter((e) => B.ents.some((x) => x.d && x.els.includes(e))).map((e) => [e, rw.s])); S.held++; }
+      if (win) { res.e = rw.e; res.ess = Object.fromEntries(ELS.filter((e) => B.ents.some((x) => x.d && x.els.includes(e))).map((e) => [e, rw.s])); S.held++; G.bump(S, 'defend'); }
       S.nextInc = Date.now() + (win ? 90e3 : 20e3);
     }
     G.gain(S, res.e || 0, res.ess || {}); sfx(res.win ? 'win' : 'lose'); this.save(); ui.hud(); ui.result(res);
@@ -160,7 +163,7 @@ function frame(ts) {
 addEventListener('visibilitychange', () => { if (document.hidden && app.S) app.save(); });
 
 function start(data) {
-  const kept = G.load() || (data?.S?.v === 1 ? data.S : null), S = app.S = kept || G.fresh();
+  const kept = G.load() || (data?.S?.v === 1 ? G.migrate(data.S) : null), S = app.S = kept || G.fresh();
   const before = S.eclats, away = Date.now() - S.last; G.tick(S); setMute(S.mute); world.fit(); ui.hud();
   if (!S.fusions) ui.welcome(); else if (away > 6e4 && before >= 0) ui.toast('Bon retour ! Tes puits et tes nids ont travaillé.');
   requestAnimationFrame(frame);
