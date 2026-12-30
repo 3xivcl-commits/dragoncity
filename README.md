@@ -49,6 +49,7 @@ Le navigateur envoie seulement les gestes du joueur ; le serveur rejoue le comba
 ### Contenu et équilibrage
 
 - `js/content.js` : 6 biomes, 60 raids dont 6 boss, 8 reliques, missions, exploits, apparences.
+- Tout nouveau bâtiment suit la [charte des bâtiments](tools/images/CHARTE.md) : quatre paliers de couleurs communs, une image par niveau.
 - `js/balance.js` est **généré**. Après un changement de dragons, de bâtiments ou de combat : `node tools/tune.mjs especes` (à lancer deux fois) puis `node tools/tune.mjs`. L'outil fait jouer les combats et règle la puissance des espèces d'un même rang, puis la force de chaque raid.
 
 ### Héberger
