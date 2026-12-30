@@ -1,0 +1,56 @@
+<!doctype html><canvas id=c width=1024 height=1024></canvas><script type=module>
+import * as T from './three.module.js';
+const {PI,sin,cos}=Math,TAU=PI*2;let sd=1;const rnd=()=>(sd=sd*16807%2147483647)/2147483647,J=a=>(rnd()-.5)*a;
+const R=new T.WebGLRenderer({canvas:document.querySelector('#c'),alpha:true,antialias:true,preserveDrawingBuffer:true});R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.localClippingEnabled=true;R.toneMapping=T.NoToneMapping;
+const cam=new T.OrthographicCamera(-1.3,1.3,1.3,-1.3,.1,50);cam.position.set(0,Math.sin(.74)*10,Math.cos(.74)*10);cam.lookAt(0,.66,0);
+const clip=new T.Plane(new T.Vector3(0,0,1),-.12);
+const L=new T.TextureLoader(),tx={};for(const n of['rock','wood','bone','stone']){tx[n]=await L.loadAsync(`img/m_${n}.webp`);tx[n].wrapS=tx[n].wrapT=T.RepeatWrapping}
+function mk(k,front){sd=466;const S=new T.Scene(),g=new T.Group();S.add(g);
+ S.add(new T.HemisphereLight('#eaf4ff','#4a3a50',1.35));const s=new T.DirectionalLight('#fff0d0',2.7);s.position.set(-4,7,4);s.castShadow=true;s.shadow.mapSize.set(2048,2048);Object.assign(s.shadow.camera,{left:-2,right:2,top:2,bottom:-2});s.shadow.radius=5;s.shadow.normalBias=.02;S.add(s);const rim=new T.DirectionalLight('#bcd8ff',1.1);rim.position.set(4,3,-5);S.add(rim);
+ const M=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:o.r??.75,metalness:0,emissive:o.e||'#000',emissiveIntensity:o.ei||1,bumpMap:o.b?tx[o.b]:null,bumpScale:o.bs||2.5,flatShading:!!o.f,clippingPlanes:[]});
+ const add=(geo,m,p=[0,0,0],r=[0,0,0],s=[1,1,1],inn)=>{const o=new T.Mesh(geo,m);o.position.set(...p);o.rotation.set(...r);o.scale.set(...s);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+ const rock=(r,seed)=>{const q=new T.IcosahedronGeometry(r,4),P=q.attributes.position,v=new T.Vector3();for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).normalize();let k=1;for(let j=0;j<7;j++){const a=seed*3+j*2.4,b=seed+j*1.7,n=new T.Vector3(sin(a)*cos(b),sin(b),cos(a)*cos(b)),d=v.dot(n);if(d>.72)k=Math.min(k,.72/d*1.04)}P.setXYZ(i,v.x*r*k,v.y*r*k,v.z*r*k)}q.computeVertexNormals();return q};
+ // couronne tressée : branches épaisses qui s'enroulent autour d'un anneau
+ const weave=(cols,n,r0,o={})=>{const ms=cols.map(c=>M(c,{b:'wood',...o}));for(let i=0;i<n;i++){const a0=rnd()*TAU,len=.8+rnd()*1.1,ph=rnd()*TAU,tw=(rnd()<.5?1:-1)*(2+rnd()*2),pts=[],mr=.17+J(.05);for(let j=0;j<=9;j++){const u=j/9,a=a0+u*len,f=ph+u*tw,fl=(j===0||j===9)?.07:0;pts.push(new T.Vector3(cos(a)*(.72+cos(f)*(mr+fl)),.2+sin(f)*(mr+fl)*.95,sin(a)*(.72+cos(f)*(mr+fl))))}
+   const rr=r0*(.75+rnd()*.6),mm=ms[i%ms.length];add(new T.TubeGeometry(new T.CatmullRomCurve3(pts),26,rr,8),mm);for(const e of[pts[0],pts[9]])add(new T.SphereGeometry(rr*1.02,8,6),mm,e.toArray())}
+  add(new T.TorusGeometry(.72,.16,12,48),M(cols[0]),[0,.17,0],[PI/2,0,0])};
+ const spike=(m,r,h,a,d,y,lean,tw=0,n=6)=>{const q=new T.CylinderGeometry(r*.8,r,h*.68,n,1),c=new T.ConeGeometry(r*.8,h*.34,n);q.translate(0,h*.34,0);c.translate(0,h*.85,0);for(const x of[q,c]){const o=add(x.toNonIndexed(),m,[cos(a)*d,y,sin(a)*d]);x;o.geometry.computeVertexNormals();o.rotation.order='YXZ';o.rotation.set(0,-a+PI/2,0);o.rotateX(lean);o.rotateY(tw)}};
+ const disc=(m,y=.12,r=.62)=>add(new T.CylinderGeometry(r,r*.9,.05,40),m,[0,y,0],[0,0,0],[1,1,1],1);
+ const ring=(n,f)=>{for(let i=0;i<n;i++)f(i/n*TAU+J(.25),i)};
+ const leaf=(c,a,d,y,s,t)=>{const h=new T.SphereGeometry(1,14,8),P=h.attributes.position;for(let i=0;i<P.count;i++){const x=P.getX(i);P.setXYZ(i,x*s,P.getY(i)*.05*s+x*x*-.25*s,P.getZ(i)*.42*s*(1-.5*x*x*Math.sign(x)))}h.computeVertexNormals();const o=add(h,M(c,{r:.55}),[cos(a)*d,y,sin(a)*d]);o.rotation.set(J(.8),-a+J(1.4),t)};
+
+ const log=(a,b,r,m,cut='#e0b078')=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),l=A.distanceTo(B),o=add(new T.CylinderGeometry(r,r,l,14),m,A.clone().add(B).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.clone().sub(A).normalize());for(const e of[-1,1]){const c=new T.Mesh(new T.CylinderGeometry(r*.8,r*.8,.012,14),M(cut));c.position.y=e*l/2;o.add(c)}return o};
+ const horn=(a,d,h,lean)=>{const p=[];for(let j=0;j<=6;j++){const u=j/6;p.push(new T.Vector3(cos(a)*(d+sin(u*2.6)*.12-u*lean),.02+u*h,sin(a)*(d+sin(u*2.6)*.12-u*lean)))}const c=new T.CatmullRomCurve3(p),q=new T.TubeGeometry(c,18,.075,10),P=q.attributes.position,v=new T.Vector3();for(let i=0;i<=18;i++){const o=c.getPointAt(i/18),s=1-.85*i/18;for(let j=0;j<=10;j++){const z=i*11+j;v.fromBufferAttribute(P,z).sub(o).multiplyScalar(s).add(o);P.setXYZ(z,v.x,v.y,v.z)}}add(q,M('#f6e8c8',{r:.45}));add(new T.TorusGeometry(.08,.028,8,16),M('#e0a030',{r:.3}),[cos(a)*d,.09,sin(a)*d],[PI/2,0,0])};
+
+ const F=front;front=0;const lathe=(p,m,n=48)=>add(new T.LatheGeometry(p.map(q=>new T.Vector2(...q)),n),m);
+ const gold=()=>M('#e9a72c',{r:.28}),wood=['#8a5a34','#a06c40','#75492a'].map(c=>M(c,{b:'wood'})),stone=['#8f8d9c','#a5a2ae','#7c7a8a'].map(c=>M(c,{b:'rock'}));
+ const gm=['#ffb21e','#ffd04a','#ff9a12','#ffe07a'].map(c=>new T.MeshStandardMaterial({color:c,roughness:.18,emissive:'#d86a00',emissiveIntensity:.42,flatShading:true}));
+ const gem=(x,y,z,s,i)=>{const q=new T.CylinderGeometry(s*.62,s*.5,s*1.1,6),c=new T.ConeGeometry(s*.62,s*.75,6);const o=add(q,gm[i%4],[x,y,z],[J(2.2),rnd()*TAU,J(2.2)]);const e=new T.Mesh(c,gm[i%4]);e.position.y=s*.92;e.castShadow=true;o.add(e);return o};
+ // tas : on remplit un volume (rayon selon la hauteur) jusqu'au niveau demandé, puis un dôme
+ const pile=(rad,y0,y1,dome,s=.085)=>{let i=0;for(let y=y0;y<=y1;y+=s*1.05){const r=rad(y)-s*.75;for(let d=r;d>0;d-=s*1.35){if(y<y1-s*2.2&&d<r-s*1.5)break;const n=Math.max(1,Math.round(TAU*d/(s*1.5)));for(let a=0;a<n;a++)gem(cos(a/n*TAU+y*9)*d,y+J(.03),sin(a/n*TAU+y*9)*d,s*(.85+rnd()*.35),i++)}}
+  const r=rad(y1)-s*.6;for(let y=0;y<dome;y+=s){const q=r*Math.sqrt(1-y/dome);for(let d=q;d>0;d-=s*1.4){const n=Math.max(1,Math.round(TAU*d/(s*1.5)));for(let a=0;a<n;a++)gem(cos(a/n*TAU+y*7)*d,y1+y,sin(a/n*TAU+y*7)*d,s*(.9+rnd()*.4),i++)}}};
+ const glow=(y,i)=>{if(!F)return;const l=new T.PointLight('#ffb040',i*F,3,1.5);l.position.set(0,y,.5);g.add(l)};
+ const claw=(a,d0,p,r,m)=>{const c=new T.CatmullRomCurve3(p.map(([d,y])=>new T.Vector3(cos(a)*d,y,sin(a)*d))),n=26,q=new T.TubeGeometry(c,n,r,12),P=q.attributes.position,v=new T.Vector3();for(let i=0;i<=n;i++){const o=c.getPointAt(i/n),u=i/n,s=u<.6?1+.16*Math.abs(sin(u*PI*4)):1.12*(1-(u-.6)/.4)+.02;for(let j=0;j<=12;j++){const z=i*13+j;v.fromBufferAttribute(P,z).sub(o).multiplyScalar(s).add(o);P.setXYZ(z,v.x,v.y,v.z)}}q.computeVertexNormals();return add(q,m)};
+ const blocks=(r,y,h,n,off)=>{for(let i=0;i<n;i++){const a=(i+off)/n*TAU;add(rock(.5,i+off*9),stone[(i+off*2|0)%3],[cos(a)*r,y,sin(a)*r],[0,-a,0],[.24,h*1.25,TAU*r/n*1.22])}};
+
+ // Grande jarre : quatre allures selon le niveau (k = 1 à 4), cinq remplissages (F = 0 à 4)
+ const Z=[.9,.93,.96,1][k-1];g.scale.setScalar(Z);const metal=()=>k===1?M('#77706e',{r:.5}):k===2?M('#c9763c',{r:.35}):gold(),bone=()=>M('#f3e3c0',{r:.45});
+ if(k===1){for(let i=0;i<14;i++){const a=i/14*TAU;add(new T.BoxGeometry(.1,.24,.27),wood[i%3],[cos(a)*.62,.12,sin(a)*.62],[0,-a,0])}add(new T.TorusGeometry(.67,.025,8,40),metal(),[0,.13,0],[PI/2,0,0])}
+ else blocks(.62,.1,.2,13,0);
+ if(k===4){blocks(.8,.05,.13,16,.5);add(new T.CylinderGeometry(.78,.84,.1,40),stone[2],[0,.05,0])}
+ add(new T.CylinderGeometry(.62,.66,.2,40),k===1?wood[2]:stone[2],[0,.1,0]);
+add(new T.CylinderGeometry(.6,.6,.06,40),wood[0],[0,.22,0]);
+  const pr=[[.44,.26],[.58,.36],[.66,.55],[.67,.75],[.6,.98],[.47,1.12],[.43,1.2]],rad=y=>{for(let i=1;i<pr.length;i++)if(y<=pr[i][1]){const[a,b]=[pr[i-1],pr[i]];return a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1])}return .43};
+  if(F)pile(y=>rad(Math.max(.27,y))-.03,.3,[0,.32,.5,.76,1.1][F],[0,.06,.08,.1,.18][F]);{const f=F;if(f){const l=new T.PointLight('#ffb040',.4*f,3,1.5);l.position.set(0,.8,.5);g.add(l)}}
+  const c=new T.CatmullRomCurve3(pr.map(p=>new T.Vector3(p[0],p[1],0))).getPoints(40).map(p=>[p.x,p.y]);
+  const gl=(sd,op)=>{const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:sd,uniforms:{o:{value:op}},vertexShader:'varying vec3 n,w;void main(){n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);w=position;gl_Position=projectionMatrix*q;}',fragmentShader:'varying vec3 n,w;uniform float o;void main(){float f=pow(1.-abs(normalize(n).z),2.2);vec3 l=normalize(vec3(-.55,.5,.67));float s=smoothstep(.955,.97,dot(normalize(n),l));gl_FragColor=vec4(mix(vec3(.62,.86,.95),vec3(1.),f*.6+s),clamp(o+f*.7+s*.75,0.,.95));}'});const x=lathe(c,m,64);x.castShadow=false;x.receiveShadow=false;x.renderOrder=5;return x};gl(T.BackSide,.12);gl(T.FrontSide,.1);
+  add(new T.TorusGeometry(.45,.055,12,48),metal(),[0,1.2,0],[PI/2,0,0]);add(new T.TorusGeometry(.6,.05,12,48),metal(),[0,.32,0],[PI/2,0,0]);
+  if(k===1)for(const a of[.55,PI-.55,PI*1.5])add(new T.CylinderGeometry(.035,.045,1,10),wood[1],[cos(a)*.66,.7,sin(a)*.66],[sin(a)*-.16,0,cos(a)*.16]);
+  if(k===2||k===3)for(const a of[.55,PI-.55,PI*1.5])claw(a,0,[[.66,.12],[.78,.4],[.76,.8],[.56,1.14],[.52,1.42]],.06,bone());
+  if(k===3)for(let i=0;i<12;i++){const a=i/12*TAU;add(new T.SphereGeometry(.035,12,8),M(i%2?'#e8402a':'#2fb0d8',{r:.2}),[cos(a)*.655,.33,sin(a)*.655])}
+  if(k===4){for(const a of[.5,PI-.5,PI+.45,TAU-.45,PI*1.5]){claw(a,0,[[.7,.1],[.84,.4],[.8,.84],[.58,1.2],[.6,1.56]],.07,bone());add(new T.TorusGeometry(.095,.035,8,18),gold(),[cos(a)*.8,.3,sin(a)*.8],[PI/2,0,0])}
+   add(new T.TorusGeometry(.67,.035,10,48),gold(),[0,.78,0],[PI/2,0,0]);for(let i=0;i<14;i++){const a=(i+.5)/14*TAU;add(new T.SphereGeometry(.045,12,8),M(['#e8402a','#2fb0d8','#7ccf3a','#9a5cf0'][i%4],{r:.2}),[cos(a)*.66,.33,sin(a)*.66])}
+   for(const[a,q]of[[1.15,.1],[1.45,.13],[2.05,.11]]){add(new T.ConeGeometry(q*.55,q*2.6,6),gm[1],[cos(a)*.93,.13,sin(a)*.93],[.25,a,(a-1.57)*-.5]);add(new T.ConeGeometry(q*.4,q*1.8,6),gm[2],[cos(a+.1)*.97,.09,sin(a+.1)*.97],[.45,a,(a-1.57)*-.9])}}
+ R.setClearColor(0,0);R.render(S,cam)}
+window.mk=mk;window.ok=1;
+</script>

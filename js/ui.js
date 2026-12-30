@@ -88,7 +88,7 @@ export class UI {
       if (c.dataset.k === 'd') { const q = dragonBox(c.dataset.sp), s = Math.min(w * .96 / q.w, h * .94 / q.h) * (c.dataset.lv ? this.#grown(c.dataset) : 1); x.translate(w / 2 - (q.x + q.w / 2) * s, h * .97 - (q.y + q.h) * s); x.scale(s, s); drawDragon(x, c.dataset.sp, t, { dark: !!c.dataset.dark, pearl: !!c.dataset.pearl }); }
       else if (c.dataset.k === 'f') { x.translate(w / 2 - 26, h - 8); x.scale(h / 100, h / 100); drawBanner(x, this.S.skin, calm ? 0 : t); }
       else if (c.dataset.k === 'e') { x.translate(w / 2, h - 5); x.scale(h / 68, h / 68); drawEgg(x, c.dataset.sp, t, !!c.dataset.ready); }
-      else { const k = Math.min(h, w * .95) / 84; x.translate(w / 2, h * .5 + k * 28); x.scale(k, k); drawBuilding(x, c.dataset.sp, +c.dataset.lv || 1, t); }
+      else { const k = Math.min(h, w * .95) / 84; x.translate(w / 2, h * .5 + k * 28); x.scale(k, k); drawBuilding(x, c.dataset.sp, +c.dataset.lv || 1, t, c.dataset.full ? 1 : G.fillOf(this.S)); }
     }
   }
   /** Taille du dragon dans sa fiche : elle suit son niveau, et glisse quand il vient d'en gagner un. */
@@ -233,7 +233,7 @@ export class UI {
 
   v_build() {
     const S = this.S;
-    return { t: 'Bâtir', b: `<p class="muted">Maçons libres : ${G.BUILDERS - G.busy(S)} sur ${G.BUILDERS}. Le Cœur de caldeira débloque davantage de bâtiments.</p>` + ['nid', 'puits', 'perchoir', 'obelisque', 'coffre'].map((t) => { const c = G.count(S, t), m = G.maxCount(S, t), cost = G.upCost(t, 0); return `<div class="line"><canvas class="dr" data-k="b" data-sp="${t}" data-w="78" data-h="76"></canvas><div><b class="n">${BUILDINGS[t].name}, ${c} sur ${m}</b><p>${BUILDINGS[t].txt}</p></div><button class="btn" data-act="place:${t}" ${c >= m || S.eclats < cost || G.busy(S) >= G.BUILDERS ? 'disabled' : ''}>${n(cost)} ${I.gem}</button></div>`; }).join('') };
+    return { t: 'Bâtir', b: `<p class="muted">Maçons libres : ${G.BUILDERS - G.busy(S)} sur ${G.BUILDERS}. Le Cœur de caldeira débloque davantage de bâtiments.</p>` + ['nid', 'puits', 'perchoir', 'obelisque', 'coffre'].map((t) => { const c = G.count(S, t), m = G.maxCount(S, t), cost = G.upCost(t, 0); return `<div class="line"><canvas class="dr" data-k="b" data-sp="${t}" data-full="1" data-w="78" data-h="76"></canvas><div><b class="n">${BUILDINGS[t].name}, ${c} sur ${m}</b><p>${BUILDINGS[t].txt}</p></div><button class="btn" data-act="place:${t}" ${c >= m || S.eclats < cost || G.busy(S) >= G.BUILDERS ? 'disabled' : ''}>${n(cost)} ${I.gem}</button></div>`; }).join('') };
   }
   place(t) { this.close(); this.app.place = { type: t }; this.toast('Touche une case verte pour bâtir.'); this.hud(); }
   move(id) { this.close(); this.app.place = { id: +id }; this.toast('Touche la case de destination.'); this.hud(); }
@@ -242,7 +242,7 @@ export class UI {
     const S = this.S, b = S.buildings.find((x) => x.id === +id); if (!b) return null; const B = BUILDINGS[b.type], why = G.upgradeBlock(S, b);
     let x = '';
     if (b.type === 'puits') x = `<p>Production : ${n(G.wellRate(b))} éclats par minute. En réserve : ${n(b.pend)} sur ${n(G.wellCap(b))}.</p>`;
-    if (b.type === 'coffre') x = `<p>Réserve totale : ${n(G.capE(S))} éclats, ${n(G.capS(S))} de chaque essence. Elle grandit aussi avec le Cœur.</p>`;
+    if (b.type === 'coffre') x = `<p>En réserve : ${n(S.eclats)} éclats sur ${n(G.capE(S))}, et jusqu'à ${n(G.capS(S))} de chaque essence. La réserve grandit aussi avec le Cœur.${b.lv < 9 ? ` La jarre change d'allure au niveau ${b.lv < 3 ? 3 : b.lv < 6 ? 6 : 9}.` : ''}</p>`;
     if (b.type === 'nid') { const N = G.nests(S).find((o) => o.b.id === b.id), g = G.guards(S); x = `<div class="row sp"><h3>Autour du feu</h3><span class="tag">${N.list.length} sur ${N.cap} places</span></div>${N.list.length ? `<div class="grid">${N.list.map((d) => this.card(this.D(d.id), { act: 'open:dragon', off: g.has(d.id) })).join('')}</div>` : '<p class="muted">Ce nid est vide : tes prochains dragons s\'y installeront.</p>'}<p class="muted">${S.dragons.length} dragons pour ${G.housing(S)} places en tout.${N.list.some((d) => d.away) ? ' Les dragons grisés gardent un perchoir.' : ''}</p>`; }
     if (b.type === 'coeur') x = `<p>Escouade de raid : ${G.teamSize(S)} dragons.</p>`;
     if (b.type === 'creuset' || b.type === 'couvoir') x = '<div><button class="btn red" data-act="open:fusion">Ouvrir le creuset</button></div>';

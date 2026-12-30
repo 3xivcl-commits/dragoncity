@@ -1,5 +1,6 @@
 // Tout ce qui est debout sur l'île : bâtiments animés, dragons articulés, fanions et particules.
 import * as THREE from './three.module.js';
+import { imageOf } from './art.js';
 import { view, boxOf, sizeOf, growth, JOINTS } from './dragons.js';
 
 export const PITCH = .74; // inclinaison de la caméra
@@ -16,7 +17,7 @@ function texOf(sp, v) {
 
 // ---------- Bâtiments ----------
 // Largeur, hauteur du centre de l'emprise au sol dans l'image (en largeurs), proportions : ce centre tombe au milieu de la case.
-export const FIT = { coeur: [1.42, .3, 503 / 560], creuset: [1.42, .29, 511 / 560], couvoir: [1.22, .3, 560 / 473], puits: [1.3, .3, 560 / 475], coffre: [1.14, .27, 560 / 450], perchoir: [1.12, .24, 560 / 466], obelisque: [.74, .24, 560 / 278], nid: [2.08, .465, 1], ruine: [1.7, .455, 1] };
+export const FIT = { coeur: [1.42, .3, 503 / 560], creuset: [1.42, .29, 511 / 560], couvoir: [1.22, .3, 560 / 473], puits: [1.3, .3, 560 / 475], coffre: [1.45, .36, 560 / 459], perchoir: [1.12, .24, 560 / 466], obelisque: [.74, .24, 560 / 278], nid: [2.08, .465, 1], ruine: [1.7, .455, 1] };
 // Vie des bâtiments : une petite recette par type, appliquée à l'image (tissu, remous, lueur).
 const lire = 'vec4 o=texture2D(map,p,-1.);',fin='diffuseColor*=o;',P0='vec2 p=vMapUv;float t=uT+uP;',lueur=(m,c,v)=>`o.rgb+=o.a*${c}*(${m})*(.5+.5*sin(t*${v}))*(.75+.25*sin(t*${v}*2.7+p.x*9.));`;
 const ORANGE='smoothstep(.12,.5,o.r-o.b)*smoothstep(.3,.8,o.r)',CYAN='smoothstep(.08,.35,o.b-o.r)*smoothstep(.3,.6,o.g)',JAUNE='smoothstep(.2,.6,o.g-o.b)*smoothstep(.45,.8,o.r)';
@@ -25,7 +26,7 @@ const FX={
  creuset:P0+'vec2 e=(p-vec2(.5,.8))/vec2(.29,.12);float m=1.-smoothstep(.6,1.,length(e));p+=m*.012*vec2(sin(e.y*7.+t*2.6),cos(e.x*8.-t*2.1));'+lire+lueur('m','vec3(.4,.05,.3)','2.')+fin,
  couvoir:P0+'float m=smoothstep(.55,.68,p.y);p.x+=m*sin(p.y*16.-t*2.8)*.009;p.y+=m*sin(p.x*11.-t*2.2)*.005;'+lire+'float g=smoothstep(.25,.1,abs(p.y-.38))*smoothstep(.4,.25,abs(p.x-.5));o.rgb*=1.+.28*g*(.5+.5*sin(t*1.7+p.x*8.));'+fin,
  puits:P0+lire+lueur(JAUNE,'vec3(.35,.25,.02)','1.8')+fin,
- coffre:P0+'p.y-=max(0.,p.y-.62)*.05*sin(t*1.8);'+lire+'float b=fract(t*.22)*3.-.7;o.rgb+=o.a*.4*smoothstep(.12,.0,abs(p.x+p.y*.6-b));'+fin,
+ coffre:P0+lire+'float b=fract(t*.22)*3.-.7;o.rgb+=o.a*.4*smoothstep(.12,.0,abs(p.x+p.y*.6-b));'+fin,
  perchoir:P0+'float m=smoothstep(.17,.28,abs(p.x-.5))*smoothstep(.22,.34,p.y)*smoothstep(.62,.5,p.y);p.x+=m*sin(p.y*20.+t*3.)*.012;'+lire+fin,
  obelisque:P0+'p.y-=smoothstep(.8,.84,p.y)*(.012*sin(t*2.)-.006);'+lire+lueur(CYAN,'vec3(.1,.5,.5)','2.')+fin,
  nid:P0+lire+'float m=smoothstep(.12,.0,length((p-vec2(.5,.5))*vec2(1.,1.4)));o.rgb+=o.a*m*vec3(.5,.2,.02)*(.6+.4*sin(t*7.+sin(t*11.)));'+fin,
@@ -42,7 +43,7 @@ const blob = () => { const m = new THREE.Mesh(blobG, mat({ map: blobT })); m.ren
 export class House {
   constructor(scene, type, x, z, phase, flag) {
     Object.assign(this, { scene, type, x, z, pop: 0, lv: 1, parts: [], flag: null }); const [w, mid] = FIT[type]; this.w = w; this.mid = mid;
-    const M = mat({ map: texture(type === 'ruine' ? 'ruine' : 'b_' + type) });
+    const M = mat({ map: texture(type === 'ruine' ? 'ruine' : imageOf(type)) });
     M.onBeforeCompile = (h) => { h.uniforms.uT = clock; h.uniforms.uP = { value: phase }; h.fragmentShader = 'uniform float uT,uP;\n' + h.fragmentShader.replace('#include <map_fragment>', FX[type]); };
     M.customProgramCacheKey = () => type;
     this.m = new THREE.Mesh(quad, M); this.sh = blob(); this.sh.position.set(x + .06, .13, z + .05); this.sh.scale.setScalar(type === 'nid' ? 2.2 : w * 1.35);
@@ -53,6 +54,11 @@ export class House {
     const g = new THREE.PlaneGeometry(w, h, 10, 1); g.translate(w * .385, h * .49, 0); const m = new THREE.Mesh(g, mat({ map, side: THREE.DoubleSide }));
     m.position.set(...this.at(u, v)); m.userData = { g: g.attributes.position.array.slice(), p: this.x * 2 + this.z }; this.scene.add(m); this.flag = m;
   }
+  /** Niveau et contenu : l'image suit dès qu'elle est chargée, avec un petit rebond quand elle change. */
+  state(lv, fill) {
+    this.lv = lv; if (this.type !== 'coffre') return; this.full = fill >= .03; const n = imageOf(this.type, lv, fill), t = texture(n); if (n === this.look || !t.image) return;
+    if (this.look) this.pop = 1; this.look = n; this.m.material.map = t; this.sh.scale.setScalar(lv < 3 ? 1.35 : lv < 6 ? 1.45 : lv < 9 ? 1.55 : 1.85);
+  }
   /** Position dans le monde d'un point de l'image (u, v entre 0 et 1, depuis le bas). */
   at(u, v) { const [w, mid, ra] = FIT[this.type], k = 1, s = (v * ra - mid) * w * k; return [this.x + (u - .5) * w * k, s * cosP + .02, this.z - s * sinP]; }
   draw(cam, dt, t, { shake = 0, flash = 0, alpha = 1, light }) {
@@ -60,7 +66,7 @@ export class House {
     this.pop = Math.max(0, this.pop - dt * 2.4); m.scale.set(w * k * (1 - b), w * ra * k * (1 + b), 1);
     m.position.set(this.x + shake, -mid * w * k * cosP, this.z + mid * w * k * sinP); m.quaternion.copy(cam.quaternion);
     m.renderOrder = this.type === 'nid' ? 4 : 10 + this.z; m.material.opacity = alpha; m.material.color.set(light); if (flash > 0) m.material.color.lerp(RED, flash * .55);
-    for (const p of this.parts) p.visible = alpha === 1;
+    for (const p of this.parts) p.visible = alpha === 1 && this.full !== false;
     const f = this.flag; if (!f) return; f.quaternion.copy(cam.quaternion); f.renderOrder = m.renderOrder + .05; const P = f.geometry.attributes.position, g = f.userData.g;
     for (let i = 0; i < P.count; i++) { const X = g[i * 3], q = Math.max(0, X + .01); P.setXY(i, X - q * .08 * (1 + Math.sin(t * 4 + f.userData.p)), g[i * 3 + 1] + Math.sin(X * 11 - t * 6 + f.userData.p) * q * .16 - q * .06); } P.needsUpdate = true;
   }
@@ -77,7 +83,7 @@ const RECIPES = {
   creuset: [[0, 14, .5, .8, () => ({ k: 5, up: .62, w: .28, life: 2.4, s: .12, c: any(['#ff7ae6', '#ffb0f4', '#d060ff']) })], [1, 6, .5, .84, () => ({ k: 2, up: 1, w: .18, life: 3.6, s: .42, c: '#e88ae0' })]],
   couvoir: [[.33, .47], [.52, .35], [.7, .45]].map(([u, v]) => [0, 2, u, v, () => ({ k: 1, w: .07, life: 2.6, s: .22, c: '#fff2c0' })]),
   puits: [...[[.33, .52], [.86, .45], [.55, .17], [.14, .42]].map(([u, v]) => [0, 2, u, v, () => ({ k: 1, w: .08, life: 2.2, s: .26, c: '#fff0a0' })]), [0, 5, .35, .55, () => ({ up: .5, w: .18, life: 2.6, s: .05, c: '#ffd84a' })]],
-  coffre: [...[.25, .38, .5, .62].map((u) => [0, 2, u, .66, () => ({ k: 1, w: .05, life: 2, s: .3, c: any(['#ffffff', '#ffd0ff', '#c0f0ff']) })]), [0, 6, .45, .68, () => ({ up: .55, w: .25, life: 2.8, s: .045, c: '#ffe27a' })]],
+  coffre: [...[.4, .47, .54, .6].map((u, i) => [0, 2, u, .38 + i % 2 * .1, () => ({ k: 1, w: .05, life: 2, s: .3, c: any(['#ffffff', '#fff0a0', '#ffe27a']) })]), [0, 5, .5, .6, () => ({ up: .5, w: .16, life: 2.8, s: .045, c: '#ffe27a' })]],
   obelisque: [[0, 12, .5, .12, () => ({ k: 3, up: 1.25, w: .02, life: 3.4, s: .07, c: any(['#6af6ff', '#b8ffff']) })], [0, 2, .5, .92, () => ({ k: 6, life: 2.6, up: 0, w: 0, s: .75, c: '#22c8d8' })]],
   perchoir: [[0, 2, .73, .72, () => ({ k: 1, w: .04, life: 3, s: .24, c: '#ffe9a0' })]],
   nid: [[0, 16, .5, .5, () => ({ k: 8, up: .52, w: .09, life: .95 + Math.random() * .4, s: .36, c: any(['#ffd23a', '#ffb02a', '#ffe67a']) })], [0, 2, .5, .52, () => ({ k: 6, up: 0, w: .02, life: 1, s: 1.5, c: '#c85a10' })], [0, 8, .5, .56, () => ({ up: 1.1, w: .12, life: 2.4, s: .05, c: '#ffb84a' })], [1, 4, .5, .66, () => ({ k: 2, up: 1.3, w: .06, life: 4.4, s: .4, c: '#8a7a78' })]],

@@ -1,0 +1,5 @@
+import {createRequire} from 'node:module';const {chromium}=createRequire('/')('playwright');import http from 'node:http';import {readFile,writeFile} from 'node:fs/promises';
+const M={html:'text/html',js:'text/javascript',webp:'image/webp'};const s=http.createServer(async(q,r)=>{try{const p=q.url==='/'?'/jarre.html':q.url;const b=await readFile(new URL('./nids2'+p,import.meta.url));r.writeHead(200,{'content-type':M[p.split('.').pop()]});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(8143);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+await Promise.all([[1],[2],[3],[4]].map(async ks=>{const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,300)));await p.goto('http://localhost:8143/');await p.waitForFunction('window.ok',null,{timeout:20000});
+for(const k of ks)for(const f of[0,1,2,3,4]){const u=await p.evaluate(([k,f])=>{mk(k,f);return document.querySelector('#c').toDataURL()},[k,f]);await writeFile(`../art/k/J${k}${f}.png`,Buffer.from(u.split(',')[1],'base64'))}}));await b.close();s.close();

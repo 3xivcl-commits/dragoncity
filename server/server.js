@@ -128,7 +128,7 @@ export function createApp({ dbPath = ':memory:', now = Date.now, ipHeader = '', 
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refus(405, 'Méthode refusée.');
       // Seuls l'index, js/, css/ et img/ sont servis : ni la base de données ni le code serveur.
-      const p = u.pathname === '/' ? '/index.html' : u.pathname; if (!/^\/(index\.html|js\/[a-z]+(\.[a-z]+)?\.js|css\/[a-z]+\.css|img\/[A-Za-z_]+\.webp)$/.test(p)) throw new Refus(404, 'Introuvable.');
+      const p = u.pathname === '/' ? '/index.html' : u.pathname; if (!/^\/(index\.html|js\/[a-z]+(\.[a-z]+)?\.js|css\/[a-z]+\.css|img\/[A-Za-z0-9_]+\.webp)$/.test(p)) throw new Refus(404, 'Introuvable.');
       const file = await readFile(path.join(ROOT, p)); res.writeHead(200, { 'content-type': MIME[path.extname(p)], 'cache-control': /^\/img|three/.test(p) ? 'public, max-age=86400' : 'no-cache', 'x-content-type-options': 'nosniff' }); res.end(req.method === 'HEAD' ? undefined : file);
     } catch (e) { if (!(e instanceof Refus)) console.error(e); if (!res.headersSent) send(e.code > 0 ? e.code : 500, { err: e instanceof Refus ? e.message : 'Erreur du serveur.' }); }
   });

@@ -1,7 +1,7 @@
 // Rendu du monde : l'île en relief et les personnages peints dessous, les effets et les étiquettes dessinés par-dessus.
 import * as THREE from './three.module.js';
 import { allHexes, hexPos, hexDist, REACTIONS, ELEMENTS } from './data.js';
-import { nests } from './state.js';
+import { nests, fillOf } from './state.js';
 import { drawBanner, icon, mix } from './art.js';
 import { DECOR } from './themes.js';
 import { makeSea } from './sea.js';
@@ -119,8 +119,8 @@ export class World {
       const m = this.marks.get(q + ',' + r), b = pick && S.buildings.find((o) => o.q === q && o.r === r), on = zone && ((lb?.q === q && lb.r === r) || zone.some((s) => s.q === q && s.r === r)); m.visible = !!(pick || on);
       if (pick) { m.material.color.set(b ? (b.id === pick.id ? '#ffd23a' : '#e8402a') : '#d8ff7a'); m.material.opacity = b ? .6 : .42 + .1 * Math.sin(this.t * 4); } else if (on) { m.material.color.set('#ffb13a'); m.material.opacity = Math.min(1, this.lit.t) * (.4 + .12 * Math.sin(this.t * 5)); }
     }
-    for (const b of S.buildings) {
-      const p = hexPos(b.q, b.r), H = this.#house(b.id, b.type, p.x, p.y, b.type === 'coeur' ? `${S.skin.c} ${S.skin.e} ${S.skin.f}` : ''); H.lv = b.lv; seen.add(b.id); H.draw(this.cam, dt, this.t, { alpha: b.until ? .62 : 1, light: L });
+    const fill = fillOf(S); for (const b of S.buildings) {
+      const p = hexPos(b.q, b.r), H = this.#house(b.id, b.type, p.x, p.y, b.type === 'coeur' ? `${S.skin.c} ${S.skin.e} ${S.skin.f}` : ''); H.state(b.lv, fill); seen.add(b.id); H.draw(this.cam, dt, this.t, { alpha: b.until ? .62 : 1, light: L });
       const g = b.guard && S.dragons.find((d) => d.id === b.guard); if (g) { this.#guard(H, b.id, g, dt, {}); seen.add('g' + b.id); }
     }
     this.#prune(this.houses, seen);
@@ -142,10 +142,11 @@ export class World {
   battle(B, dt, ui) {
     if (this.B !== B) { this.kind = null; this.B = B; this.banN = -1; } this.#scene('battle'); this.#begin(dt); this.theme(DECOR[B.biome] ? B.biome : DECOR[B.skin?.th] ? B.skin.th : 'origine'); const { ctx } = this, seen = new Set(), L = this.light;
     const zone = B.player === 'att' && !B.script && B.army.some((a) => !a.used); this.ban.visible = zone; if (zone) this.#forbid(B);
+    const own = B.player === 'def' && ui.S ? fillOf(ui.S) : 1; // en raid, les jarres ennemies se vident sous les coups
     for (const e of B.ents) {
       e.flash = Math.max(0, (e.flash || 0) - dt * 5);
       if (e.building && e.type !== 'boss') {
-        const H = this.#house(e.id, e.hp > 0 ? e.type : 'ruine', e.x, e.y, e.type === 'coeur' && B.skin && e.hp > 0 ? `${B.skin.c} ${B.skin.e} ${B.skin.f}` : ''); H.lv = e.lv; seen.add(e.id); H.draw(this.cam, dt, this.t, { light: L, flash: e.flash, shake: e.flash && !calm ? Math.sin(this.t * 70) * .03 : 0 });
+        const H = this.#house(e.id, e.hp > 0 ? e.type : 'ruine', e.x, e.y, e.type === 'coeur' && B.skin && e.hp > 0 ? `${B.skin.c} ${B.skin.e} ${B.skin.f}` : ''); H.state(e.lv, Math.min(own, e.hp / e.max)); seen.add(e.id); H.draw(this.cam, dt, this.t, { light: L, flash: e.flash, shake: e.flash && !calm ? Math.sin(this.t * 70) * .03 : 0 });
         if (e.guard && e.hp > 0) { const D = this.#guard(H, e.id, e.guard, dt, { flash: e.flash }); D.look = e.look; D.lookT = e.lookT > 0 ? (e.lookT -= dt) : 0; if (e.strike) { D.lunge = 1; e.strike = 0; } seen.add('g' + e.id); }
       } else if (e.type === 'boss') {
         if (e.hp <= 0) { this.#house(e.id, 'ruine', e.x, e.y, '').draw(this.cam, dt, this.t, { light: L }); seen.add(e.id); continue; }

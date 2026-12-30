@@ -42,10 +42,12 @@ export function drawEgg(ctx, id, t = 0, ready = false) {
 
 function glow(ctx, x, y, r, c, a = 1) { ctx.save(); ctx.globalAlpha *= a; ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, c + '00'); ctx.fillStyle = g; ctx.fill(oval(x, y, r, r)); ctx.restore(); }
 /** Volume cylindrique ou conique, éclairé de la gauche, avec assises de pierre. */
+/** Image d'un bâtiment. La jarre change d'allure aux niveaux 3, 6 et 9, et montre ce qu'elle contient (fill de 0 à 1). */
+export const imageOf = (type, lv = 1, fill = 1) => (type === 'coffre' ? `b_coffre${lv < 3 ? 1 : lv < 6 ? 2 : lv < 9 ? 3 : 4}${fill < .03 ? 0 : fill < .3 ? 1 : fill < .6 ? 2 : fill < .92 ? 3 : 4}` : 'b_' + type);
 /** Vignette d'un bâtiment, posée sur (0, 0) et haute d'environ 70 unités. */
-export function drawBuilding(ctx, type, lv = 1, t = 0) {
-  const i = pic('b_' + type); if (!i) return; const w = i.naturalWidth, h = i.naturalHeight, k = (type === 'nid' ? 100 : 70) / h * (.94 + lv * .012), b = Math.sin(t * 2) * .008;
-  ctx.drawImage(i, -w * k / 2, -h * k * (1 + b) + (type === 'nid' ? 30 : 11), w * k, h * k * (1 + b));
+export function drawBuilding(ctx, type, lv = 1, t = 0, fill = 1) {
+  const i = pic(imageOf(type, lv, fill)); if (!i) return; const w = i.naturalWidth, h = i.naturalHeight, k = (type === 'nid' ? 100 : type === 'coffre' ? 86 : 70) / h * (.94 + lv * .012), b = Math.sin(t * 2) * .008;
+  ctx.drawImage(i, -w * k / 2, -h * k * (1 + b) + (type === 'nid' ? 30 : type === 'coffre' ? 16 : 11), w * k, h * k * (1 + b));
 }
 /** Bannière : { c } couleur du tissu, { e } emblème, { f } découpe. */
 export function drawBanner(ctx, k, t = 0) {
