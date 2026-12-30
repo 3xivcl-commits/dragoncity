@@ -43,6 +43,7 @@ const quad = new THREE.PlaneGeometry(1, 1); quad.translate(0, .5, 0);
 const mat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, ...o });
 const blobT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(20,14,30,.62)'); g.addColorStop(1, 'rgba(20,14,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const blobG = new THREE.PlaneGeometry(1, .8); blobG.rotateX(-Math.PI / 2);
+const ringT = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), g = x.createRadialGradient(48, 48, 6, 48, 48, 47); g.addColorStop(0, 'rgba(255,255,255,.25)'); g.addColorStop(.62, 'rgba(255,255,255,.18)'); g.addColorStop(.8, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 96, 96); return new THREE.CanvasTexture(c); })();
 const blob = () => { const m = new THREE.Mesh(blobG, mat({ map: blobT })); m.renderOrder = 3; return m; };
 
 /** Un bâtiment : son image, son ombre, ses particules et son fanion éventuel. */
@@ -187,6 +188,8 @@ export class Drake {
   face(a, dt, v = 4) { const e = turn(a, this.cap); this.cap += Math.max(-dt * v, Math.min(dt * v, e)); return Math.abs(e); }
   /** Niveau du dragon : il grandit sous les yeux du joueur quand il en gagne un. */
   level(lv) { const g = growth(lv); if (this.lv === undefined) this.grow = g; else if (lv > this.lv) this.pop = 1; this.lv = lv; this.want = g; }
+  /** Halo au sol : bleu pour un rare, doré pour un légendaire. */
+  rare(k) { if (k === this.ra) return; this.ra = k; if (this.halo) { this.scene.remove(this.halo); this.halo.material.dispose(); this.halo = null; } if (k > 1) { this.halo = new THREE.Mesh(blobG, mat({ map: ringT, color: k > 2 ? '#ffc42e' : '#5ab8ff' })); this.halo.renderOrder = 3.5; this.scene.add(this.halo); } }
   draw(cam, dt, t, { fly = 0, walk = 0, flash = 0, light = '#fff', shadow = 1 } = {}) {
     this.fly += (fly - this.fly) * Math.min(1, dt * 6); this.walk += (walk - this.walk) * Math.min(1, dt * 8); this.lunge = Math.max(0, this.lunge - dt * 3.5); this.pop = Math.max(0, this.pop - dt * 2.4);
     const F = this.fly, G = this.walk; this.beat += dt * 6.5 * (.25 + .75 * F); this.step += dt * 7.4 * G;
@@ -209,6 +212,7 @@ export class Drake {
     m.position.set(this.x + lx, this.y + G * .045 * Math.abs(st) - F * lift * .06, this.z + lz + .22 * this.k); m.quaternion.copy(cam.quaternion); m.renderOrder = 10 + this.z + .02 + Math.max(0, this.y - .12) * (this.over ?? 1);
     m.material.color.set(light); if (flash > 0) m.material.color.lerp(RED, Math.min(1, flash) * .6);
     const hs = Math.max(0, this.y); this.sh.visible = shadow > 0; this.sh.position.set(this.x + .04, .14, this.z + .05); this.sh.scale.setScalar(S * .85 * (1 - hs * .15)); this.sh.material.opacity = Math.max(.25, 1 - hs * .4) * shadow;
+    if (this.halo) { this.halo.visible = shadow > 0; this.halo.position.set(this.x + .02, .135, this.z + .05); this.halo.scale.setScalar(S * .8); this.halo.material.opacity = (this.ra > 2 ? .75 : .5) + .2 * Math.sin(t * 2.4 + this.seed); }
   }
-  free() { this.scene.remove(this.m, this.sh); this.g.dispose(); this.m.material.dispose(); this.sh.material.dispose(); }
+  free() { this.rare(0); this.scene.remove(this.m, this.sh); this.g.dispose(); this.m.material.dispose(); this.sh.material.dispose(); }
 }

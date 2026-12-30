@@ -25,7 +25,7 @@ export function squad(level, seed) {
   return Array.from({ length: size }, (_, i) => {
     const tier = level < 2 ? (i ? 1 : 2) : level < 8 ? (i % 2 ? 1 : 2) : level < 18 ? (i % 3 ? 2 : 3) : 3;
     const pool = SPECIES_IDS.filter((s) => SPECIES[s].tier === tier && [...s].every((e) => els.includes(e))), lv = Math.max(1, Math.min(25, Math.round(1 + level * .4)));
-    const g = Math.min(8, 2 + Math.floor(level / 9)); return { sp: pool[Math.floor(rnd() * pool.length)], lv, rk: Math.max(0, Math.ceil((lv - 10) / 5)), g: [g, g, g], trait: 'infatigable', ...(level > 12 && { relic: { k: ['croc', 'ecaille', 'prisme'][i % 3], r: Math.min(4, 1 + Math.floor(level / 18)) } }) };
+    const g = Math.min(8, 2 + Math.floor(level / 9)); return { sp: pool[Math.floor(rnd() * pool.length)], lv, rk: Math.max(0, Math.ceil((lv - 10) / 5)), g: [g, g, g], trait: 'infatigable', ra: level > 44 && i === 0 ? 3 : level > 11 && i % 3 === 0 ? 2 : 1, ...(level > 12 && { relic: { k: ['croc', 'ecaille', 'prisme'][i % 3], r: Math.min(4, 1 + Math.floor(level / 18)) } }) };
   });
 }
 export const goal = (level) => (STAGES[level].boss ? .8 : .93 - .17 * (level % 10) / 9);

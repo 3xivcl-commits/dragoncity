@@ -1,5 +1,5 @@
 // Progression, économie et sauvegarde. Aucune dépendance au DOM ; les temps sont en millisecondes.
-import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, SPECIES_IDS, allHexes, hexDist, wallMax, okEdge, enclose } from './data.js';
+import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, SPECIES_IDS, allHexes, hexDist, wallMax, okEdge, enclose, raOf } from './data.js';
 import { STAGES, RAIDS, RELICS, FEATS, MAX_RANK, levelCap, rollMissions, progress } from './content.js';
 import { relicDrop } from './battle.js';
 import { breed, newDragon, dailySpecies } from './fusion.js';
@@ -38,7 +38,7 @@ export const housing = (s) => sumLv(s, 'nid') * 4 + 2;
 export function nests(s) {
   const g = guards(s), out = s.buildings.filter((b) => b.type === 'nid').sort((a, b) => a.id - b.id).map((b) => ({ b, cap: built(b) ? b.lv * 4 : 0, list: [] })); if (!out.length) return out;
   const first = out.find((n) => n.cap); if (first) first.cap += 2;
-  let i = 0; for (const d of s.dragons) { while (i < out.length - 1 && out[i].list.length >= out[i].cap) i++; out[i].list.push({ id: d.id, sp: d.sp, lv: d.lv, away: g.has(d.id) }); }
+  let i = 0; for (const d of s.dragons) { while (i < out.length - 1 && out[i].list.length >= out[i].cap) i++; out[i].list.push({ id: d.id, sp: d.sp, lv: d.lv, ra: raOf(d), away: g.has(d.id) }); }
   return out;
 }
 export const slots = (s) => 1 + lvOf(s, 'couvoir');
@@ -159,7 +159,7 @@ export function fuseBlock(s, a, b, now = Date.now()) {
   return null;
 }
 export const CAT_COST = 6;
-export const fuseOpts = (s, catEl, catN) => ({ lab: lvOf(s, 'creuset'), catEl, catN, pity: s.pity, found: s.found, daily: dailySpecies(), first: !s.fusions });
+export const fuseOpts = (s, catEl, catN) => ({ lab: lvOf(s, 'creuset'), catEl, catN, pity: s.pity, dry: s.dry || 0, found: s.found, daily: dailySpecies(), first: !s.fusions });
 export function fuse(s, a, b, catEl = null, catN = 0, now = Date.now(), rnd = Math.random) {
   const err = fuseBlock(s, a, b, now) || (catN && s.ess[catEl] < catN * CAT_COST ? 'Pas assez d\'essence.' : null);
   if (err) return { err };
@@ -167,6 +167,7 @@ export function fuse(s, a, b, catEl = null, catN = 0, now = Date.now(), rnd = Ma
   if (catN) s.ess[catEl] -= catN * CAT_COST;
   const child = breed(a, b, fuseOpts(s, catEl, catN), rnd);
   const known = s.found[child.sp] || s.eggs.some((e) => e.d.sp === child.sp);
+  s.dry = child.ra === 3 ? 0 : (s.dry || 0) + 1;
   s.pity = known ? Math.min(12, s.pity + 1) : 0;
   s.fusions++; bump(s, 'fuse');
   a.rest = now + restTime(a); b.rest = now + restTime(b);
@@ -178,7 +179,7 @@ export function hatch(s, id, now = Date.now()) {
   const i = s.eggs.findIndex((e) => e.id === id);
   if (i < 0 || s.eggs[i].until > now) return { err: 'Pas encore mûr.' };
   const [egg] = s.eggs.splice(i, 1), r = addDragon(s, egg.d);
-  bump(s, 'hatch'); if (egg.d.pearl) bump(s, 'rare');
+  bump(s, 'hatch'); if (raOf(egg.d) === 3) bump(s, 'rare');
   if (r.isNew) gain(s, 80 * SPECIES[egg.d.sp].tier ** 2);
   if (egg.d.sp === dailySpecies()) { const day = new Date().toDateString(); if (s.daily !== day) { s.daily = day; r.daily = true; gain(s, 400, Object.fromEntries(ELS.filter((e) => egg.d.sp.includes(e)).map((e) => [e, 20]))); } }
   return r;
@@ -194,7 +195,7 @@ export function feed(s, d) {
 // ---------- Éveil : un jumeau de la même espèce se fond dans le dragon ----------
 export const wakeCost = (d) => ({ e: 2500 * 4 ** (d.rk || 0), s: 30 + 25 * (d.rk || 0) });
 /** Jumeau sacrifié : le plus faible, jamais un gardien ni un membre de l'escouade. */
-export const twin = (s, d) => { const g = guards(s); return s.dragons.filter((x) => x !== d && x.sp === d.sp && !g.has(x.id) && !s.team.includes(x.id)).sort((a, b) => (a.rk || 0) - (b.rk || 0) || a.lv - b.lv || a.pearl - b.pearl)[0]; };
+export const twin = (s, d) => { const g = guards(s); return s.dragons.filter((x) => x !== d && x.sp === d.sp && !g.has(x.id) && !s.team.includes(x.id)).sort((a, b) => (a.rk || 0) - (b.rk || 0) || a.lv - b.lv || raOf(a) - raOf(b))[0]; };
 export function wakeBlock(s, d) {
   const c = wakeCost(d);
   if ((d.rk || 0) >= MAX_RANK) return 'Éveil complet.';
@@ -209,7 +210,7 @@ export function wake(s, d) {
   const c = wakeCost(d), t = twin(s, d);
   s.eclats -= c.e; SPECIES[d.sp].els.forEach((e) => { s.ess[e] -= c.s; });
   unequip(s, t); s.dragons = s.dragons.filter((x) => x !== t);
-  d.rk = (d.rk || 0) + 1; d.g = d.g.map((x, i) => Math.min(10, Math.max(x, t.g[i]))); if (t.pearl) d.pearl = true; bump(s, 'wake');
+  d.rk = (d.rk || 0) + 1; d.g = d.g.map((x, i) => Math.min(10, Math.max(x, t.g[i]))); d.ra = Math.max(raOf(d), raOf(t)); bump(s, 'wake');
   return { d };
 }
 // ---------- Reliques ----------
@@ -300,6 +301,7 @@ export function migrate(s) {
   const d = fresh(s.last); s.stars = STAGES.map((_, i) => s.stars[i] || 0);
   s.stat ||= { fuse: s.fusions, hatch: s.dragons.length - 2, raid: wins(s), star: s.stars.reduce((p, x) => p + x, 0), defend: s.held, boss: s.stars.filter((x, i) => x && STAGES[i].boss).length };
   for (const k of ['feat', 'relics', 'mis', 'skin']) s[k] ||= d[k];
+  for (const d of [...s.dragons, ...s.eggs.map((e) => e.d)]) { d.ra = raOf(d); delete d.pearl; }
   return s;
 }
 export function wipe() { try { localStorage.removeItem(SAVE); } catch { /* rien à effacer */ } }

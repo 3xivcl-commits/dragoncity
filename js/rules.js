@@ -1,6 +1,6 @@
 // Validation des données venues d'autres joueurs. Partagé par le serveur et les duels par code.
 import { RELICS, MAX_RANK, cleanSkin } from './content.js';
-import { SPECIES, TRAITS, BUILDINGS, MAX_LV, allHexes, okEdge, wallMax } from './data.js';
+import { SPECIES, TRAITS, BUILDINGS, MAX_LV, allHexes, okEdge, wallMax, raOf } from './data.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
@@ -11,8 +11,9 @@ export function cleanDragon(d) {
   if (!d || !own(SPECIES, d.sp) || !own(TRAITS, d.trait) || !int(d.lv, 1, 10 + 5 * MAX_RANK)) return null;
   const rk = d.rk ?? 0; if (!int(rk, 0, MAX_RANK) || d.lv > 10 + 5 * rk) return null;
   if (d.relic && (!own(RELICS, d.relic.k) || !int(d.relic.r, 1, 4))) return null;
+  if (d.ra !== undefined && !int(d.ra, 1, 3)) return null;
   if (!Array.isArray(d.g) || d.g.length !== 3 || !d.g.every((x) => int(x, 0, 10))) return null;
-  return { sp: d.sp, lv: d.lv, g: [...d.g], trait: d.trait, pearl: d.pearl === true, rk, ...(d.relic && { relic: { k: d.relic.k, r: d.relic.r } }) };
+  return { sp: d.sp, lv: d.lv, g: [...d.g], trait: d.trait, ra: raOf({ ra: d.ra, pearl: d.pearl === true }), rk, ...(d.relic && { relic: { k: d.relic.k, r: d.relic.r } }) };
 }
 export function cleanBase(list) {
   if (!Array.isArray(list) || list.length > 61) return null;
@@ -44,6 +45,8 @@ export function cleanName(s) {
   s = s.normalize('NFC').trim().replace(/\s+/g, ' ');
   return /^[\p{L}\p{N} _'-]{3,16}$/u.test(s) ? s : null;
 }
+/** Surnom d'un dragon : court, sans balise ; vide pour l'effacer, null s'il est refusé. */
+export function cleanNick(s) { s = String(s ?? '').normalize('NFC').trim().replace(/\s+/g, ' '); return /^[\p{L}\p{N} _'’!-]{0,14}$/u.test(s) ? s : null; }
 /** Journal d'un combat : [tick,'d',i,x,y] ou [tick,'c',e1,e2,x,y]. */
 export function cleanLog(log, ticks) {
   if (!Array.isArray(log) || log.length > 80) return null;

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, BUILDINGS, enclose, wallMax, okEdge, edgeOf } from '../js/data.js';
-import { odds, breed, newDragon, union, stats } from '../js/fusion.js';
+import { odds, rarity, maxAtk, power, breed, newDragon, union, stats } from '../js/fusion.js';
 import * as G from '../js/state.js';
 import { Battle, enemyBase, incursion, GAUGE, raidSetup, resim, relicDrop } from '../js/battle.js';
 import { STAGES, BIOMES, rollMissions, biomeFactor, cleanSkin, dayKey } from '../js/content.js';
-import { cleanDragon, cleanBase } from '../js/rules.js';
+import { cleanDragon, cleanBase, cleanNick } from '../js/rules.js';
 import { play, squad } from '../tools/tune.mjs';
 
 const T0 = 1e12;
@@ -155,4 +155,20 @@ test('remparts : ils freinent l\'attaque sans la bloquer, et tombent sous les co
 test('remparts : on ne lâche pas de dragon dans une enceinte fermée', () => {
   const base = [{ type: 'coeur', lv: 2, q: 0, r: 0 }], R2 = []; for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) for (const [i, [a, b]] of [[1, 0], [0, 1], [-1, 1]].entries()) { const d = (x, y) => Math.max(Math.abs(x), Math.abs(y), Math.abs(x + y)); if ((d(q, r) <= 2) !== (d(q + a, r + b) <= 2)) R2.push([q, r, i]); }
   const B = new Battle({ base: [...base, { type: 'rempart', lv: 2, seg: R2 }], army: [mk('B')] }); assert.equal(B.inside.size, 19); assert.ok(!B.canDeploy(0, 3)); assert.ok(B.canDeploy(0, 5.5)); assert.ok(new Battle({ base, army: [mk('B')] }).canDeploy(0, 3));
+});
+
+test('raretés : elles fixent l\'attaque maximale, l\'espèce seule ne suffit pas', () => {
+  const at = (sp, ra) => maxAtk({ ...mk(sp), ra }); for (const sp of SPECIES_IDS) assert.ok(at(sp, 1) < at(sp, 2) && at(sp, 2) < at(sp, 3));
+  const mean = (t, ra) => { const l = SPECIES_IDS.filter((s) => SPECIES[s].tier === t); return l.reduce((p, s) => p + at(s, ra), 0) / l.length; };
+  assert.ok(mean(2, 3) > mean(3, 1), 'un alliage légendaire dépasse une trinité commune'); assert.ok(at(PRISM, 3) > Math.max(...SPECIES_IDS.filter((s) => s !== PRISM).map((s) => at(s, 3))));
+  assert.equal(stats({ ...mk('B', 9), ra: 3 }).hp, stats(mk('B', 9)).hp, 'la vie ne change pas');
+  const D = (ra) => ({ ...mk('B'), ra }), p = (a, b, o) => rarity(D(a), D(b), o); for (const o of [{}, { lab: 10, dry: 99 }]) for (const a of [1, 2, 3]) for (const b of [1, 2, 3]) { const x = p(a, b, o); assert.ok(Math.abs(x[0] + x[1] + x[2] - 1) < 1e-9 && x.every((v) => v > 0)); }
+  assert.ok(p(3, 3)[2] > p(1, 3)[2] && p(1, 3)[2] > p(1, 1)[2] && p(1, 1, { dry: 30 })[2] > p(1, 1)[2]);
+  const r = rngFrom(9), c = [0, 0, 0]; for (let i = 0; i < 6000; i++) c[breed(D(1), D(1), {}, r).ra - 1]++; assert.ok(Math.abs(c[2] / 6000 - .03) < .01 && Math.abs(c[1] / 6000 - .17) < .02, String(c));
+});
+test('raretés : anciens nacrés promus, sans perte ; validation et surnoms', () => {
+  const s = G.fresh(T0); delete s.dragons[0].ra; s.dragons[0].pearl = true; const m = G.migrate(JSON.parse(JSON.stringify(s))); assert.equal(m.dragons[0].ra, 3); assert.equal(m.dragons[1].ra, 1);
+  for (const lv of [1, 10, 25]) assert.ok(power({ ...mk('B', lv), ra: 3 }) >= Math.floor(power(mk('B', lv)) * 1.1) - 1, 'jamais moins fort que l\'ancien nacré');
+  assert.equal(cleanDragon({ ...mk('B'), ra: 4 }), null); assert.equal(cleanDragon({ ...mk('B'), ra: 2, name: 'Zed' }).name, undefined); assert.equal(cleanDragon({ ...mk('B'), pearl: true }).ra, 3);
+  assert.equal(cleanNick('  Petit   Feu '), 'Petit Feu'); assert.equal(cleanNick('<b>x</b>'), null); assert.equal(cleanNick('x'.repeat(15)), null); assert.equal(cleanNick(''), '');
 });

@@ -222,7 +222,8 @@ export function resim({ base, army, seed, log, ticks, biome = null, force = 1 })
 
 const wildDragon = (rnd, tierMax, lv) => {
   const n = Math.min(3, 1 + Math.floor(rnd() * tierMax)), els = ELS.map((e) => [rnd(), e]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
-  return grow(newDragon(key(els), rnd), lv);
+  const d = grow(newDragon(key(els), rnd), lv), x = (d.g[0] * 7 + d.g[1] * 3 + d.g[2] + d.lv * 5) % 20; // rareté tirée de ses gènes
+  d.ra = d.lv < 5 ? 1 : x < 1 ? 3 : x < 5 ? 2 : 1; return d;
 };
 const grow = (d, lv) => { d.lv = Math.max(1, Math.min(25, Math.floor(lv))); d.rk = Math.max(0, Math.ceil((d.lv - 10) / 5)); return d; };
 
@@ -236,7 +237,7 @@ export function enemyBase(level, seed = level * 97 + 5) {
     used.add(h.q + ',' + h.r);
     base.push({ type, lv, ...h, guard: type === 'perchoir' && level > 0 ? wildDragon(rnd, tier, glv) : null });
   };
-  if (boss) { used.add('0,0'); base.push({ type: 'boss', lv, q: 0, r: 0, name: boss[0], guard: grow({ sp: boss[1], g: [6, 6, 6], trait: 'alchimiste', pearl: false }, glv + 2) }); } else put('coeur', 0);
+  if (boss) { used.add('0,0'); base.push({ type: 'boss', lv, q: 0, r: 0, name: boss[0], guard: grow({ sp: boss[1], g: [6, 6, 6], trait: 'alchimiste', ra: 3 }, glv + 2) }); } else put('coeur', 0);
   const many = (type, n, ring) => { for (let i = 0; i < n; i++) put(type, ring + (i % 2)); };
   many('perchoir', Math.min(7, 1 + Math.floor((level + 2) / 7)), 1);
   many('obelisque', Math.min(5, Math.floor((level + 3) / 9)), 1);

@@ -109,6 +109,10 @@ export const TRAITS = {
   infatigable: { name: 'Infatigable', txt: 'Repos deux fois plus court après fusion' },
 };
 
+// Rareté d'un dragon, tirée à la naissance : elle fixe son attaque maximale.
+export const RARE = [, { name: 'Commun', atk: 0, c: '#8a7a68' }, { name: 'Rare', atk: .2, c: '#2f8fe0' }, { name: 'Légendaire', atk: .45, c: '#e08a00' }];
+export const raOf = (d) => d.ra || (d.pearl ? 3 : 1); // les anciens nacrés sont légendaires
+
 export const MAX_LV = 10;
 export const BUILDINGS = {
   coeur: { name: 'Cœur de caldeira', txt: 'Fixe le niveau maximal des bâtiments, la taille de l\'escouade et ce que tu peux bâtir.', cost: 500, time: 30, hp: 1300, max: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },

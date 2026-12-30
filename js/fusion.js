@@ -1,7 +1,7 @@
 // Le cœur du jeu : ce que donne le mélange de deux dragons. Fonctions pures.
 import { RELIC_V } from './content.js';
 import { SPECIES_K } from './balance.js';
-import { ELS, SPECIES, SPECIES_IDS, PRISM, TRAITS, TIER_POWER, ELEMENTS, key } from './data.js';
+import { ELS, SPECIES, SPECIES_IDS, PRISM, TRAITS, TIER_POWER, ELEMENTS, RARE, raOf, key } from './data.js';
 
 // Part de chaque complexité (1, 2, 3 essences, prisme) selon le nombre d'essences réunies.
 const SIZE_SHARE = {
@@ -50,9 +50,14 @@ export function pick(list, rnd) {
 const TRAIT_IDS = Object.keys(TRAITS);
 export function newDragon(sp, rnd = Math.random, extra = {}) {
   const gene = () => 1 + Math.floor(rnd() * 4);
-  return { sp, lv: 1, g: [gene(), gene(), gene()], trait: TRAIT_IDS[Math.floor(rnd() * TRAIT_IDS.length)], pearl: false, ...extra };
+  return { sp, lv: 1, g: [gene(), gene(), gene()], trait: TRAIT_IDS[Math.floor(rnd() * TRAIT_IDS.length)], ra: 1, ...extra };
 }
 
+/** Chances de [commun, rare, légendaire] : les parents rares, le creuset et la malchance passée aident. */
+export function rarity(a, b, { lab = 1, dry = 0 } = {}) {
+  const P = [raOf(a), raOf(b)], n2 = P.filter((x) => x === 2).length, n3 = P.filter((x) => x === 3).length, k = 1 + .04 * (lab - 1);
+  const L = Math.min(.3, (.03 + .01 * n2 + .05 * n3) * k + .002 * Math.min(50, dry)), R = Math.min(.5, (.17 + .08 * (n2 + n3)) * k); return [1 - L - R, R, L];
+}
 /** Le petit : espèce tirée selon les chances, gènes hérités avec mutations. */
 export function breed(a, b, opts, rnd = Math.random) {
   const sp = pick(odds(a.sp, b.sp, opts), rnd);
@@ -63,12 +68,13 @@ export function breed(a, b, opts, rnd = Math.random) {
   });
   const t = rnd();
   const trait = t < .4 ? a.trait : t < .8 ? b.trait : TRAIT_IDS[Math.floor(rnd() * TRAIT_IDS.length)];
-  return { sp, lv: 1, g, trait, pearl: rnd() < (a.pearl || b.pearl ? .15 : .04) };
+  const [, R, L] = rarity(a, b, opts), x = rnd();
+  return { sp, lv: 1, g, trait, ra: x < L ? 3 : x < L + R ? 2 : 1 };
 }
 
 export function stats(d) {
   const s = SPECIES[d.sp], avg = (k) => s.els.reduce((p, e) => p + ELEMENTS[e][k], 0) / s.els.length;
-  const m = TIER_POWER[s.tier] * (1 + .13 * (d.lv - 1)) * (d.pearl ? 1.1 : 1) * (1 + .15 * (d.rk || 0)) * (SPECIES_K[d.sp] || 1);
+  const m = TIER_POWER[s.tier] * (1 + .13 * (d.lv - 1)) * (1 + .15 * (d.rk || 0)) * (SPECIES_K[d.sp] || 1);
   const R = (k, f = 1) => (d.relic?.k === k ? RELIC_V[d.relic.r] * f : 0);
   const votes = {};
   for (const e of s.els) votes[ELEMENTS[e].pref] = (votes[ELEMENTS[e].pref] || 0) + 1;
@@ -76,7 +82,7 @@ export function stats(d) {
   const pref = best.length > 1 && best[0][1] === best[1][1] ? 'proche' : best[0][0];
   return {
     hp: Math.round(320 * avg('hp') * m * (1 + .05 * d.g[0]) * (d.trait === 'cuirasse' ? 1.2 : 1) * (1 + R('ecaille', 1.2))),
-    dmg: Math.round(24 * avg('dmg') * m * (1 + .05 * d.g[1]) * (d.trait === 'feroce' ? 1.15 : 1) * (1 + R('croc') + R('manteau', .6))),
+    dmg: Math.round(24 * avg('dmg') * m * (1 + RARE[raOf(d)].atk * (.5 + .5 * (d.lv - 1) / 24)) * (1 + .05 * d.g[1]) * (d.trait === 'feroce' ? 1.15 : 1) * (1 + R('croc') + R('manteau', .6))),
     spd: 2.1 * avg('spd') * (1 + .04 * d.g[2]) * (d.trait === 'veloce' ? 1.25 : 1),
     rng: avg('rng') * (d.trait === 'perçant' ? 1.25 : 1) * (1 + R('oeil')),
     react: (d.trait === 'alchimiste' ? 1.3 : 1) * (1 + R('prisme', 1.5)),
@@ -84,6 +90,8 @@ export function stats(d) {
     pref,
   };
 }
+/** Attaque au bout de sa vie (niveau 25, trois éveils), sans relique : c'est la rareté qui la décide. */
+export const maxAtk = (d, ra = raOf(d)) => stats({ ...d, ra, lv: 25, rk: 3, relic: null }).dmg;
 export const power = (d) => { const s = stats(d); return Math.round(Math.sqrt(s.hp * s.dmg * s.rate) * (.8 + s.spd / 10) / 2); };
 
 /** Mélange du jour : le même pour tout le monde à une date donnée. */
