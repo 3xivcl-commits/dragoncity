@@ -43,11 +43,9 @@ export function drawEgg(ctx, id, t = 0, ready = false) {
 
 function glow(ctx, x, y, r, c, a = 1) { ctx.save(); ctx.globalAlpha *= a; ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, c + '00'); ctx.fillStyle = g; ctx.fill(oval(x, y, r, r)); ctx.restore(); }
 /** Volume cylindrique ou conique, éclairé de la gauche, avec assises de pierre. */
-/** Allure d'un bâtiment, de 1 à 4 : elle change aux niveaux 3, 6 et 9. */
-export const LOOKS = [1, 3, 6, 9];
-export const lookOf = (lv = 1) => (lv < 3 ? 1 : lv < 6 ? 2 : lv < 9 ? 3 : 4);
-/** Image d'un bâtiment selon son niveau. La jarre et la mine montrent aussi ce qu'elles contiennent (fill de 0 à 1). */
-export const imageOf = (type, lv = 1, fill = 1) => `b_${type}${lookOf(lv)}${type === 'coffre' ? (fill < .03 ? 0 : fill < .3 ? 1 : fill < .6 ? 2 : fill < .92 ? 3 : 4) : type === 'puits' ? (fill < .04 ? 0 : fill < .7 ? 1 : 2) : ''}`;
+/** Image d'un bâtiment : une par niveau. La jarre et la mine montrent aussi ce qu'elles contiennent (fill de 0 à 1). */
+export const imageOf = (type, lv = 1, fill = 1) => `b_${type}${lookOf(lv)}${type === 'coffre' ? (fill < .03 ? '_0' : fill < .3 ? '_1' : fill < .6 ? '_2' : fill < .92 ? '_3' : '_4') : type === 'puits' ? (fill < .04 ? '_0' : fill < .7 ? '_1' : '_2') : ''}`;
+export const lookOf = (lv = 1) => Math.max(1, Math.min(10, Math.floor(lv)));
 /** Vignette d'un bâtiment, posée sur (0, 0) et haute d'environ 70 unités. */
 export function drawBuilding(ctx, type, lv = 1, t = 0, fill = 1) {
   const i = pic(imageOf(type, lv, fill)); if (!i) return; const w = i.naturalWidth, H = i.naturalHeight, h = H * ALLURES[type].top[lookOf(lv) - 1], k = Math.min(84 / h, 96 / w) * (.94 + lv * .006), b = Math.sin(t * 2) * .008;

@@ -59,7 +59,7 @@ export class House {
   state(lv, fill) {
     this.lv = lv; if (this.type === 'coffre' || this.type === 'puits') this.full = fill >= .04; const n = imageOf(this.type, lv, fill); if (n === this.look) return; const t = texture(n); if (!t.image) return;
     if (this.look) this.pop = 1; const M = this.m.material; if (!M.map) M.needsUpdate = true; M.map = t; this.look = n; this.m.visible = this.sh.visible = true;
-    const k = lookOf(lv); if (k !== this.tier) { this.tier = k; this.sh.scale.setScalar(this.type === 'nid' ? 2.2 : this.w * (.85 + k * .08)); this.#life(); }
+    const k = lookOf(lv); if (k !== this.tier) { this.tier = k; this.sh.scale.setScalar(this.type === 'nid' ? 2.2 : this.w * (.88 + k * .026)); this.#life(); }
   }
   /** Points d'animation de l'allure actuelle : [u, v] dans l'image. */
   pts(n) { return ALLURES[this.type]?.pts[(this.tier || 1) - 1][n] || [[.5, .5]]; }

@@ -4,7 +4,7 @@ import { ELS, ELEMENTS, SPECIES, SPECIES_IDS, REACTIONS, TRAITS, BUILDINGS, MAX_
 import * as G from './state.js';
 import { odds, stats, power, dailySpecies } from './fusion.js';
 import { drawDragon, dragonBox, growth } from './dragons.js';
-import { drawEgg, drawBuilding, LOOKS, lookOf, drawBanner, ICONS } from './art.js';
+import { drawEgg, drawBuilding, drawBanner, ICONS } from './art.js';
 import { reward, GAUGE, DURATION } from './battle.js';
 import { fmt, calm } from './world.js';
 import { DECOR } from './themes.js';
@@ -247,7 +247,7 @@ export class UI {
     if (b.type === 'coeur') x = `<p>Escouade de raid : ${G.teamSize(S)} dragons.</p>`;
     if (b.type === 'creuset' || b.type === 'couvoir') x = '<div><button class="btn red" data-act="open:fusion">Ouvrir le creuset</button></div>';
     if (b.type === 'perchoir') x = `<h3>Gardien</h3><p class="muted">Ses essences et ses réactions deviennent celles de la tour. Un gardien ne part pas en raid. Touche-le pour le retirer.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: `guard:${b.id}`, on: b.guard === d.id, off: b.guard !== d.id && G.guards(S).has(d.id) })).join('')}</div>`;
-    return { t: `${B.name}, niveau ${b.lv}`, b: `<div class="hero"><canvas class="dr" data-k="b" data-sp="${b.type}" data-lv="${b.lv}" data-id="${b.id}" data-w="240" data-h="190" data-live="1"></canvas></div><p>${B.txt}</p>${x}<h3>Ses allures</h3><div class="looks">${LOOKS.map((l, i) => `<div class="${lookOf(b.lv) === i + 1 ? 'on' : b.lv < l ? 'off' : ''}"><canvas class="dr" data-k="b" data-sp="${b.type}" data-lv="${l}" data-w="70" data-h="70"></canvas><small>niv. ${l}</small></div>`).join('')}</div><div class="row"><button class="btn alt" data-act="move:${b.id}">Déplacer</button></div>`,
+    return { t: `${B.name}, niveau ${b.lv}`, b: `<div class="hero"><canvas class="dr" data-k="b" data-sp="${b.type}" data-lv="${b.lv}" data-id="${b.id}" data-w="240" data-h="190" data-live="1"></canvas></div><p>${B.txt}</p>${x}<h3>Ses dix niveaux</h3><div class="looks">${Array.from({ length: MAX_LV }, (_, i) => i + 1).map((l) => `<div class="${b.lv === l ? 'on' : b.lv < l ? 'off' : ''}"><canvas class="dr" data-k="b" data-sp="${b.type}" data-lv="${l}" data-w="56" data-h="60"></canvas><small>${l}</small></div>`).join('')}</div><div class="row"><button class="btn alt" data-act="move:${b.id}">Déplacer</button></div>`,
       f: b.until ? `<span>Travaux : <b data-until="${b.until}">${fmt(b.until - Date.now())}</b></span>` : `${why ? `<span class="why">${why}</span>` : ''}${b.lv < MAX_LV ? `<button class="btn big" data-act="up:${b.id}" ${why ? 'disabled' : ''}>Niveau ${b.lv + 1} : ${n(G.upCost(b.type, b.lv))} ${I.gem}, ${fmt(G.upTime(b.type, b.lv))}</button>` : ''}` };
   }
   up(id) { const r = G.upgrade(this.S, this.S.buildings.find((b) => b.id === +id)); if (r.err) return this.no(r.err); this.app.sound('build'); this.app.save(); this.close(); this.hud(); }
