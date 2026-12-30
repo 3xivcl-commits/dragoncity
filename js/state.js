@@ -94,7 +94,7 @@ export function collect(s) {
 // Les actions renvoient { err } en cas de refus.
 export function build(s, type, q, r, now = Date.now()) {
   const cost = upCost(type, 0);
-  if (at(s, q, r)) return { err: 'Cette colonne est occupée.' };
+  if (at(s, q, r)) return { err: 'Cette case est occupée.' };
   if (count(s, type) >= maxCount(s, type)) return { err: 'Améliore le Cœur pour en bâtir davantage.' };
   if (busy(s) >= BUILDERS) return { err: 'Tes deux maçons sont déjà occupés.' };
   if (s.eclats < cost) return { err: 'Pas assez d\'éclats.' };
