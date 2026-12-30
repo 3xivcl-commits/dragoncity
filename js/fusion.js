@@ -4,7 +4,7 @@ import { SPECIES_K } from './balance.js';
 import { ELS, SPECIES, SPECIES_IDS, PRISM, TRAITS, TIER_POWER, ELEMENTS, RARE, raOf, key } from './data.js';
 
 // Part de chaque complexité (1, 2, 3 essences, prisme) selon le nombre d'essences réunies.
-const SIZE_SHARE = {
+export const SIZE_SHARE = {
   1: { 1: 1 },
   2: { 1: .28, 2: .72 },
   3: { 1: .06, 2: .5, 3: .44 },

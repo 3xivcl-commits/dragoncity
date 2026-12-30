@@ -42,12 +42,13 @@ export function ruleSquad(R, seed, L, i = 0) {
   }
   return out;
 }
-export const trialScore = (i, force, n = 16, o = {}) => { let p = 0; for (let j = 0; j < n; j++) p += play(trialSquad(i, j + 1, o.L), { ...trialSetup(i, { ...o, force }) }, j).stars(); return p / n; };
+const mark = (R, st) => (R.loot ? (st > 0) * 3.5 : st); // un pillage se juge à la victoire : environ six sur dix
+export const trialScore = (i, force, n = 16, o = {}) => { let p = 0; for (let j = 0; j < n; j++) p += mark(TRIALS[i].rule, play(trialSquad(i, j + 1, o.L), { ...trialSetup(i, { ...o, force }) }, j).stars()); return p / n; };
 export const goal = (level) => (STAGES[level].boss ? .8 : .93 - .17 * (level % 10) / 9);
 export const score = (level, force, n = 8) => { let p = 0; for (let i = 0; i < n; i++) p += play(squad(level, i + 1), { base: enemyBase(level), biome: biomeOf(level), force, seed: i }, i).pct(); return p / n; };
 
 /** Raid unique de la campagne : jugé aux étoiles, avec une escouade qui suit la règle. */
-export const uniqScore = (L, force, n = 14) => { let p = 0; for (let j = 0; j < n; j++) p += play(ruleSquad(STAGES[L].rule, j + 1, L, L), { ...raidSetup(L), force, seed: j }, j).stars(); return p / n; };
+export const uniqScore = (L, force, n = 14) => { let p = 0; for (let j = 0; j < n; j++) p += mark(STAGES[L].rule, play(ruleSquad(STAGES[L].rule, j + 1, L, L), { ...raidSetup(L), force, seed: j }, j).stars()); return p / n; };
 function bisect(f, lo, hi, n) { for (let i = 0; i < n; i++) { const m = Math.sqrt(lo * hi); if (f(m)) lo = m; else hi = m; } return Math.sqrt(lo * hi); }
 /** Force de base qu'une escouade d'une seule espèce peut détruire à 60 %. */
 function worth(id) {
@@ -64,5 +65,5 @@ else if (process.argv[1]?.endsWith('tune.mjs')) {
     save(STRENGTH, K);
   } else if (process.argv[2] === 'epreuves') { const n = TRIALS.length, all = await run([...TRIALS.map((_, i) => ['ep', [i]]), ...TRIALS.flatMap((_, i) => DAY_LV.map((L) => ['ep', [i, L]]))]), day = TRIALS.map((_, i) => all.slice(n + i * 5, n + i * 5 + 5).map((x) => +x.toFixed(3))); save(STRENGTH, SPECIES_K, all.slice(0, n), day); console.log(all.slice(0, n).map((x) => x.toFixed(2)).join(' ')); day.forEach((d, i) => console.log(i + 1, d.join(' '))); }
   else if (process.argv[2] === 'base') { const b = await run(STAGES.map((_, i) => ['nu', i])); save(STRENGTH, SPECIES_K, TRIAL_FORCE, TRIAL_DAY, b); console.log(b.map((x) => x.toFixed(2)).join(' ')); }
-  else { const st = await run(STAGES.map((_, i) => ['raid', i])); save(st, SPECIES_K); console.log(st.map((x) => x.toFixed(2)).join(' ')); }
+  else { const only = process.argv.slice(2).map(Number), some = only.length && await run(only.map((i) => ['raid', i])), st = only.length ? STRENGTH.map((x, i) => (only.includes(i) ? some[only.indexOf(i)] : x)) : await run(STAGES.map((_, i) => ['raid', i])); save(st, SPECIES_K); console.log(st.map((x) => x.toFixed(2)).join(' ')); }
 }

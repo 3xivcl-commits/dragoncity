@@ -7,6 +7,7 @@ import { Battle, enemyBase, incursion, GAUGE, raidSetup, resim, relicDrop, trial
 import { STAGES, BIOMES, rollMissions, biomeFactor, cleanSkin, dayKey, TRIALS, GAMES, GAME_PAID, ruleBlock, ruleOk, ruleEls, ruleText, dailyTrial } from '../js/content.js';
 import { cleanDragon, cleanBase, cleanNick } from '../js/rules.js';
 import { Vol, Festin, medal, memScore } from '../js/jeux.js';
+import { guide } from '../js/guide.js';
 import { play, squad, trialSquad, ruleSquad } from '../tools/tune.mjs';
 
 const T0 = 1e12;
@@ -222,4 +223,9 @@ test('raids uniques : captif, pillage, renforts, air toxique et contournement', 
   const L = at('toxic'), hurt = (sp) => { const b = go(L, [big(sp)]); b.ents.forEach((e) => { e.dmg = 0; }); b.deploy(0, 0, 11.5); for (let i = 0; i < 120; i++) b.step(1 / 30); return b.army[0].ent.hp / b.army[0].ent.max; }; assert.equal(hurt('S'), 1); assert.ok(hurt('B') < .95);
   const s = G.fresh(T0), c = at('captive'); s.stars[c - 1] = 1; assert.ok(G.raidOpen(s, c) && G.raidOpen(s, c + 1) && !G.raidOpen(s, c + 2)); assert.ok(!G.raidOpen(Object.assign(G.fresh(T0), { stars: STAGES.map((_, i) => +(i === 8)) }), 10), 'un boss ne se contourne pas');
   assert.ok(G.rescue(s, c)); assert.equal(G.rescue(s, c), null); assert.equal(s.eggs.length, 1);
+});
+
+test('guide : chaque « ? » mène à un article, aucun chiffre cassé', async () => {
+  const { readFileSync } = await import('node:fs'), l = guide((e) => e), ui = readFileSync(new URL('../js/ui.js', import.meta.url), 'utf8'); assert.ok(l.length >= 15); assert.equal(new Set(l.map((x) => x.id)).size, l.length);
+  for (const [, a] of ui.matchAll(/ask\('(\w+)'\)/g)) assert.ok(l.some((x) => x.id === a), a); for (const x of l) assert.ok(!/NaN|undefined|Infinity|\[object/.test(x.h), x.id);
 });

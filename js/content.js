@@ -20,10 +20,10 @@ export const BIOME_IDS = Object.keys(BIOMES);
 const GIFTS = { 0: 'S', 1: 'O', 3: 'G', 5: 'R' };
 // Raids uniques de la campagne : numéro du raid (0 = premier) et règle. Voir TRIALS pour le sens de chaque clé.
 const UNIQUE = {
-  2: { captive: 'MS' }, 4: { toxic: 'S' }, 6: { size: 3 }, 7: { loot: 1, time: 70 }, 8: { spawn: 14 }, 9: { immune: 'B', prism: 1 },
-  11: { slow: 'M' }, 13: { seal: { coeur: ['MS', 4] } }, 15: { loot: 1, time: 60 }, 16: { captive: 'MO' }, 18: { all: 'M' }, 19: { spawn: 16, prism: 1 },
+  2: { captive: 'MS' }, 4: { toxic: 'S' }, 6: { size: 3 }, 7: { loot: 1, time: 50 }, 8: { spawn: 14 }, 9: { immune: 'B', prism: 1 },
+  11: { slow: 'M' }, 13: { seal: { coeur: ['MS', 4] } }, 15: { loot: 1, time: 45 }, 16: { captive: 'MO' }, 18: { all: 'M' }, 19: { spawn: 16, prism: 1 },
   21: { tier: 2 }, 23: { toxic: 'S', regen: 1 }, 24: { captive: 'SG' }, 26: { ban: ['O'], spawn: 14 }, 28: { seal: { coeur: ['SR', 5] } }, 29: { regen: 1, prism: 1 },
-  31: { storm: 1 }, 33: { immune: 'O' }, 34: { loot: 1, storm: 1 }, 36: { captive: 'BOG' }, 38: { spawn: 12, time: 80 }, 39: { storm: 1, prism: 1 },
+  31: { storm: 1 }, 33: { immune: 'O' }, 34: { loot: 1, storm: 1, time: 50 }, 36: { captive: 'BOG' }, 38: { spawn: 12, time: 80 }, 39: { storm: 1, prism: 1 },
   41: { slow: 'B' }, 43: { captive: 'MGR' }, 44: { seal: { coeur: ['BG', 5] } }, 46: { uniq: 1 }, 48: { all: 'B' }, 49: { slow: 'B', prism: 1 },
   51: { spawn: 12, immune: 'R' }, 52: { captive: 'SOG' }, 54: { seal: { coeur: ['GR', 5], obelisque: ['BO', 1] } }, 56: { size: 5, time: 75 }, 57: { need: ELS }, 58: { storm: 1, regen: 1 }, 59: { seal: { boss: ['OG', 4] }, prism: 1 },
 };
@@ -59,7 +59,7 @@ export const TRIALS = [
   { name: 'Sans feu ni foudre', L: 55, biome: 'cendre', rule: { ban: ['B', 'O'], seal: { coeur: ['SG', 6] } } },
   { name: 'La Grande Évasion', L: 5, biome: 'cendre', rule: { captive: 'BM', time: 60 } },
   { name: 'L\'Air vicié', L: 13, biome: 'foret', rule: { toxic: 'S', size: 4 } },
-  { name: 'Le Casse', L: 22, biome: 'recif', rule: { loot: 1, time: 45, tier: 2 } },
+  { name: 'Le Casse', L: 22, biome: 'recif', rule: { loot: 1, time: 40, tier: 2 } },
   { name: 'La Ruche', L: 35, biome: 'foret', rule: { spawn: 9 } },
   { name: 'Nuit polaire', L: 46, biome: 'glacier', rule: { slow: 'B', storm: 1 } },
   { name: 'Le Conseil des six', L: 58, biome: 'citadelle', rule: { need: ELS, tier: 2 } },
@@ -81,7 +81,7 @@ export function ruleBlock(R, team) {
 const WHERE = { coeur: 'le Cœur', boss: 'le boss', obelisque: 'les obélisques', perchoir: 'les perchoirs' };
 export const ruleText = (R) => [
   ...Object.entries(R.seal || {}).map(([t, [k, m]]) => `Un sceau protège ${WHERE[t]} : seul ${REACTIONS[k].name} (${[...k].map((e) => ELEMENTS[e].name).join(' + ')}) le brise${m > 1 ? `, ${m} fois. Ta résonance compte triple` : ''}.`),
-  R.captive && `Un ${SPECIES[R.captive].name} est prisonnier d'un nid ennemi : détruis ce nid et il se battra pour toi.`, R.loot && 'Objectif pillage : toutes les jarres doivent tomber. Tes dragons foncent dessus.',
+  R.captive && `Un ${SPECIES[R.captive].name} est prisonnier d'un nid ennemi : détruis ce nid et il se battra pour toi.`, R.loot && 'Objectif pillage : toutes les jarres, blindées, doivent tomber. Tes dragons foncent dessus, à toi de les faire tenir.',
   R.spawn && `Les nids ennemis lâchent des dragons toutes les ${R.spawn} secondes : fais-les taire vite.`, R.toxic && `L'air est toxique : seuls les dragons qui portent ${ELEMENTS[R.toxic].name} y résistent.`,
   R.slow && `${R.slow === 'M' ? 'L\'eau monte' : 'Le froid mord'} : sans ${ELEMENTS[R.slow].name}, un dragon avance deux fois moins vite.`, R.immune && `Les tirs de ${ELEMENTS[R.immune].name} ne font aucun dégât.`, R.need && 'Ton escouade doit réunir les six essences.',
   R.all && `Tous tes dragons doivent porter ${ELEMENTS[R.all].name}.`, R.ban && `${R.ban.map((e) => ELEMENTS[e].name).join(' et ')} : interdits.`,

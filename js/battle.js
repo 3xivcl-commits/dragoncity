@@ -42,7 +42,7 @@ export class Battle {
     }
     if (rule?.seal) for (const e of this.ents) { const S = rule.seal[e.type]; if (S) e.seal = { k: S[0], n: S[1], max: S[1] }; }
     if (rule?.captive) { const e = this.ents.find((o) => o.type === 'nid'); if (e) e.captive = grow({ sp: rule.captive, g: [5, 5, 5], trait: 'tenace', ra: 2 }, lv + 2); }
-    if (rule?.loot) for (const e of this.ents) if (e.type === 'coffre') e.prize = true;
+    if (rule?.loot) for (const e of this.ents) if (e.type === 'coffre') { e.prize = true; e.hp = e.max *= 2.5; } // jarres blindées
     // Les remparts sont à part : ils ne comptent ni dans la destruction ni dans les cibles
     const W = base.find((b) => b.type === 'rempart'), hp = W && BUILDINGS.rempart.hp * pow(1.26, W.lv - 1) * force;
     this.walls = W ? W.seg.map((s) => ({ id: ++this.n, side: 'def', type: 'rempart', wall: true, lv: W.lv, seg: s, ...edgeLine(s), hp, max: hp, hits: 0, stun: 0, vuln: 0, crack: 0, burn: 0, burnT: 0, shield: 0, mark: null, markT: 0, rcd: 0 })) : [];
