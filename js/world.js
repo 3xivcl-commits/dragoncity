@@ -80,7 +80,7 @@ export class World {
   }
   #drake(id, sp, k) { let D = this.drakes.get(id); if (D && D.sp !== sp) { D.free(); D = null; } if (!D) { D = new Drake(this.scene, sp, k); this.drakes.set(id, D); D.fresh = true; } return D; }
   #prune(map, seen) { for (const [id, o] of map) if (!seen.has(id)) { o.free(); map.delete(id); } }
-  #guard(H, id, sp, dt, o) { const D = this.#drake('g' + id, sp, .72), p = H.at(.5, .66); D.x = p[0]; D.y = p[1]; D.z = p[2]; D.over = 0; if (D.look && D.lookT > 0) { D.lookT -= dt; D.face(Math.atan2(D.look.y - D.z, D.look.x - D.x), dt, 7); } else D.face(Math.PI / 2 + Math.sin(this.t * .25 + id) * .9, dt, 1.5); D.z = H.z + .02; const z = D.z; D.z = p[2]; D.draw(this.cam, dt, this.t, { ...o, light: this.light, shadow: 0 }); D.m.renderOrder = 10 + z + .04; return D; }
+  #guard(H, id, d, dt, o) { const D = this.#drake('g' + id, d.sp, .72), p = H.at(.5, .66); D.x = p[0]; D.y = p[1]; D.z = p[2]; D.over = 0; D.level(d.lv); if (D.look && D.lookT > 0) { D.lookT -= dt; D.face(Math.atan2(D.look.y - D.z, D.look.x - D.x), dt, 7); } else D.face(Math.PI / 2 + Math.sin(this.t * .25 + id) * .9, dt, 1.5); D.z = H.z + .02; const z = D.z; D.z = p[2]; D.draw(this.cam, dt, this.t, { ...o, light: this.light, shadow: 0 }); D.m.renderOrder = 10 + z + .04; return D; }
 
   // ---------- Village ----------
   /** Places autour du feu : trois dans le camp, puis les cases libres voisines. */
@@ -121,10 +121,10 @@ export class World {
     }
     for (const b of S.buildings) {
       const p = hexPos(b.q, b.r), H = this.#house(b.id, b.type, p.x, p.y, b.type === 'coeur' ? `${S.skin.c} ${S.skin.e} ${S.skin.f}` : ''); H.lv = b.lv; seen.add(b.id); H.draw(this.cam, dt, this.t, { alpha: b.until ? .62 : 1, light: L });
-      const g = b.guard && S.dragons.find((d) => d.id === b.guard); if (g) { this.#guard(H, b.id, g.sp, dt, {}); seen.add('g' + b.id); }
+      const g = b.guard && S.dragons.find((d) => d.id === b.guard); if (g) { this.#guard(H, b.id, g, dt, {}); seen.add('g' + b.id); }
     }
     this.#prune(this.houses, seen);
-    let room = 20; for (const N of nests(S)) { const spots = this.homes.get(N.b.id); for (const d of N.list.filter((x) => !x.away).slice(-Math.min(6, spots.length - 1))) { if (room-- <= 0) break; const D = this.#drake(d.id, d.sp, .86); D.id = d.id; seen.add(d.id); D.draw(this.cam, dt, this.t, { ...this.#roam(D, spots, dt), light: L }); } }
+    let room = 20; for (const N of nests(S)) { const spots = this.homes.get(N.b.id); for (const d of N.list.filter((x) => !x.away).slice(-Math.min(6, spots.length - 1))) { if (room-- <= 0) break; const D = this.#drake(d.id, d.sp, .86); D.id = d.id; D.level(d.lv); seen.add(d.id); D.draw(this.cam, dt, this.t, { ...this.#roam(D, spots, dt), light: L }); } }
     this.#prune(this.drakes, seen); this.#render();
     // Travaux et bulles d'état
     for (const b of S.buildings) {
@@ -146,12 +146,12 @@ export class World {
       e.flash = Math.max(0, (e.flash || 0) - dt * 5);
       if (e.building && e.type !== 'boss') {
         const H = this.#house(e.id, e.hp > 0 ? e.type : 'ruine', e.x, e.y, e.type === 'coeur' && B.skin && e.hp > 0 ? `${B.skin.c} ${B.skin.e} ${B.skin.f}` : ''); H.lv = e.lv; seen.add(e.id); H.draw(this.cam, dt, this.t, { light: L, flash: e.flash, shake: e.flash && !calm ? Math.sin(this.t * 70) * .03 : 0 });
-        if (e.guard && e.hp > 0) { const D = this.#guard(H, e.id, e.guard.sp, dt, { flash: e.flash }); D.look = e.look; D.lookT = e.lookT > 0 ? (e.lookT -= dt) : 0; if (e.strike) { D.lunge = 1; e.strike = 0; } seen.add('g' + e.id); }
+        if (e.guard && e.hp > 0) { const D = this.#guard(H, e.id, e.guard, dt, { flash: e.flash }); D.look = e.look; D.lookT = e.lookT > 0 ? (e.lookT -= dt) : 0; if (e.strike) { D.lunge = 1; e.strike = 0; } seen.add('g' + e.id); }
       } else if (e.type === 'boss') {
         if (e.hp <= 0) { this.#house(e.id, 'ruine', e.x, e.y, '').draw(this.cam, dt, this.t, { light: L }); seen.add(e.id); continue; }
         const D = this.#drake(e.id, e.guard.sp, 2); D.x = e.x; D.z = e.y + .1; D.y = 0; seen.add(e.id); D.face(e.lookT > 0 ? Math.atan2(e.look.y - e.y, e.look.x - e.x) : Math.PI / 2, dt, 2.5); if (e.lookT > 0) e.lookT -= dt; if (e.strike) { D.lunge = 1; e.strike = 0; } D.draw(this.cam, dt, this.t, { flash: e.flash, light: L });
       } else if (e.hp > 0) {
-        const D = this.#drake(e.id, e.d.sp, .92); seen.add(e.id); if (D.fresh) { D.x = e.x; D.z = e.y; D.fly = 1; D.cap = Math.atan2(-e.y, -e.x); D.fresh = false; }
+        const D = this.#drake(e.id, e.d.sp, .92); D.level(e.d.lv); seen.add(e.id); if (D.fresh) { D.x = e.x; D.z = e.y; D.fly = 1; D.cap = Math.atan2(-e.y, -e.x); D.fresh = false; }
         const vx = e.x - D.x, vz = e.y - D.z, moving = Math.hypot(vx, vz) > dt * .15; if (e.lookT > 0) { e.lookT -= dt; D.face(Math.atan2(e.look.y - e.y, e.look.x - e.x), dt, 8); } else if (moving) D.face(Math.atan2(vz, vx), dt, 8); if (e.strike) { D.lunge = 1; e.strike = 0; }
         const k = Math.min(1, dt * 14); D.x += vx * k; D.z += vz * k; D.y = HOVER; D.draw(this.cam, dt, this.t, { fly: 1, flash: e.flash, light: L });
       }
@@ -160,7 +160,7 @@ export class World {
     for (const e of B.ents) {
       if (e.hp <= 0) continue; const z = this.unit(e.x, e.y), boss = e.type === 'boss', D = this.drakes.get(e.id), h = boss ? 0 : e.building ? 0 : HOVER, [x, y] = this.toScreen(D && !boss ? D.x : e.x, D && !boss ? D.z : e.y, h);
       if (e.building && B.shielded(e)) { const r = z * .95, g = ctx.createRadialGradient(x, y - z * .35, r * .4, x, y - z * .35, r); g.addColorStop(0, 'rgba(120,240,255,0)'); g.addColorStop(.8, 'rgba(120,240,255,.16)'); g.addColorStop(1, 'rgba(190,255,255,.5)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - z * .35, r, 0, TAU); ctx.fill(); }
-      const [w, mid, ra] = FIT[e.type] || [1, 0, 1], top = y - z * (boss ? 2.5 : e.building ? (ra - mid) * w + (e.guard ? .45 : .08) : 1.12);
+      const [w, mid, ra] = FIT[e.type] || [1, 0, 1], top = y - z * (boss ? 2.5 : e.building ? (ra - mid) * w + (e.guard ? .45 : .08) : .3 + .82 * (D?.grow || 1));
       if (boss) { this.label(e.name, x, top - 9, '#ffe08a', 17); if (e.stun > 0) this.label('Étourdi', x, top - 30, '#c8f4ff', 14); }
       if (boss || e.hp < e.max || e.shield > 0) this.#bar(x, top, z * (boss ? 2.6 : .8), e.hp / e.max, e.side === B.player ? '#7ed33a' : '#ff5a3a', e.shield / e.max);
       let n = 0; const tag = (c, on) => { if (!on) return; ctx.fillStyle = c; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x - z * .3 + n++ * 11, top - 8, 4.5, 0, TAU); ctx.fill(); ctx.stroke(); };

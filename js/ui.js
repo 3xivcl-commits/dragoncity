@@ -3,7 +3,7 @@ import { STAGES, RAIDS, BIOMES, BIOME_IDS, biomeOf, biomeFactor, RELICS, RARITY,
 import { ELS, ELEMENTS, SPECIES, SPECIES_IDS, REACTIONS, TRAITS, BUILDINGS, MAX_LV, TIERS, PREFS, PRISM, key, reactionsOf } from './data.js';
 import * as G from './state.js';
 import { odds, stats, power, dailySpecies } from './fusion.js';
-import { drawDragon, dragonBox } from './dragons.js';
+import { drawDragon, dragonBox, growth } from './dragons.js';
 import { drawEgg, drawBuilding, drawBanner, ICONS } from './art.js';
 import { reward, GAUGE, DURATION } from './battle.js';
 import { fmt, calm } from './world.js';
@@ -22,7 +22,7 @@ const I = {
 };
 const eic = (e) => `<span class="el" style="background:${ELEMENTS[e].d}" title="${ELEMENTS[e].name}">${SVG(ICONS[e])}</span>`;
 const pips = (id) => `<span class="pips">${SPECIES[id].els.map(eic).join('')}</span>`;
-const dr = (sp, w = 88, h = 66, o = {}) => `<canvas class="dr" data-k="d" data-sp="${sp}" data-w="${w}" data-h="${h}" ${o.dark ? 'data-dark="1"' : ''} ${o.pearl ? 'data-pearl="1"' : ''} ${o.live ? 'data-live="1"' : ''}></canvas>`;
+const dr = (sp, w = 88, h = 66, o = {}) => `<canvas class="dr" data-k="d" data-sp="${sp}" data-w="${w}" data-h="${h}" ${o.dark ? 'data-dark="1"' : ''} ${o.pearl ? 'data-pearl="1"' : ''} ${o.lv ? `data-lv="${o.lv}"` : ''} ${o.live ? 'data-live="1"' : ''}></canvas>`;
 const n = (x) => Math.floor(x).toLocaleString('fr-FR');
 const stars = (k) => `<span class="stars" aria-label="${k} étoiles sur 3">${[0, 1, 2].map((i) => `<span class="${i < k ? 'on' : ''}">${I.star}</span>`).join('')}</span>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -85,12 +85,14 @@ export class UI {
     for (const c of root.querySelectorAll(only ? 'canvas[data-live]' : 'canvas[data-k]')) {
       const w = +c.dataset.w, h = +c.dataset.h, r = Math.min(2, devicePixelRatio || 1);
       if (c.width !== w * r) { c.width = w * r; c.height = h * r; c.style.width = w + 'px'; } const x = c.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
-      if (c.dataset.k === 'd') { const q = dragonBox(c.dataset.sp), s = Math.min(w * .96 / q.w, h * .94 / q.h); x.translate(w / 2 - (q.x + q.w / 2) * s, h * .97 - (q.y + q.h) * s); x.scale(s, s); drawDragon(x, c.dataset.sp, t, { dark: !!c.dataset.dark, pearl: !!c.dataset.pearl }); }
+      if (c.dataset.k === 'd') { const q = dragonBox(c.dataset.sp), s = Math.min(w * .96 / q.w, h * .94 / q.h) * (c.dataset.lv ? this.#grown(c.dataset) : 1); x.translate(w / 2 - (q.x + q.w / 2) * s, h * .97 - (q.y + q.h) * s); x.scale(s, s); drawDragon(x, c.dataset.sp, t, { dark: !!c.dataset.dark, pearl: !!c.dataset.pearl }); }
       else if (c.dataset.k === 'f') { x.translate(w / 2 - 26, h - 8); x.scale(h / 100, h / 100); drawBanner(x, this.S.skin, calm ? 0 : t); }
       else if (c.dataset.k === 'e') { x.translate(w / 2, h - 5); x.scale(h / 68, h / 68); drawEgg(x, c.dataset.sp, t, !!c.dataset.ready); }
       else { const k = Math.min(h, w * .95) / 84; x.translate(w / 2, h * .5 + k * 28); x.scale(k, k); drawBuilding(x, c.dataset.sp, +c.dataset.lv || 1, t); }
     }
   }
+  /** Taille du dragon dans sa fiche : elle suit son niveau, et glisse quand il vient d'en gagner un. */
+  #grown({ sp, lv }) { const to = growth(+lv) / growth(25), k = sp + this.view?.arg, g = this.grown; if (g?.k !== k) this.grown = { k, v: to }; else g.v += (to - g.v) * (calm ? 1 : .12); return this.grown.v; }
   /** Des images viennent d'arriver : on redessine les vignettes. */
   art() { for (const r of ['#panel', '#battle', '#overlay']) this.paint($(r)); }
   live(t) { if (this.view) this.paint($('#panel'), t, true); if (!$('#overlay').hidden) this.paint($('#overlay'), t, true); }
@@ -170,7 +172,7 @@ export class UI {
   v_dragons() { return { t: 'Tes dragons', b: `<p class="muted">${this.S.dragons.length} dragons pour ${G.housing(this.S)} places. Chacun produit les essences qu'il porte.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: 'open:dragon' })).join('')}</div>` }; }
   v_dragon(id) {
     const d = this.D(id); if (!d) return null; const s = SPECIES[d.sp], st = stats(d), c = G.feedCost(d), full = d.lv >= levelCap(d), rk = d.rk || 0, w = G.wakeCost(d), no = G.wakeBlock(this.S, d);
-    return { t: s.name, b: `<div class="hero">${dr(d.sp, 280, 200, { live: 1, pearl: d.pearl })}</div><p>${s.txt}</p><div class="reacts"><span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">Niveau ${d.lv} sur ${levelCap(d)}</span>${rk ? `<span class="tag gold">Éveil ${rk}</span>` : ''}${d.pearl ? '<span class="tag">Nacré</span>' : ''}<span class="tag">Vie ${st.hp}</span><span class="tag">Dégâts ${st.dmg}</span></div>
+    return { t: s.name, b: `<div class="hero">${dr(d.sp, 280, 200, { live: 1, lv: d.lv, pearl: d.pearl })}</div><p>${s.txt}</p><div class="reacts"><span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">Niveau ${d.lv} sur ${levelCap(d)}</span>${rk ? `<span class="tag gold">Éveil ${rk}</span>` : ''}${d.pearl ? '<span class="tag">Nacré</span>' : ''}<span class="tag">Vie ${st.hp}</span><span class="tag">Dégâts ${st.dmg}</span></div>
       <p><b>${TRAITS[d.trait].name}</b> : ${TRAITS[d.trait].txt.toLowerCase()}. En raid, il vise ${PREFS[st.pref]}.</p><h3>Gènes transmissibles</h3>${genes(d)}
       ${s.tier > 1 ? `<h3>Réactions en combat</h3><div>${reactionsOf(d.sp).slice(0, s.tier === 4 ? 15 : 3).map((r) => `<p><b>${REACTIONS[r].name}</b> : <span class="muted">${REACTIONS[r].txt}</span></p>`).join('')}</div>` : '<p class="muted">Un pur marque sa cible de son essence. Une autre essence par-dessus déclenche la réaction.</p>'}
       <h3>Relique</h3>${d.relic ? relic(d.relic, `<button class="btn alt" data-act="bare:${d.id}">Retirer</button>`) : `<button class="btn alt" data-act="open:relics:${d.id}">Équiper une relique (${this.S.relics.length})</button>`}

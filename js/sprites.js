@@ -1,6 +1,6 @@
 // Tout ce qui est debout sur l'île : bâtiments animés, dragons articulés, fanions et particules.
 import * as THREE from './three.module.js';
-import { view, boxOf, sizeOf, JOINTS } from './dragons.js';
+import { view, boxOf, sizeOf, growth, JOINTS } from './dragons.js';
 
 export const PITCH = .74; // inclinaison de la caméra
 const sinP = Math.sin(PITCH), cosP = Math.cos(PITCH), loader = new THREE.TextureLoader(), texs = {};
@@ -130,16 +130,18 @@ export class Drake {
   constructor(scene, sp, k = 1) {
     this.g = new THREE.PlaneGeometry(1, 1, N, N); this.g.translate(0, .5, 0); this.base = this.g.attributes.position.array.slice();
     this.m = new THREE.Mesh(this.g, mat({ side: THREE.DoubleSide })); this.m.frustumCulled = false; this.m.visible = false; this.sh = blob(); this.scene = scene; scene.add(this.m, this.sh);
-    Object.assign(this, { sp, k, x: 0, y: 0, z: 0, cap: Math.PI / 4, fly: 0, walk: 0, beat: Math.random() * 6, step: Math.random() * 6, sec: -1, seed: Math.random() * 6, lunge: 0, pop: 0 });
+    Object.assign(this, { sp, k, x: 0, y: 0, z: 0, cap: Math.PI / 4, fly: 0, walk: 0, beat: Math.random() * 6, step: Math.random() * 6, sec: -1, seed: Math.random() * 6, lunge: 0, pop: 0, grow: 1, want: 1 });
   }
   /** Tourne vers un cap, à vitesse limitée ; renvoie l'écart restant. */
   face(a, dt, v = 4) { const e = turn(a, this.cap); this.cap += Math.max(-dt * v, Math.min(dt * v, e)); return Math.abs(e); }
+  /** Niveau du dragon : il grandit sous les yeux du joueur quand il en gagne un. */
+  level(lv) { const g = growth(lv); if (this.lv === undefined) this.grow = g; else if (lv > this.lv) this.pop = 1; this.lv = lv; this.want = g; }
   draw(cam, dt, t, { fly = 0, walk = 0, flash = 0, light = '#fff', shadow = 1 } = {}) {
     this.fly += (fly - this.fly) * Math.min(1, dt * 6); this.walk += (walk - this.walk) * Math.min(1, dt * 8); this.lunge = Math.max(0, this.lunge - dt * 3.5); this.pop = Math.max(0, this.pop - dt * 2.4);
     const F = this.fly, G = this.walk; this.beat += dt * 6.5 * (.25 + .75 * F); this.step += dt * 7.4 * G;
     const a = ((this.cap / (Math.PI / 4)) % 8 + 8) % 8; let off = Math.abs(a - this.sec); off = Math.min(off, 8 - off); if (this.sec < 0 || off > .62) this.sec = Math.round(a) % 8;
     const [v, mir] = SECTORS[this.sec], map = texOf(this.sp, v) || texOf(this.sp, 'd'), m = this.m; if (!map) return; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.visible = true;
-    const [w, h] = boxOf(this.sp, v), S = sizeOf(this.sp) * this.k, o = JOINTS[v], W = WEIGHTS[v], sq = Math.sin(this.pop * Math.PI * 3) * this.pop * .1; m.scale.set(w * S * mir * (1 - sq), h * S * (1 + sq), 1);
+    this.grow += (this.want - this.grow) * Math.min(1, dt * 3); const [w, h] = boxOf(this.sp, v), S = sizeOf(this.sp) * this.k * this.grow, o = JOINTS[v], W = WEIGHTS[v], sq = Math.sin(this.pop * Math.PI * 3) * this.pop * .1; m.scale.set(w * S * mir * (1 - sq), h * S * (1 + sq), 1);
     // battement : descente rapide et ailes tendues, remontée plus lente et ailes repliées
     const c = this.beat + .45 * Math.sin(this.beat), lift = Math.sin(c), fold = Math.max(0, Math.cos(c)), rest = 1 - F, breath = Math.sin(t * 2 + this.seed), st = Math.sin(this.step);
     const ang = F * (-.18 + .62 * lift) - rest * (.42 + .03 * breath) + G * .05 * Math.sin(this.step * 2), len = 1 - F * .2 * fold - rest * .24, L = Math.sin(this.lunge * Math.PI);

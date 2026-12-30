@@ -38,7 +38,7 @@ export const housing = (s) => sumLv(s, 'nid') * 4 + 2;
 export function nests(s) {
   const g = guards(s), out = s.buildings.filter((b) => b.type === 'nid').sort((a, b) => a.id - b.id).map((b) => ({ b, cap: built(b) ? b.lv * 4 : 0, list: [] })); if (!out.length) return out;
   const first = out.find((n) => n.cap); if (first) first.cap += 2;
-  let i = 0; for (const d of s.dragons) { while (i < out.length - 1 && out[i].list.length >= out[i].cap) i++; out[i].list.push({ id: d.id, sp: d.sp, away: g.has(d.id) }); }
+  let i = 0; for (const d of s.dragons) { while (i < out.length - 1 && out[i].list.length >= out[i].cap) i++; out[i].list.push({ id: d.id, sp: d.sp, lv: d.lv, away: g.has(d.id) }); }
   return out;
 }
 export const slots = (s) => 1 + lvOf(s, 'couvoir');
