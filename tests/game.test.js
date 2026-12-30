@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, BUILDINGS, enclose, wallMax, okEdge, edgeOf } from '../js/data.js';
 import { odds, rarity, maxAtk, power, breed, newDragon, union, stats } from '../js/fusion.js';
 import * as G from '../js/state.js';
-import { Battle, enemyBase, incursion, GAUGE, raidSetup, resim, relicDrop } from '../js/battle.js';
-import { STAGES, BIOMES, rollMissions, biomeFactor, cleanSkin, dayKey } from '../js/content.js';
+import { Battle, enemyBase, incursion, GAUGE, raidSetup, resim, relicDrop, trialSetup } from '../js/battle.js';
+import { STAGES, BIOMES, rollMissions, biomeFactor, cleanSkin, dayKey, TRIALS, GAMES, GAME_PAID, ruleBlock, ruleOk, ruleEls, ruleText, dailyTrial } from '../js/content.js';
 import { cleanDragon, cleanBase, cleanNick } from '../js/rules.js';
-import { play, squad } from '../tools/tune.mjs';
+import { Vol, Festin, medal, memScore } from '../js/jeux.js';
+import { play, squad, trialSquad } from '../tools/tune.mjs';
 
 const T0 = 1e12;
 const mk = (sp, lv = 1) => ({ sp, lv, g: [2, 2, 2], trait: 'infatigable', pearl: false });
@@ -180,4 +181,31 @@ test('nacrés : très rares, décoratifs, jamais perdus', () => {
   const s = G.fresh(T0); delete s.dragons[0].ra; s.dragons[0].pearl = true; s.dragons[1].ra = 3; delete s.nacre; const m = G.migrate(JSON.parse(JSON.stringify(s))); assert.ok(m.dragons[0].pearl && m.dragons[1].pearl);
   m.dragons.push({ ...mk('S'), id: 99, ra: 3, pearl: undefined }); assert.ok(!G.migrate(JSON.parse(JSON.stringify(m))).dragons[2].pearl, 'rendu une seule fois');
   const a = m.dragons[0], c = G.addDragon(m, { ...mk('B'), ra: 1 }).d; G.addDragon(m, { ...mk('B'), ra: 1, pearl: true }); assert.equal(G.twin(m, a), c, 'un nacré n\'est jamais sacrifié en premier');
+});
+
+test('épreuves : règles remplissables, sceau à briser, Mélandrake exclu, gagnables', () => {
+  let w = 0, k = 0;
+  TRIALS.forEach((t, i) => {
+    assert.ok(ruleText(t.rule).length); assert.ok(!ruleOk(t.rule, mk(PRISM))); for (const e of ruleEls(t.rule)) assert.ok(SPECIES_IDS.some((s) => s.includes(e) && ruleOk(t.rule, mk(s))), t.name);
+    let one = 0; for (let j = 0; j < 6; j++) { const q = trialSquad(i, j + 1); assert.equal(ruleBlock(t.rule, q), null, t.name); const s = play(q, trialSetup(i), j).stars() > 0; one += s; w += s; k++; } assert.ok(one > 0, `${t.name} jamais gagnée`);
+  });
+  assert.ok(w / k > .6 && w / k < .97, w / k);
+  assert.match(ruleBlock(TRIALS[0].rule, [mk('R')]), /Braise, Marée/); assert.ok(ruleBlock(TRIALS[8].rule, [mk('B'), mk('B')]));
+  const B = new Battle({ ...trialSetup(0), army: [{ ...mk('BM', 25), rk: 3 }] }), c = B.core(), hp = c.hp; B.deploy(0, 0, 9.5); B.gauge = GAUGE; B.cast('B', 'O', c.x, c.y); assert.equal(c.hp, hp, 'scellé'); B.gauge = GAUGE; B.cast('B', 'M', c.x, c.y); assert.equal(c.seal.n, 1); B.gauge = GAUGE; B.cast('B', 'M', c.x, c.y); assert.equal(c.seal, null); B.gauge = GAUGE; B.cast('B', 'O', c.x, c.y); assert.ok(c.hp < hp);
+});
+test('épreuves : récompenses, œuf rare une seule fois, épreuve du jour stable', () => {
+  const s = G.fresh(T0), a = G.endTrial(s, 0, 3), n = s.eggs.length; assert.ok(a.first && a.relic && n === 1 && s.eggs[0].d.ra === 2); const b = G.endTrial(s, 0, 3); assert.ok(!b.first && !b.egg && s.eggs.length === n && b.e < a.e / 4);
+  const d = new Date(2027, 0, 4); assert.deepEqual(dailyTrial(s, d), dailyTrial(s, d)); assert.ok(ruleEls(TRIALS[dailyTrial(s, d).i].rule).every((e) => 'BM'.includes(e)));
+  G.dayTrial(s); assert.equal(G.endTrial(s, 'jour', 2).first, true); assert.equal(G.endTrial(s, 'jour', 2).first, false);
+});
+test('mini-jeux : parties bornées, récompenses limitées par jour', () => {
+  for (const C of [Vol, Festin]) for (let s = 1; s < 8; s++) { const g = new C('BM', s); let n = 0; while (!g.over && n++ < 9000) { if (C === Vol && g.y < 50) g.tap(); g.step(1 / 60); } assert.ok(g.over && Number.isFinite(g.score)); }
+  assert.equal(medal('memoire', memScore(2, 30)), 3); assert.equal(medal('vol', 0), 0);
+  const s = G.fresh(T0); s.eclats = 0; const d = s.dragons[0]; for (let i = 0; i < GAME_PAID; i++) assert.ok(G.endGame(s, 'vol', 999, d).e > 0); const e = s.eclats, r = G.endGame(s, 'vol', 1200, d); assert.ok(!r.paid && r.best && s.eclats === e); assert.equal(G.gameLeft(s, 'vol'), 0);
+  const old = G.fresh(T0); delete old.trials; delete old.games; const m = G.migrate(JSON.parse(JSON.stringify(old))); assert.equal(m.trials.length, TRIALS.length); assert.deepEqual(m.games, {});
+});
+test('doublons : on garde les meilleurs et tout ce qui est précieux', () => {
+  const s = G.fresh(T0), add = (o) => G.addDragon(s, { ...mk('BM', 3), ra: 1, ...o }).d; const best = add({ lv: 9 }), junk = [add({}), add({}), add({ lv: 2 })], keep = [add({ ra: 3 }), add({ pearl: true }), add({ name: 'Zed' }), add({ fav: true })];
+  const l = G.dupes(s, 1); assert.ok(junk.every((d) => l.includes(d)) && keep.every((d) => !l.includes(d))); assert.ok(l.includes(best), 'un légendaire de même espèce est le meilleur'); assert.ok(!G.dupes(s, 2).includes(best));
+  const r = G.releaseMany(s, G.dupes(s, 2).map((d) => d.id)); assert.ok(r.n >= 3 && keep.every((d) => s.dragons.includes(d))); assert.ok(G.release(s, keep[3]).err); assert.notEqual(G.twin(s, best), keep[3]);
 });

@@ -1,5 +1,5 @@
 // Contenu de longue durée : biomes, campagne, boss, reliques, éveil, missions, exploits, apparences.
-import { ELS, SPECIES, PRISM } from './data.js';
+import { ELS, ELEMENTS, SPECIES, REACTIONS, PRISM, rngFrom } from './data.js';
 
 // Chaque essence est avantagée dans un biome et affaiblie dans un autre.
 export const BIOMES = {
@@ -30,6 +30,57 @@ export function biomeFactor(biome, d) {
   return k;
 }
 
+// ---------- Épreuves : des raids à règles spéciales, où la composition compte plus que la puissance ----------
+// seal : [réaction, nombre] qui brise le sceau de ce bâtiment, invulnérable avant ; all : essence que tous portent ; ban : essences exclues ;
+// tier : rang maximal ; size : taille d'escouade ; uniq : pas deux fois la même espèce ; time : durée ; regen : les bâtiments repoussent sauf s'ils brûlent ; storm : la foudre frappe les groupes.
+export const TRIALS = [
+  { name: 'Le Sceau de vapeur', L: 3, biome: 'recif', rule: { seal: { coeur: ['BM', 4] } } },
+  { name: 'La Nichée pure', L: 7, biome: 'foret', rule: { tier: 1 } },
+  { name: 'Le Cloître blanc', L: 11, biome: 'glacier', rule: { all: 'G' } },
+  { name: 'Quarante secondes', L: 15, biome: 'foudre', rule: { time: 40 } },
+  { name: 'La Pierre vivante', L: 19, biome: 'foret', rule: { regen: 1 } },
+  { name: 'Trois contre tous', L: 24, biome: 'cendre', rule: { size: 3 } },
+  { name: 'Le Sceau de pollen', L: 28, biome: 'foret', rule: { seal: { coeur: ['SO', 5] }, tier: 2 } },
+  { name: 'L\'Œil du cyclone', L: 32, biome: 'foudre', rule: { storm: 1 } },
+  { name: 'Aucun double', L: 37, biome: 'recif', rule: { uniq: 1, tier: 2 } },
+  { name: 'Les Deux Sceaux', L: 42, biome: 'glacier', rule: { seal: { coeur: ['MG', 4], obelisque: ['OR', 1] } } },
+  { name: 'L\'Armée de pierre', L: 48, biome: 'citadelle', rule: { all: 'R', time: 70 } },
+  { name: 'Sans feu ni foudre', L: 55, biome: 'cendre', rule: { ban: ['B', 'O'], seal: { coeur: ['SG', 6] } } },
+];
+/** Essences dont l'escouade ne peut pas se passer. */
+export const ruleEls = (R) => [...new Set(Object.values(R.seal || {}).flatMap(([k]) => [...k]))];
+/** Ce dragon a-t-il le droit d'entrer ? Le Mélandrake porte tout : il est toujours exclu. */
+export function ruleOk(R, d) {
+  const s = SPECIES[d.sp]; return s.tier <= Math.min(3, R.tier || 3) && (!R.all || s.els.includes(R.all)) && !(R.ban || []).some((e) => s.els.includes(e));
+}
+/** Pourquoi cette escouade est refusée, ou null. */
+export function ruleBlock(R, team) {
+  if (!team.length) return 'Choisis au moins un dragon.'; if (team.some((d) => !ruleOk(R, d))) return 'Un dragon ne respecte pas la règle.';
+  if (R.size && team.length > R.size) return `${R.size} dragons au plus.`; if (R.uniq && new Set(team.map((d) => d.sp)).size < team.length) return 'Pas deux fois la même espèce.';
+  const no = ruleEls(R).filter((e) => !team.some((d) => SPECIES[d.sp].els.includes(e))); return no.length ? `Il te manque : ${no.map((e) => ELEMENTS[e].name).join(', ')}.` : null;
+}
+const WHERE = { coeur: 'le Cœur', obelisque: 'les obélisques', perchoir: 'les perchoirs' };
+export const ruleText = (R) => [
+  ...Object.entries(R.seal || {}).map(([t, [k, m]]) => `Un sceau protège ${WHERE[t]} : seul ${REACTIONS[k].name} (${[...k].map((e) => ELEMENTS[e].name).join(' + ')}) le brise${m > 1 ? `, ${m} fois. Ta résonance compte triple` : ''}.`),
+  R.all && `Tous tes dragons doivent porter ${ELEMENTS[R.all].name}.`, R.ban && `${R.ban.map((e) => ELEMENTS[e].name).join(' et ')} : interdits.`,
+  R.tier === 1 && 'Seulement des dragons purs, à une essence.', R.tier === 2 && 'Pas plus de deux essences par dragon.', R.size && `${R.size} dragons, pas un de plus.`, R.uniq && 'Chaque dragon doit être d\'une espèce différente.',
+  R.time && `${R.time} secondes au lieu de 100.`, R.regen && 'Les bâtiments repoussent tout seuls, sauf quand ils brûlent : pense à Brasier et à Magma.', R.storm && 'La foudre s\'abat sur les dragons groupés : lâche-les espacés.', !R.tier && 'Le Mélandrake reste au nid.',
+].filter(Boolean);
+/** Épreuve du jour : une règle que le joueur peut remplir, à sa hauteur. */
+export function dailyTrial(s, now = new Date()) {
+  const far = s.stars.filter(Boolean).length, seed = hash(dayKey(now) + 'epreuve'), rnd = rngFrom(seed), has = (e) => s.dragons.some((d) => d.sp !== PRISM && d.sp.includes(e));
+  const ok = TRIALS.map((t, i) => i).filter((i) => { const R = TRIALS[i].rule; return TRIALS[i].L <= far + 12 && [...ruleEls(R), ...(R.all ? [R.all] : [])].every(has) && s.dragons.some((d) => ruleOk(R, d)); });
+  let L = Math.max(3, Math.min(58, far)); if (L % 10 === 9) L--; return { i: ok[Math.floor(rnd() * ok.length)] ?? 3, L, seed, biome: biomeOf(L) };
+}
+
+// ---------- Mini-jeux ----------
+export const GAMES = {
+  vol: { name: 'La Course des vents', gold: 150, txt: 'Touche pour battre des ailes, passe entre les colonnes et ramasse les essences.', dragon: 1 },
+  festin: { name: 'Le Festin des essences', gold: 14, txt: 'Fais glisser ton dragon et n\'attrape que les deux essences de la réaction demandée.', dragon: 1 },
+  memoire: { name: 'La Mémoire du nid', gold: 100, txt: 'Retrouve les huit couples de dragons cachés, avec le moins d\'erreurs possible.' },
+};
+export const GAME_PAID = 3; // parties récompensées par jour et par jeu
+
 // ---------- Reliques : une par dragon, quatre raretés ----------
 export const RARITY = [, 'Commune', 'Rare', 'Ancienne', 'Primordiale'];
 export const RELIC_V = [, .08, .14, .22, .32];
@@ -49,13 +100,13 @@ export const MAX_RANK = 3;
 export const levelCap = (d) => 10 + 5 * (d.rk || 0);
 
 // ---------- Missions et exploits, fondés sur des compteurs cumulés ----------
-export const COUNTERS = ['fuse', 'hatch', 'raid', 'star', 'defend', 'feed', 'react', 'build', 'cast', 'boss', 'duel', 'rare', 'relic', 'wake'];
-const DAY = [['fuse', 4, 'Réalise 4 fusions'], ['hatch', 3, 'Fais éclore 3 œufs'], ['raid', 3, 'Remporte 3 raids'], ['defend', 1, 'Repousse une incursion'], ['feed', 5, 'Nourris 5 fois tes dragons'], ['react', 80, 'Déclenche 80 réactions'], ['cast', 4, 'Lance 4 résonances']];
+export const COUNTERS = ['fuse', 'hatch', 'raid', 'star', 'defend', 'feed', 'react', 'build', 'cast', 'boss', 'duel', 'rare', 'relic', 'wake', 'trial', 'game', 'pearl'];
+const DAY = [['fuse', 4, 'Réalise 4 fusions'], ['hatch', 3, 'Fais éclore 3 œufs'], ['raid', 3, 'Remporte 3 raids'], ['defend', 1, 'Repousse une incursion'], ['feed', 5, 'Nourris 5 fois tes dragons'], ['react', 80, 'Déclenche 80 réactions'], ['cast', 4, 'Lance 4 résonances'], ['game', 2, 'Joue à 2 mini-jeux'], ['trial', 1, 'Réussis une épreuve']];
 const WEEK = [['raid', 20, 'Remporte 20 raids'], ['fuse', 30, 'Réalise 30 fusions'], ['defend', 7, 'Repousse 7 incursions'], ['react', 800, 'Déclenche 800 réactions'], ['build', 4, 'Achève 4 travaux'], ['feed', 40, 'Nourris 40 fois tes dragons']];
 export const FEATS = [
   ['fuse', 'Alchimiste', 'fusions', [10, 60, 300]], ['raid', 'Conquérant', 'raids gagnés', [10, 60, 250]], ['star', 'Sans pitié', 'étoiles de campagne', [30, 90, 180]],
   ['defend', 'Rempart', 'incursions repoussées', [5, 30, 120]], ['react', 'Résonant', 'réactions', [200, 3000, 20000]], ['boss', 'Tueur de rois', 'boss vaincus', [1, 6, 30]],
-  ['wake', 'Éveilleur', 'éveils', [1, 10, 40]], ['relic', 'Archéologue', 'reliques trouvées', [3, 25, 100]], ['duel', 'Duelliste', 'victoires contre des joueurs', [1, 15, 75]], ['pearl', 'Nacre', 'dragons nacrés éclos', [1, 3, 10]], ['rare', 'Légendes', 'dragons légendaires éclos', [1, 8, 30]],
+  ['trial', 'Fin stratège', 'épreuves réussies', [3, 20, 80]], ['game', 'Joueur', 'mini-jeux joués', [5, 40, 200]], ['wake', 'Éveilleur', 'éveils', [1, 10, 40]], ['relic', 'Archéologue', 'reliques trouvées', [3, 25, 100]], ['duel', 'Duelliste', 'victoires contre des joueurs', [1, 15, 75]], ['pearl', 'Nacre', 'dragons nacrés éclos', [1, 3, 10]], ['rare', 'Légendes', 'dragons légendaires éclos', [1, 8, 30]],
 ];
 const two = (x) => String(x).padStart(2, '0');
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;

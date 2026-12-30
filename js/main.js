@@ -1,9 +1,9 @@
 // Boucle de jeu, gestes et passage entre le village et les combats.
 import { ELS, ELEMENTS, SPECIES } from './data.js';
-import { STAGES, RAIDS, biomeOf } from './content.js';
+import { STAGES, RAIDS, TRIALS, biomeOf } from './content.js';
 import * as G from './state.js';
 import { newDragon } from './fusion.js';
-import { Battle, TPS, raidSetup, relicDrop, incursion, reward } from './battle.js';
+import { Battle, TPS, raidSetup, trialSetup, relicDrop, incursion, reward } from './battle.js';
 import { net, api, connect, join, refresh } from './net.js';
 import { encodeDuel, coreLv } from './rules.js';
 import { World } from './world.js';
@@ -70,6 +70,11 @@ const app = {
     sfx(res.win ? 'win' : 'lose'); ui.result(res);
   },
   startRaid(level, team) { this.level = level; this.speed = 1; this.begin(new Battle({ ...raidSetup(level), army: team })); ui.toast(STAGES[level]?.boss ? 'Le boss prépare ses coups au sol : étourdis-le pour les annuler.' : 'Touche le bord de la caldeira pour lâcher tes dragons.'); },
+  startTrial(i, team) { const o = i === 'jour' ? G.dayTrial(this.S) : null; this.trial = i; this.speed = 1; this.begin(new Battle({ ...(o ? trialSetup(o.i, { L: o.L, biome: o.biome }) : trialSetup(i)), army: team })); ui.toast(ui.ruleOf(i)[0]); },
+  finishTrial(B, i) {
+    const S = this.S, st = B.stars(), r = G.endTrial(S, i, st), name = i === 'jour' ? 'Épreuve du jour' : TRIALS[i].name; G.bump(S, 'react', B.reactions); G.bump(S, 'cast', B.casts);
+    sfx(st ? 'win' : 'lose'); this.save(); ui.hud(); ui.result({ win: st > 0, stars: st, e: r.e, relic: r.relic, gift: r.egg, reactions: B.reactions, back: 'trials', title: st ? 'Épreuve réussie' : 'Épreuve échouée', txt: st ? `Tu as triomphé : ${name}.${r.egg ? ' Trois étoiles : tu gagnes un œuf rare !' : i !== 'jour' && st < 3 ? ' Reviens chercher trois étoiles pour gagner un œuf rare.' : ''}` : B.rule.seal && !B.coreDown() ? 'Il fallait faire tomber le Cœur. Garde ta résonance pour briser le sceau : elle compte triple.' : 'Relis la règle, puis change la composition de ton escouade.' });
+  },
   startDefense() {
     this.level = this.S.held; this.speed = 1;
     this.begin(new Battle({ base: G.homeBase(this.S), army: incursion(this.level, 11 + this.level * 7), player: 'def', waves: true, skin: this.S.skin, seed: this.level }));
@@ -80,6 +85,7 @@ const app = {
   finish() {
     const B = this.B, S = this.S; this.B = null; ui.endBattle(); world.fx = []; world.fit();
     if (this.pvp) { const P = this.pvp; this.pvp = null; return this.finishPvp(B, P); }
+    if (this.trial !== undefined) { const i = this.trial; delete this.trial; return this.finishTrial(B, i); }
     const rw = reward(this.level), res = { reactions: B.reactions }, L = this.level, camp = L < RAIDS;
     G.bump(S, 'react', B.reactions); G.bump(S, 'cast', B.casts);
     if (B.player === 'att') {

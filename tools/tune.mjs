@@ -3,9 +3,9 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 import { SPECIES, SPECIES_IDS, ELS, rngFrom } from '../js/data.js';
-import { Battle, enemyBase, GAUGE } from '../js/battle.js';
-import { biomeOf, STAGES } from '../js/content.js';
-import { SPECIES_K, STRENGTH } from '../js/balance.js';
+import { Battle, enemyBase, GAUGE, trialSetup, strength, DAY_LV } from '../js/battle.js';
+import { biomeOf, STAGES, TRIALS, ruleOk, ruleEls } from '../js/content.js';
+import { SPECIES_K, STRENGTH, TRIAL_FORCE, TRIAL_DAY } from '../js/balance.js';
 
 const PAIRS = [['B', 'R'], ['M', 'O'], ['O', 'G'], ['B', 'O'], ['M', 'G'], ['B', 'S']];
 /** Joueur moyen : lâche tout sur un côté, puis mélange deux essences dès que possible. */
@@ -14,7 +14,7 @@ export function play(army, o, side = 0) {
   army.forEach((_, i) => { for (let r = 6; r < 12.5; r += .5) if (B.deploy(i, Math.cos(a + (i % 3 - 1) * .16) * (r + (i / 3 | 0) * .4), Math.sin(a + (i % 3 - 1) * .16) * (r + (i / 3 | 0) * .4))) break; });
   while (!B.over) {
     B.step(1 / 30); B.events.length = 0;
-    if (B.gauge >= GAUGE) { const own = new Set(B.living('att').flatMap((e) => e.els)), p = PAIRS.find((x) => x.every((e) => own.has(e))), t = B.living('att').map((e) => e.tg).find((x) => x?.hp > 0); if (p && t) B.cast(...p, t.x, t.y); }
+    if (B.gauge >= GAUGE) { const own = new Set(B.living('att').flatMap((e) => e.els)), S = B.living('def').filter((e) => e.seal).sort((x, y) => (x.type === 'coeur') - (y.type === 'coeur')).find((e) => [...e.seal.k].every((x) => own.has(x))), p = S ? [...S.seal.k] : PAIRS.find((x) => x.every((e) => own.has(e))), t = S || B.living('att').map((e) => e.tg).find((x) => x?.hp > 0); if (p && t) B.cast(...p, t.x, t.y); }
   }
   return B;
 }
@@ -28,6 +28,17 @@ export function squad(level, seed) {
     const g = Math.min(8, 2 + Math.floor(level / 9)); return { sp: pool[Math.floor(rnd() * pool.length)], lv, rk: Math.max(0, Math.ceil((lv - 10) / 5)), g: [g, g, g], trait: 'infatigable', ra: level > 44 && i === 0 ? 3 : level > 11 && i % 3 === 0 ? 2 : 1, ...(level > 12 && { relic: { k: ['croc', 'ecaille', 'prisme'][i % 3], r: Math.min(4, 1 + Math.floor(level / 18)) } }) };
   });
 }
+/** Escouade d'un joueur qui respecte la règle d'une épreuve, avec ce qu'on possède à ce stade. */
+export function trialSquad(i, seed, L = TRIALS[i].L) {
+  const R = TRIALS[i].rule, rnd = rngFrom(seed * 77 + i), need = ruleEls(R), pool = (t) => SPECIES_IDS.filter((s) => SPECIES[s].tier === t && ruleOk(R, { sp: s })), out = [];
+  for (const d of squad(L, seed).slice(0, R.size || 9)) {
+    let t = Math.min(SPECIES[d.sp].tier, R.tier || 3), l = pool(t).filter((s) => !R.uniq || !out.some((o) => o.sp === s)); if (!l.length) l = pool(Math.min(R.tier || 3, 2)); let sp = l[Math.floor(rnd() * l.length)];
+    const miss = need.filter((e) => !out.some((o) => o.sp.includes(e))); if (miss.length) { const c = l.filter((s) => miss.some((e) => s.includes(e))); if (c.length) sp = c[Math.floor(rnd() * c.length)]; } else if (need.length && out.length % 2) { const c = l.filter((s) => need.some((e) => s.includes(e))); if (c.length) sp = c[Math.floor(rnd() * c.length)]; }
+    out.push({ ...d, sp });
+  }
+  return out;
+}
+export const trialScore = (i, force, n = 16, o = {}) => { let p = 0; for (let j = 0; j < n; j++) p += play(trialSquad(i, j + 1, o.L), { ...trialSetup(i, { ...o, force }) }, j).stars(); return p / n; };
 export const goal = (level) => (STAGES[level].boss ? .8 : .93 - .17 * (level % 10) / 9);
 export const score = (level, force, n = 8) => { let p = 0; for (let i = 0; i < n; i++) p += play(squad(level, i + 1), { base: enemyBase(level), biome: biomeOf(level), force, seed: i }, i).pct(); return p / n; };
 
@@ -37,13 +48,14 @@ function worth(id) {
   const lv = 8, army = Array.from({ length: 5 }, () => ({ sp: id, lv, rk: 0, g: [4, 4, 4], trait: 'infatigable' }));
   return [12, 17, 23, 34].reduce((p, L) => p * bisect((k) => [0, 1, 2].reduce((s, i) => s + play(army, { base: enemyBase(L), force: k }, i).pct(), 0) / 3 > .6, .05, 6, 7), 1) ** .25;
 }
-if (!isMainThread) { parentPort.on('message', ([k, x]) => parentPort.postMessage(k === 'sp' ? worth(x) : bisect((m) => score(x, m) > goal(x), .04, 5, 9))); }
+if (!isMainThread) { parentPort.on('message', ([k, x]) => parentPort.postMessage(k === 'sp' ? worth(x) : k === 'ep' ? bisect((m) => trialScore(x[0], m * strength(x[1] ?? TRIALS[x[0]].L), x[1] ? 10 : 16, { L: x[1] }) > 2, .04, 6, 7) : bisect((m) => score(x, m) > goal(x), .04, 5, 9))); }
 else if (process.argv[1]?.endsWith('tune.mjs')) {
   const run = (jobs) => new Promise((ok) => { const out = []; let i = 0, left = jobs.length; for (let w = 0; w < 4; w++) { const W = new Worker(new URL(import.meta.url), { workerData: 1 }); let j; const next = () => { if (i >= jobs.length) return W.terminate(); j = i++; W.postMessage(jobs[j]); }; W.on('message', (r) => { out[j] = r; if (!--left) ok(out); next(); }); next(); } });
-  const save = (st, k) => writeFileSync(new URL('../js/balance.js', import.meta.url), `// GÉNÉRÉ par tools/tune.mjs : ne pas modifier à la main.\nexport const STRENGTH = [${st.map((x) => +x.toFixed(3)).join(', ')}];\nexport const SPECIES_K = ${JSON.stringify(k)};\n`);
+  const save = (st, k, tr = TRIAL_FORCE, day = TRIAL_DAY) => writeFileSync(new URL('../js/balance.js', import.meta.url), `// GÉNÉRÉ par tools/tune.mjs : ne pas modifier à la main.\nexport const STRENGTH = [${st.map((x) => +x.toFixed(3)).join(', ')}];\nexport const SPECIES_K = ${JSON.stringify(k)};\n// Force de chaque épreuve, rapportée à celle du raid de même niveau.\nexport const TRIAL_FORCE = [${tr.map((x) => +x.toFixed(3)).join(', ')}];\nexport const TRIAL_DAY = ${JSON.stringify(day)};\n`);
   if (process.argv[2] === 'especes') {
     const w = await run(SPECIES_IDS.map((s) => ['sp', s])), K = {};
     for (const T of [1, 2, 3, 4]) { const ids = SPECIES_IDS.filter((s) => SPECIES[s].tier === T), v = ids.map((s) => w[SPECIES_IDS.indexOf(s)]), m = Math.exp(v.reduce((p, x) => p + Math.log(x), 0) / v.length); console.log('rang', T, 'écart max/min', (Math.max(...v) / Math.min(...v)).toFixed(2), 'moyenne', m.toFixed(2)); ids.forEach((s, i) => { K[s] = +Math.max(.8, Math.min(1.3, (SPECIES_K[s] || 1) * (m / v[i]) ** .55)).toFixed(3); }); }
     save(STRENGTH, K);
-  } else { const st = await run(STAGES.map((_, i) => ['raid', i])); save(st, SPECIES_K); console.log(st.map((x) => x.toFixed(2)).join(' ')); }
+  } else if (process.argv[2] === 'epreuves') { const n = TRIALS.length, all = await run([...TRIALS.map((_, i) => ['ep', [i]]), ...TRIALS.flatMap((_, i) => DAY_LV.map((L) => ['ep', [i, L]]))]), day = TRIALS.map((_, i) => all.slice(n + i * 5, n + i * 5 + 5).map((x) => +x.toFixed(3))); save(STRENGTH, SPECIES_K, all.slice(0, n), day); console.log(all.slice(0, n).map((x) => x.toFixed(2)).join(' ')); day.forEach((d, i) => console.log(i + 1, d.join(' '))); }
+  else { const st = await run(STAGES.map((_, i) => ['raid', i])); save(st, SPECIES_K); console.log(st.map((x) => x.toFixed(2)).join(' ')); }
 }

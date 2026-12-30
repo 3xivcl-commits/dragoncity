@@ -176,16 +176,18 @@ export class World {
     for (const w of B.walls) { w.flash = Math.max(0, (w.flash || 0) - dt * 5); w.hurt = w.hp < w.max * .5; w.k ||= w.seg.join(); w.s ??= w.seg[2]; } const up = B.walls.filter((w) => w.hp > 0); this.walls.draw(up, B.walls[0]?.lv || 1, L);
     this.#prune(this.houses, seen); this.#prune(this.drakes, seen); this.#render();
     for (const w of up) if (w.hp < w.max) { const [x, y] = this.toScreen(w.x, w.y, .62), z = this.unit(w.x, w.y); this.#bar(x, y, z * .5, w.hp / w.max, B.player === 'att' ? '#ff5a3a' : '#7ed33a'); }
+    const seals = [];
     for (const e of B.ents) {
       if (e.hp <= 0) continue; const z = this.unit(e.x, e.y), boss = e.type === 'boss', D = this.drakes.get(e.id), h = boss ? 0 : e.building ? 0 : HOVER, [x, y] = this.toScreen(D && !boss ? D.x : e.x, D && !boss ? D.z : e.y, h);
       if (e.building && B.shielded(e)) { const r = z * .95, g = ctx.createRadialGradient(x, y - z * .35, r * .4, x, y - z * .35, r); g.addColorStop(0, 'rgba(120,240,255,0)'); g.addColorStop(.8, 'rgba(120,240,255,.16)'); g.addColorStop(1, 'rgba(190,255,255,.5)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - z * .35, r, 0, TAU); ctx.fill(); }
       const top = y - z * (boss ? 2.5 : e.building ? topOf(e.type, e.lv) + (e.guard ? .45 : .08) : .3 + .82 * (D?.grow || 1));
       if (boss) { this.label(e.name, x, top - 9, '#ffe08a', 17); if (e.stun > 0) this.label('Étourdi', x, top - 30, '#c8f4ff', 14); }
-      if (boss || e.hp < e.max || e.shield > 0) this.#bar(x, top, z * (boss ? 2.6 : .8), e.hp / e.max, e.side === B.player ? '#7ed33a' : '#ff5a3a', e.shield / e.max);
+      if (e.seal) seals.push([e, x, top - 6, z]); else if (boss || e.hp < e.max || e.shield > 0) this.#bar(x, top, z * (boss ? 2.6 : .8), e.hp / e.max, e.side === B.player ? '#7ed33a' : '#ff5a3a', e.shield / e.max);
       let n = 0; const tag = (c, on) => { if (!on) return; ctx.fillStyle = c; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x - z * .3 + n++ * 11, top - 8, 4.5, 0, TAU); ctx.fill(); ctx.stroke(); };
       tag('#bdf0ff', e.stun > 0); tag('#ff7a1f', e.burnT > 0); tag('#ff9db0', e.vuln > 0); tag('#f2ee5a', e.haste > 0);
       if (e.markT > 0) { icon(ctx, e.mark, x + z * .34, top - 7, 17, INK); icon(ctx, e.mark, x + z * .34, top - 7, 13, ELEMENTS[e.mark].c); }
     }
+    for (const a of seals.sort((a, b) => (a[0].type === 'coeur' || a[0].type === 'boss') - (b[0].type === 'coeur' || b[0].type === 'boss'))) this.#seal(...a);
     this.#effects(dt);
     if (ui.aim) { const R = REACTIONS[ui.pair]; if (R) { const p = this.toWorld(...ui.aim), [x, y] = this.toScreen(p.x, p.y), z = this.unit(p.x, p.y); ctx.strokeStyle = R.c; ctx.lineWidth = 4; ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.ellipse(x, y, R.r * 1.35 * z, R.r * 1.35 * z * .68, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } }
     ctx.restore();
@@ -205,6 +207,11 @@ export class World {
   }
   #render() { const t = calm ? 0 : this.t; clock.value = t; pxl.value = this.R.domElement.height / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.sea.time(t); this.R.render(this.scene, this.cam); }
   #bar(x, y, w, k, col, sh = 0) { const c = this.ctx; c.fillStyle = INK; c.beginPath(); c.roundRect(x - w / 2 - 2, y - 2, w + 4, 10, 4); c.fill(); c.fillStyle = col; c.beginPath(); c.roundRect(x - w / 2, y, Math.max(0, w * Math.min(1, k)), 6, 2); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x - w / 2 + 1, y + 1, Math.max(0, w * Math.min(1, k) - 2), 1.6); if (sh > 0) { c.fillStyle = '#bdf6ff'; c.fillRect(x - w / 2, y, w * Math.min(1, sh), 2.5); } }
+  /** Sceau d'une épreuve : anneau doré au pied du bâtiment, les deux essences à mêler et le nombre de coups restants. */
+  #seal(e, x, y, z) {
+    const c = this.ctx, [gx, gy] = this.toScreen(e.x, e.y), big = e.type === 'coeur' || e.type === 'boss', R = Math.max(big ? 14 : 8, z * (big ? .32 : .18)), one = e.seal.max === 1, a = calm ? 0 : this.t; c.save(); c.strokeStyle = '#ffd23a'; c.shadowColor = '#ff9a1a'; c.shadowBlur = 12; c.lineWidth = 4; c.setLineDash([z * .34, z * .16]); c.lineDashOffset = -a * 22; c.beginPath(); c.ellipse(gx, gy, z * .98, z * .64, 0, 0, TAU); c.stroke(); c.setLineDash([]); c.shadowBlur = 0;
+    c.fillStyle = 'rgba(38,24,20,.86)'; c.beginPath(); c.roundRect(x - R * (one ? 2 : 2.9), y - R * 1.3, R * (one ? 4 : 5.8), R * 2.6, R * .8); c.fill(); c.lineWidth = 2; c.stroke(); [...e.seal.k].forEach((k, i) => { const X = x - R * (one ? .92 : 1.75) + i * R * 1.85; c.fillStyle = ELEMENTS[k].c; c.beginPath(); c.arc(X, y, R * .82, 0, TAU); c.fill(); icon(c, k, X, y, R * 1.05); }); if (!one) this.label('×' + e.seal.n, x + R * 1.95, y + R * .4, '#ffe27a', Math.max(13, R * .95)); c.restore();
+  }
   label(txt, x, y, col = '#fff', size = 14) { const c = this.ctx; c.font = `400 ${size + 1}px "Lilita One", system-ui, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = 4; c.strokeText(txt, x, y + 1); c.fillStyle = col; c.fillText(txt, x, y); }
 
   absorb(B) {
@@ -214,6 +221,7 @@ export class World {
       else if (v.k === 'react') { const R = REACTIONS[v.id]; this.fx.push({ k: 'ring', x: v.x, y: v.y, r: v.r, c: R.c, a: 0, d: v.big ? .9 : .5, els: v.id, big: v.big }); if (v.big || this.fx.filter((f) => f.k === 'txt').length < 4) this.fx.push({ k: 'txt', x: v.x, y: v.y - 1.4, txt: R.name, c: R.c, a: 0, d: v.big ? 1.5 : .85, big: v.big }); if (v.big) this.shake = .4; }
       else if (v.k === 'die') { this.fx.push({ k: 'ring', x: v.x, y: v.y, r: v.b ? 1.6 : 1, c: '#ffffff', a: 0, d: .45, els: '' }); if (v.type === 'coeur' || v.type === 'boss') this.shake = .6; else if (v.b) this.shake = Math.max(this.shake, .18); }
       else if (v.k === 'warn') this.fx.push({ k: 'warn', x: v.x, y: v.y, r: 2.4, src: v.src, a: 0, d: v.t });
+      else if (v.k === 'seal') this.fx.push({ k: 'txt', x: v.x, y: v.y - 2.6, txt: v.left ? `Sceau : encore ${v.left}` : 'Sceau brisé !', c: '#ffe27a', a: 0, d: v.left ? .9 : 1.6, big: !v.left });
       else if (v.k === 'break') { this.fx = this.fx.filter((f) => f.k !== 'warn'); this.fx.push({ k: 'txt', x: v.x, y: v.y - 2.4, txt: 'Attaque brisée', c: '#bdf0ff', a: 0, d: 1.4, big: true }); }
       else if (v.k === 'deploy') this.fx.push({ k: 'ring', x: v.x, y: v.y, r: 1, c: '#fff6c2', a: 0, d: .4, els: '' });
     }

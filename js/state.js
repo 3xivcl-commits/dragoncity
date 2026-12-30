@@ -1,7 +1,7 @@
 // Progression, économie et sauvegarde. Aucune dépendance au DOM ; les temps sont en millisecondes.
 import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, SPECIES_IDS, allHexes, hexDist, wallMax, okEdge, enclose, raOf } from './data.js';
-import { STAGES, RAIDS, RELICS, FEATS, MAX_RANK, levelCap, rollMissions, progress } from './content.js';
-import { relicDrop } from './battle.js';
+import { STAGES, RAIDS, RELICS, FEATS, MAX_RANK, TRIALS, GAMES, GAME_PAID, dayKey, dailyTrial, levelCap, rollMissions, progress } from './content.js';
+import { relicDrop, reward } from './battle.js';
 import { breed, newDragon, dailySpecies } from './fusion.js';
 
 const SAVE = 'melandrake.v1';
@@ -13,7 +13,7 @@ export function fresh(now = Date.now(), rnd = Math.random) {
     v: 1, uid: 1, last: now, eclats: 500, ess: { B: 15, M: 15, S: 0, O: 0, G: 0, R: 0 },
     pend: { B: 0, M: 0, S: 0, O: 0, G: 0, R: 0 }, buildings: [], dragons: [], eggs: [], found: {},
     stars: STAGES.map(() => 0), rift: 0, held: 0, nextInc: 0, pity: 0, fusions: 0, quest: 0, team: [], daily: '', mute: false,
-    stat: {}, feat: {}, relics: [], mis: {}, skin: { th: 'origine', c: 'B', e: 'R', f: 'pointe' },
+    trials: TRIALS.map(() => 0), games: {}, stat: {}, feat: {}, relics: [], mis: {}, skin: { th: 'origine', c: 'B', e: 'R', f: 'pointe' },
   };
   const put = (type, q, r) => s.buildings.push({ id: s.uid++, type, lv: 1, q, r, pend: 0 });
   put('coeur', 0, 0); put('creuset', -1, 2); put('couvoir', 1, 1); put('nid', 2, -1);
@@ -195,12 +195,12 @@ export function feed(s, d) {
 // ---------- Éveil : un jumeau de la même espèce se fond dans le dragon ----------
 export const wakeCost = (d) => ({ e: 2500 * 4 ** (d.rk || 0), s: 30 + 25 * (d.rk || 0) });
 /** Jumeau sacrifié : le plus faible, jamais un gardien ni un membre de l'escouade. */
-export const twin = (s, d) => { const g = guards(s); return s.dragons.filter((x) => x !== d && x.sp === d.sp && !g.has(x.id) && !s.team.includes(x.id)).sort((a, b) => !!a.pearl - !!b.pearl || (a.rk || 0) - (b.rk || 0) || a.lv - b.lv || raOf(a) - raOf(b))[0]; };
+export const twin = (s, d) => { const g = guards(s); return s.dragons.filter((x) => x !== d && x.sp === d.sp && !x.fav && !g.has(x.id) && !s.team.includes(x.id)).sort((a, b) => !!a.pearl - !!b.pearl || (a.rk || 0) - (b.rk || 0) || a.lv - b.lv || raOf(a) - raOf(b))[0]; };
 export function wakeBlock(s, d) {
   const c = wakeCost(d);
   if ((d.rk || 0) >= MAX_RANK) return 'Éveil complet.';
   if (d.lv < levelCap(d)) return `Atteins d'abord le niveau ${levelCap(d)}.`;
-  if (!twin(s, d)) return 'Il te faut un jumeau de la même espèce, hors escouade et hors perchoir.';
+  if (!twin(s, d)) return 'Il te faut un jumeau de la même espèce, hors escouade, hors perchoir et sans cadenas.';
   if (s.eclats < c.e) return 'Pas assez d\'éclats.';
   if (SPECIES[d.sp].els.some((e) => s.ess[e] < c.s)) return 'Pas assez d\'essences.';
   return null;
@@ -245,6 +245,7 @@ export function claimFeat(s, c) {
 }
 export const toClaim = (s) => { const m = rollMissions(s); return [...m.day.l, ...m.week.l].filter((x) => !x.done && progress(s, x) >= x.goal).length + FEATS.filter(([c, , , g]) => (s.feat[c] || 0) < 3 && (s.stat[c] || 0) >= g[s.feat[c] || 0]).length; };
 export function release(s, d) {
+  if (d.fav) return { err: 'Ce dragon est protégé : retire d\'abord son cadenas.' };
   if (s.dragons.length <= 2) return { err: 'Garde au moins deux dragons pour fusionner.' };
   const mine = (e) => s.dragons.filter((x) => x.sp === e).length;
   if (d.sp.length === 1 && mine(d.sp) === 1) return { err: 'C\'est ta seule source pure de cette essence.' };
@@ -253,6 +254,35 @@ export function release(s, d) {
   s.team = s.team.filter((x) => x !== d.id);
   gain(s, 20 * d.lv, Object.fromEntries(SPECIES[d.sp].els.map((e) => [e, 6 + 2 * d.lv])));
   return {};
+}
+/** Doublons à libérer sans regret : on garde les `keep` meilleurs de chaque espèce, et tout ce qui a une valeur particulière. */
+export const precious = (s, d, g = guards(s)) => !!(d.fav || d.pearl || d.name || d.relic || raOf(d) === 3 || g.has(d.id) || s.team.includes(d.id));
+export const worthOf = (d) => raOf(d) * 100 + (d.rk || 0) * 60 + d.lv * 6 + d.g[0] + d.g[1] + d.g[2];
+export function dupes(s, keep = 1) {
+  const g = guards(s), by = {}; for (const d of s.dragons) (by[d.sp] ||= []).push(d);
+  return Object.values(by).flatMap((l) => l.sort((a, b) => worthOf(b) - worthOf(a)).slice(keep).filter((d) => !precious(s, d, g)));
+}
+export function releaseMany(s, ids) {
+  const e0 = s.eclats, set = new Set(ids); let n = 0; for (const d of s.dragons.filter((x) => set.has(x.id))) if (!release(s, d).err) n++; return { n, e: s.eclats - e0 };
+}
+// ---------- Épreuves et mini-jeux ----------
+export const trialOpen = (s, i) => s.stars.filter(Boolean).length >= TRIALS[i].L;
+export const dayTrial = (s) => { if (s.tday?.k !== dayKey()) s.tday = { k: dayKey(), ...dailyTrial(s), stars: 0 }; return s.tday; };
+/** Résultat d'une épreuve : i de 0 à 11, ou 'jour'. */
+export function endTrial(s, i, stars, rnd = Math.random) {
+  const day = i === 'jour', T = day ? dayTrial(s) : TRIALS[i], old = day ? T.stars : s.trials[i], first = stars > 0 && !old, out = { first, e: 0 }, rw = reward(T.L);
+  if (stars) { bump(s, 'trial'); out.e = Math.round(rw.e * (first ? (day ? 2 : 2.5) : .35) + rw.e * .5 * Math.max(0, stars - Math.max(1, old))); }
+  if (first && (!day || rnd() < .4)) { out.relic = relicDrop(T.L, rnd, 1); addRelic(s, out.relic); }
+  if (!day && stars === 3 && old < 3) { const l = SPECIES_IDS.filter((x) => SPECIES[x].tier === (T.L > 20 ? 3 : 2)), sp = l[Math.floor(rnd() * l.length)], t = 6e3; s.eggs.push({ id: s.uid++, d: newDragon(sp, rnd, { ra: 2 }), until: Date.now() + t, total: t }); out.egg = sp; }
+  if (day) T.stars = Math.max(old, stars); else s.trials[i] = Math.max(old, stars); gain(s, out.e); return out;
+}
+export const gameLeft = (s, k) => (s.games[k]?.day === dayKey() ? Math.max(0, GAME_PAID - s.games[k].n) : GAME_PAID);
+/** Fin d'un mini-jeu : seules les premières parties du jour rapportent, le record compte toujours. */
+export function endGame(s, k, score, d = null) {
+  const left = gameLeft(s, k), o = s.games[k] ||= { best: 0 }, q = Math.min(1, score / GAMES[k].gold), rw = reward(Math.min(58, s.stars.filter(Boolean).length)), out = { left: Math.max(0, left - 1), best: score > o.best, paid: left > 0, e: 0, ess: {} };
+  o.best = Math.max(o.best, Math.round(score)); if (o.day !== dayKey()) { o.day = dayKey(); o.n = 0; } if (!left || q < .05) return out; o.n++; bump(s, 'game');
+  out.e = Math.round(rw.e * (.1 + .7 * q)); for (const e of d ? SPECIES[d.sp].els : ELS.filter((x) => s.dragons.some((y) => y.sp.includes(x)))) out.ess[e] = Math.max(1, Math.round((4 + rw.s * q) * (d ? 2 / SPECIES[d.sp].els.length : .35)));
+  gain(s, out.e, out.ess); return out;
 }
 export function setGuard(s, b, id) {
   s.buildings.forEach((x) => { if (x.guard === id) delete x.guard; });
@@ -302,6 +332,7 @@ export function migrate(s) {
   s.stat ||= { fuse: s.fusions, hatch: s.dragons.length - 2, raid: wins(s), star: s.stars.reduce((p, x) => p + x, 0), defend: s.held, boss: s.stars.filter((x, i) => x && STAGES[i].boss).length };
   for (const k of ['feat', 'relics', 'mis', 'skin']) s[k] ||= d[k];
   for (const d of [...s.dragons, ...s.eggs.map((e) => e.d)]) { if (!s.nacre && raOf(d) === 3) d.pearl = true; d.ra = raOf(d); if (!d.pearl) delete d.pearl; } // une version a brièvement retiré la nacre des légendaires : on la leur rend
+  s.trials = TRIALS.map((_, i) => s.trials?.[i] || 0); s.games ||= {};
   s.nacre ||= Object.fromEntries(s.dragons.filter((d) => d.pearl).map((d) => [d.sp, 1]));
   return s;
 }
