@@ -57,6 +57,7 @@ Le navigateur envoie seulement les gestes du joueur ; le serveur rejoue le comba
 
 - `js/content.js` : 6 biomes, 60 raids dont 6 boss, 8 reliques, missions, exploits, apparences.
 - Tout nouveau bâtiment suit la [charte des bâtiments](tools/images/CHARTE.md) : quatre paliers de couleurs communs, une image par niveau.
+- **Forteresses** (`js/plans.js`) : douze plans dessinés, un par raid dès le cinquième (`ORDER`). `room` découpe la base en salles, `doors` laisse des passages, `solo` enferme un bâtiment. L'ennemi peut dépasser la limite de murs du joueur. Après un changement : `tune.mjs base`, `epreuves`, puis sans argument.
 - **Remparts** : un seul niveau pour toute l'enceinte, `7 + 5 × niveau` murs à poser sur les bords des cases. Ils arrêtent les dragons et leurs tirs (les réactions passent), ne comptent pas dans la destruction, et le Roc y fait double dégâts. Réglage visé : 5 à 9 points de destruction en moins pour l'attaquant.
 - `js/balance.js` est **généré**. Après un changement de dragons, de bâtiments ou de combat : `node tools/tune.mjs especes` (à lancer deux fois) puis `node tools/tune.mjs`. L'outil fait jouer les combats et règle la puissance des espèces d'un même rang, puis la force de chaque raid.
 

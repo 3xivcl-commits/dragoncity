@@ -10,6 +10,7 @@ import { fmt, calm } from './world.js';
 import { DECOR } from './themes.js';
 import { run, medal, memScore } from './jeux.js';
 import { guide } from './guide.js';
+import { PLANS, planOf, planFor } from './plans.js';
 import { net } from './net.js';
 import { decodeDuel, cleanName, cleanNick } from './rules.js';
 
@@ -341,7 +342,7 @@ export class UI {
     const S = this.S, team = this.team(), g = G.guards(S), wait = S.nextInc > Date.now(), next = S.stars.findIndex((x) => !x), lvl = S.held;
     const c = ch === undefined ? (next < 0 ? 5 : Math.floor(next / 10)) : +ch, id = BIOME_IDS[c], Z = BIOMES[id];
     const open = (i) => G.raidOpen(S, i);
-    const st = STAGES.slice(c * 10, c * 10 + 10).map((s, k) => { const i = c * 10 + k, lock = !open(i), r = reward(i); return `<button class="stage ${i === next ? 'next' : ''} ${s.boss ? 'boss' : s.rule ? 'uniq' : ''}" data-act="${s.rule ? `open:trial:c${i}` : `raid:${i}`}" ${lock ? 'disabled' : ''}><span class="no">${i + 1}</span><span>${s.name}<br><small>${lock ? 'Gagne le raid précédent' : `${s.rule ? `<b class="sp">${this.tagOf(s.rule)}</b> ` : ''}${s.boss ? `Boss : ${s.boss[0]}, ` : ''}${n(r.e)} éclats${s.gift && !S.stars[i] ? `, œuf ${ELEMENTS[s.gift].name}` : ''}${s.boss && !S.stars[i] ? ', relique et décor' : ''}`}</small></span>${stars(S.stars[i])}</button>`; }).join('');
+    const st = STAGES.slice(c * 10, c * 10 + 10).map((s, k) => { const i = c * 10 + k, lock = !open(i), r = reward(i); return `<button class="stage ${i === next ? 'next' : ''} ${s.boss ? 'boss' : s.rule ? 'uniq' : ''}" data-act="${s.rule ? `open:trial:c${i}` : `raid:${i}`}" ${lock ? 'disabled' : ''}><span class="no">${i + 1}</span><span>${s.name}<br><small>${lock ? 'Gagne le raid précédent' : `${s.rule ? `<b class="sp">${this.tagOf(s.rule)}</b> ` : ''}${s.boss ? `Boss : ${s.boss[0]}, ` : ''}${PLANS[planOf(i)] ? PLANS[planOf(i)].name + ', ' : ''}${n(r.e)} éclats${s.gift && !S.stars[i] ? `, œuf ${ELEMENTS[s.gift].name}` : ''}${s.boss && !S.stars[i] ? ', relique et décor' : ''}`}</small></span>${stars(S.stars[i])}</button>`; }).join('');
     const rift = next < 0, deep = RAIDS + S.rift, F = rift && BIOMES[biomeOf(deep)];
     return { t: 'Campagne', b: `${this.hub('raid')}<button class="btn red big" data-act="pvp">${I.raid}Attaquer de vrais joueurs</button>
       ${rift ? `<button class="stage next" data-act="raid:${deep}"><span class="no">∞</span><span>La Faille, profondeur ${S.rift + 1}<br><small>${F.name} : ${ELEMENTS[F.up].name} avantagée, ${ELEMENTS[F.down].name} affaiblie. ${n(reward(deep).e)} éclats</small></span></button>` : ''}
@@ -356,6 +357,7 @@ export class UI {
   about(i) { const c = String(i)[0] === 'c' && +i.slice(1); if (c !== false) return { ...STAGES[c], L: c, camp: true }; if (i === 'jour') { const D = G.dayTrial(this.S); return { ...D, name: 'Épreuve du jour', rule: TRIALS[D.i].rule, day: true }; } return TRIALS[i]; }
   rule(i) { return this.about(i).rule; }
   /** Mot-clé d'une règle, pour la liste. */
+  fort(id) { const P = PLANS[id]; return P ? `<div class="fort"><b>${P.name}</b><span>${P.tip}</span></div>` : ''; }
   tagOf(R) { return R.captive ? 'Sauvetage' : R.loot ? 'Pillage' : R.seal ? 'Sceau' : R.spawn ? 'Renforts' : R.toxic ? 'Air toxique' : R.slow === 'M' ? 'Inondation' : R.slow ? 'Grand froid' : R.storm ? 'Tempête' : R.need ? 'Les six essences' : R.all ? `${ELEMENTS[R.all].name} obligatoire` : R.ban ? 'Essences interdites' : R.immune ? 'Peau dure' : R.uniq ? 'Aucun double' : R.size ? 'Petite escouade' : R.tier ? 'Rang limité' : R.regen ? 'Pierre vivante' : 'Contre la montre'; }
   ruleOf(i) { return ruleText(this.rule(i)); }
   v_trials() {
@@ -376,7 +378,7 @@ export class UI {
   }
   v_trial(i) {
     const S = this.S, T = this.about(i), day = !!T.day, R = T.rule, like = R.toxic || R.slow, team = this.trialTeam(i), Z = BIOMES[T.biome], g = G.guards(S), max = Math.min(G.teamSize(S), R.size || 9), why = ruleBlock(R, team), rw = reward(T.L), won = day ? T.stars : T.camp ? S.stars[T.L] : S.trials[i], need = ruleEls(R);
-    return { t: T.name, b: `${T.camp ? `<p class="muted">Raid unique n° ${T.L + 1}${T.boss ? `, boss : ${T.boss[0]}` : ''}</p>` : ''}<div class="rules">${ruleText(R).map((x) => `<p>${x}</p>`).join('')}</div>${need.length || R.all || like ? `<div class="reacts">${(need.length ? need : [R.all || like]).map((e) => { const ok = team.some((d) => d.sp.includes(e)); return `<span class="tag ${ok ? 'yes' : 'nope'}">${eic(e)}${ok ? 'présente' : like && !need.length && !R.all ? 'conseillée' : 'manque'}</span>`; }).join('')}</div>` : ''}
+    return { t: T.name, b: `${T.camp ? `<p class="muted">Raid unique n° ${T.L + 1}${T.boss ? `, boss : ${T.boss[0]}` : ''}</p>` : ''}${this.fort(T.camp ? planOf(T.L) : day ? null : planFor(R))}<div class="rules">${ruleText(R).map((x) => `<p>${x}</p>`).join('')}</div>${need.length || R.all || like ? `<div class="reacts">${(need.length ? need : [R.all || like]).map((e) => { const ok = team.some((d) => d.sp.includes(e)); return `<span class="tag ${ok ? 'yes' : 'nope'}">${eic(e)}${ok ? 'présente' : like && !need.length && !R.all ? 'conseillée' : 'manque'}</span>`; }).join('')}</div>` : ''}
       <p class="row biome"><span>${eic(Z.up)} ${ELEMENTS[Z.up].name} : +20 % de dégâts</span><span>${eic(Z.down)} ${ELEMENTS[Z.down].name} : −20 %</span></p><p class="muted">${T.camp ? `Jusqu'à ${n(rw.e * (won ? .6 : 1))} éclats${T.gift && !won ? `, œuf ${ELEMENTS[T.gift].name}` : ''}${R.captive && !S.saved?.[T.L] ? `, et un œuf rare de ${SPECIES[R.captive].name} si tu le délivres` : ''}${T.boss && !won ? ', relique et décor' : ''}.${T.boss ? '' : ''}` : won ? `Déjà réussie : ${n(rw.e * .35)} éclats par victoire${won < 3 ? ', et plus pour chaque nouvelle étoile' : ''}.` : `Première victoire : au moins ${n(rw.e * (day ? 2 : 2.5))} éclats${day ? ' et peut-être une relique' : ' et une relique'}.`}</p>
       <div class="row sp"><h3>Escouade, ${team.length} sur ${max}</h3><button class="btn alt" data-act="autoTrial:${i}">Proposer</button></div>${this.picker((d) => ({ act: `pickTrial:${i}`, on: team.includes(d), off: g.has(d.id) }), (d) => ruleOk(R, d))}`,
       f: `${why ? `<span class="why">${why}</span>` : ''}<button class="btn red big" data-act="goTrial:${i}" ${why ? 'disabled' : ''}>${T.camp ? 'Lancer le raid' : 'Lancer l\'épreuve'}</button>` };

@@ -1,5 +1,6 @@
 // Simulation des raids et des incursions, sans rendu. Les événements visuels sortent par `events`.
-import { BUILDINGS, REACTIONS, SPECIES, ELS, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine, enclose, wallMax } from './data.js';
+import { BUILDINGS, REACTIONS, SPECIES, ELS, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine } from './data.js';
+import { build, planOf, planFor } from './plans.js';
 import { stats, newDragon } from './fusion.js';
 import { STAGES, RAIDS, TRIALS, biomeOf, biomeFactor, RELIC_IDS } from './content.js';
 import { STRENGTH, BASE, TRIAL_FORCE, TRIAL_DAY } from './balance.js';
@@ -251,34 +252,20 @@ const wildDragon = (rnd, tierMax, lv) => {
 };
 const grow = (d, lv) => { d.lv = Math.max(1, Math.min(25, Math.floor(lv))); d.rk = Math.max(0, Math.ceil((d.lv - 10) / 5)); return d; };
 
-/** Base ennemie d'un niveau donné (0 = premier raid). Déterministe. */
-export function enemyBase(level, seed = level * 97 + 5) {
-  const rnd = rngFrom(seed), base = [], used = new Set(), boss = level < RAIDS ? STAGES[level].boss : null;
-  const lv = Math.min(10, 1 + Math.floor(level / 6)), tier = level < 3 ? 1 : level < 13 ? 2 : 3, glv = 1 + level * .4;
-  const put = (type, ring) => {
-    const spots = allHexes().filter((h) => hexDist(h, { q: 0, r: 0 }) === ring && !used.has(h.q + ',' + h.r));
-    const h = spots[Math.floor(rnd() * spots.length)]; if (!h) return;
-    used.add(h.q + ',' + h.r);
-    base.push({ type, lv, ...h, guard: type === 'perchoir' && level > 0 ? wildDragon(rnd, tier, glv) : null });
-  };
-  if (boss) { used.add('0,0'); base.push({ type: 'boss', lv, q: 0, r: 0, name: boss[0], guard: grow({ sp: boss[1], g: [6, 6, 6], trait: 'alchimiste', ra: 3 }, glv + 2) }); } else put('coeur', 0);
-  const many = (type, n, ring) => { for (let i = 0; i < n; i++) put(type, ring + (i % 2)); };
-  many('perchoir', Math.min(7, 1 + Math.floor((level + 2) / 7)), 1);
-  many('obelisque', Math.min(5, Math.floor((level + 3) / 9)), 1);
-  many('puits', Math.min(6, 2 + Math.floor(level / 10)), 2);
-  many('nid', Math.min(5, 1 + Math.floor(level / 10)), 2);
-  many('coffre', level < 25 ? 1 : 2, 2);
-  if (level > 1) put('couvoir', 3);
-  if (level > 3) put('creuset', 3);
-  if (lv > 1) { // une enceinte, avec quelques brèches à repérer
-    const seg = enclose(base, wallMax(lv)); for (let i = 0; i < 1 + level % 3; i++) seg.splice(Math.floor(rnd() * seg.length), 1);
-    base.push({ type: 'rempart', lv, seg });
-  }
-  return base;
+/** Base ennemie d'un niveau donné (0 = premier raid) : un village ouvert au début, puis une forteresse au plan choisi. Déterministe. */
+export function enemyBase(level, seed = level * 97 + 5, plan = planOf(level)) {
+  const rnd = rngFrom(seed), boss = level < RAIDS ? STAGES[level].boss : null, lv = Math.min(10, 1 + Math.floor(level / 6)), tier = level < 3 ? 1 : level < 13 ? 2 : 3, glv = 1 + level * .4;
+  const want = [['coeur', 1], ['nid', Math.min(5, 1 + Math.floor(level / 10))], ['perchoir', Math.min(7, 1 + Math.floor((level + 2) / 7))], ['obelisque', Math.min(5, Math.floor((level + 3) / 9))], ['coffre', plan === 'coffre' ? 2 + Math.floor(level / 14) : level < 25 ? 1 : 2], ['puits', Math.min(6, 2 + Math.floor(level / 10))], ['couvoir', level > 1 ? 1 : 0], ['creuset', level > 3 ? 1 : 0]].map(([t, n]) => [t, t === 'coffre' ? Math.min(4, n) : n]);
+  let list, seg = [];
+  if (plan) ({ list, seg } = build(plan, want, lv, rnd));
+  else { const used = new Set(), ring = { coeur: 0, perchoir: 1, obelisque: 1, puits: 2, nid: 2, coffre: 2 }; list = []; for (const [type, n] of want) for (let i = 0; i < n; i++) { const d = (ring[type] ?? 3) + (type === 'coeur' ? 0 : i % 2), l = allHexes().filter((h) => hexDist(h, { q: 0, r: 0 }) === d && !used.has(h.q + ',' + h.r)), h = l[Math.floor(rnd() * l.length)]; if (h) { used.add(h.q + ',' + h.r); list.push({ type, ...h }); } } }
+  const base = list.map((b) => (b.type === 'coeur' && boss ? { ...b, type: 'boss', lv, name: boss[0], guard: grow({ sp: boss[1], g: [6, 6, 6], trait: 'alchimiste', ra: 3 }, glv + 2) } : { type: b.type, lv, q: b.q, r: b.r, guard: b.type === 'perchoir' && level > 0 ? wildDragon(rnd, tier, glv) : null }));
+  if (seg.length) base.push({ type: 'rempart', lv, seg }); return base;
 }
 /** Force d'un raid, réglée par simulation ; la Faille continue de monter. */
 export const strength = (level) => (level < RAIDS ? STRENGTH[level] ?? 1 : (BASE[RAIDS - 2] ?? 1) * pow(1.05, level - RAIDS + 1));
-export const plainForce = (level) => BASE[level] ?? 1;
+/** Moyenne sur neuf niveaux voisins : la difficulté ne doit pas dépendre du plan du raid d'à côté. */
+export const plainForce = (level) => { let s = 0, n = 0; for (let i = Math.max(0, level - 4); i <= level + 4; i++) if (BASE[i]) { s += BASE[i]; n++; } return n ? s / n : 1; };
 export const raidSetup = (level) => ({ base: enemyBase(Math.min(level, 400)), biome: biomeOf(level), force: strength(level), seed: level + 1, rule: STAGES[level]?.rule || null, lv: 1 + level * .4 });
 export const reward = (level) => ({ e: Math.round(170 * pow(1.09, Math.min(level, 80))), s: 6 + Math.floor(Math.min(level, 80) * .7) });
 export function incursion(level, seed) {
@@ -289,7 +276,7 @@ export function incursion(level, seed) {
 export const DAY_LV = [4, 14, 28, 42, 56]; // niveaux où l'épreuve du jour est réglée ; entre deux, on interpole
 const dayForce = (i, L) => { const T = TRIAL_DAY[i]; if (!T) return 1; let k = 0; while (k < 3 && L > DAY_LV[k + 1]) k++; const u = Math.max(0, Math.min(1, (L - DAY_LV[k]) / (DAY_LV[k + 1] - DAY_LV[k]))); return T[k] * (1 - u) + T[k + 1] * u; };
 export function trialSetup(i, { L, biome = TRIALS[i].biome, force = 0 } = {}) {
-  const l = L ?? TRIALS[i].L; return { base: L === undefined ? enemyBase(l, 7700 + i) : enemyBase(l), biome, seed: 7700 + i, rule: TRIALS[i].rule, lv: 1 + l * .4, force: force || (L === undefined ? TRIAL_FORCE[i] ?? 1 : dayForce(i, l)) * plainForce(l) };
+  const l = L ?? TRIALS[i].L; return { base: enemyBase(l, 7700 + i, planFor(TRIALS[i].rule)), biome, seed: 7700 + i, rule: TRIALS[i].rule, lv: 1 + l * .4, force: force || (L === undefined ? TRIAL_FORCE[i] ?? 1 : dayForce(i, l)) * plainForce(l) };
 }
 /** Relique trouvée en raid : rareté selon l'avancée. */
 export function relicDrop(level, rnd = Math.random, bonus = 0) {

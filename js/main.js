@@ -3,6 +3,7 @@ import { ELS, ELEMENTS, SPECIES } from './data.js';
 import { STAGES, RAIDS, TRIALS, biomeOf } from './content.js';
 import * as G from './state.js';
 import { newDragon } from './fusion.js';
+import { PLANS, planOf } from './plans.js';
 import { Battle, TPS, raidSetup, trialSetup, relicDrop, incursion, reward } from './battle.js';
 import { net, api, connect, join, refresh } from './net.js';
 import { encodeDuel, coreLv } from './rules.js';
@@ -69,7 +70,7 @@ const app = {
     } catch (e) { res.title = 'Résultat en attente'; res.stars = null; res.win = true; res.txt = S.pendingRaid ? 'Le serveur ne répond pas. Ton combat est gardé et sera renvoyé tout seul.' : e.message; }
     sfx(res.win ? 'win' : 'lose'); ui.result(res);
   },
-  startRaid(level, team) { this.level = level; this.speed = 1; this.begin(new Battle({ ...raidSetup(level), army: team })); const R = STAGES[level]?.rule; if (R) for (const t of ui.ruleOf('c' + level).filter((t) => !t.startsWith('Le Mélandrake')).slice(0, 2).reverse()) ui.toast(t); if (!R || STAGES[level].boss) ui.toast(STAGES[level]?.boss ? 'Le boss prépare ses coups au sol : étourdis-le pour les annuler.' : 'Touche le bord de la caldeira pour lâcher tes dragons.'); },
+  startRaid(level, team) { this.level = level; this.speed = 1; this.begin(new Battle({ ...raidSetup(level), army: team })); const R = STAGES[level]?.rule; if (R) for (const t of ui.ruleOf('c' + level).filter((t) => !t.startsWith('Le Mélandrake')).slice(0, 2).reverse()) ui.toast(t); if (!R || STAGES[level].boss) ui.toast(STAGES[level]?.boss ? 'Le boss prépare ses coups au sol : étourdis-le pour les annuler.' : PLANS[planOf(level)] ? `${PLANS[planOf(level)].name}. ${PLANS[planOf(level)].tip}` : 'Touche le bord de la caldeira pour lâcher tes dragons.'); },
   startTrial(i, team) { const o = i === 'jour' ? G.dayTrial(this.S) : null; this.trial = i; this.speed = 1; this.begin(new Battle({ ...(o ? trialSetup(o.i, { L: o.L, biome: o.biome }) : trialSetup(i)), army: team })); ui.toast(ui.ruleOf(i)[0]); },
   finishTrial(B, i) {
     const S = this.S, st = B.stars(), r = G.endTrial(S, i, st), name = i === 'jour' ? 'Épreuve du jour' : TRIALS[i].name; G.bump(S, 'react', B.reactions); G.bump(S, 'cast', B.casts);

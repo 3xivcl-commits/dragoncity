@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, BUILDINGS, enclose, wallMax, okEdge, edgeOf } from '../js/data.js';
+import { SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, BUILDINGS, enclose, hexDist, wallMax, okEdge, edgeOf } from '../js/data.js';
 import { odds, rarity, maxAtk, power, breed, newDragon, union, stats } from '../js/fusion.js';
 import * as G from '../js/state.js';
 import { Battle, enemyBase, incursion, GAUGE, raidSetup, resim, relicDrop, trialSetup } from '../js/battle.js';
@@ -8,6 +8,7 @@ import { STAGES, BIOMES, rollMissions, biomeFactor, cleanSkin, dayKey, TRIALS, G
 import { cleanDragon, cleanBase, cleanNick } from '../js/rules.js';
 import { Vol, Festin, medal, memScore } from '../js/jeux.js';
 import { guide } from '../js/guide.js';
+import { PLANS, planOf } from '../js/plans.js';
 import { play, squad, trialSquad, ruleSquad } from '../tools/tune.mjs';
 
 const T0 = 1e12;
@@ -228,4 +229,14 @@ test('raids uniques : captif, pillage, renforts, air toxique et contournement', 
 test('guide : chaque « ? » mène à un article, aucun chiffre cassé', async () => {
   const { readFileSync } = await import('node:fs'), l = guide((e) => e), ui = readFileSync(new URL('../js/ui.js', import.meta.url), 'utf8'); assert.ok(l.length >= 15); assert.equal(new Set(l.map((x) => x.id)).size, l.length);
   for (const [, a] of ui.matchAll(/ask\('(\w+)'\)/g)) assert.ok(l.some((x) => x.id === a), a); for (const x of l) assert.ok(!/NaN|undefined|Infinity|\[object/.test(x.h), x.id);
+});
+
+test('forteresses : chaque base est posable, complète et variée', () => {
+  const seen = new Set();
+  for (let L = 0; L < 90; L++) {
+    const b = enemyBase(L), W = b.find((x) => x.type === 'rempart'), l = b.filter((x) => x !== W), id = planOf(L); if (id) { assert.ok(PLANS[id], id); assert.ok(W.seg.length > 20); if (L > 4 && L < 60) assert.notEqual(id, planOf(L - 1)); seen.add(id); } else assert.ok(!W);
+    assert.equal(new Set(l.map((x) => x.q + ',' + x.r)).size, l.length, `raid ${L + 1}`); assert.equal(l.filter((x) => x.type === 'coeur' || x.type === 'boss').length, 1); assert.ok(l.every((x) => hexDist(x, { q: 0, r: 0 }) <= 4));
+    if (W) { assert.ok(W.seg.every(okEdge)); assert.equal(new Set(W.seg.map(String)).size, W.seg.length); } assert.deepEqual(b, enemyBase(L));
+  }
+  assert.equal(seen.size, Object.keys(PLANS).length);
 });
