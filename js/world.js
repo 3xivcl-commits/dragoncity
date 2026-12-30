@@ -1,11 +1,11 @@
 // Rendu du monde : l'île en relief et les personnages peints dessous, les effets et les étiquettes dessinés par-dessus.
 import * as THREE from './three.module.js';
 import { allHexes, hexPos, hexDist, REACTIONS, ELEMENTS } from './data.js';
-import { nests, fillOf } from './state.js';
+import { nests, fillOf, shown } from './state.js';
 import { drawBanner, icon, mix } from './art.js';
 import { DECOR } from './themes.js';
 import { makeSea } from './sea.js';
-import { House, Drake, FIT, PITCH, clock, pxl, texture } from './sprites.js';
+import { House, Drake, FIT, topOf, PITCH, clock, pxl, texture } from './sprites.js';
 
 const TAU = Math.PI * 2, INK = '#2b1a12', HOVER = .75;
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -64,8 +64,8 @@ export class World {
   /** Ce que le doigt touche au village : un bâtiment d'abord, sinon un dragon. */
   hit(S, sx, sy) {
     for (const b of [...S.buildings].sort((a, c) => c.r - a.r)) {
-      const p = hexPos(b.q, b.r), u = this.unit(p.x, p.y), [w, mid, ra] = FIT[b.type], [x, y] = this.toScreen(p.x, p.y), lowY = y + Math.min(mid * w, .62) * u, k = b.type === 'nid' ? .6 : 1;
-      if (Math.abs(sx - x) < Math.max(22, w * .46 * u) && sy < lowY && sy > y - Math.max(22, (ra - mid) * w * u * k)) return { b };
+      const p = hexPos(b.q, b.r), u = this.unit(p.x, p.y), [w, mid] = FIT[b.type], [x, y] = this.toScreen(p.x, p.y), lowY = y + Math.min(mid * w, .62) * u, k = b.type === 'nid' ? .6 : 1;
+      if (Math.abs(sx - x) < Math.max(22, w * .46 * u) && sy < lowY && sy > y - Math.max(22, topOf(b.type, b.lv) * u * k)) return { b };
     }
     for (const [id, D] of [...this.drakes].sort((a, c) => c[1].z - a[1].z)) { const u = this.unit(D.x, D.z), [x, y] = this.toScreen(D.x, D.z, D.y); if (typeof id === 'number' && Math.abs(sx - x) < u * .5 && sy < y + u * .15 && sy > y - u) return { d: id }; }
     return null;
@@ -80,7 +80,7 @@ export class World {
   }
   #drake(id, sp, k) { let D = this.drakes.get(id); if (D && D.sp !== sp) { D.free(); D = null; } if (!D) { D = new Drake(this.scene, sp, k); this.drakes.set(id, D); D.fresh = true; } return D; }
   #prune(map, seen) { for (const [id, o] of map) if (!seen.has(id)) { o.free(); map.delete(id); } }
-  #guard(H, id, d, dt, o) { const D = this.#drake('g' + id, d.sp, .72), p = H.at(.5, .66); D.x = p[0]; D.y = p[1]; D.z = p[2]; D.over = 0; D.level(d.lv); if (D.look && D.lookT > 0) { D.lookT -= dt; D.face(Math.atan2(D.look.y - D.z, D.look.x - D.x), dt, 7); } else D.face(Math.PI / 2 + Math.sin(this.t * .25 + id) * .9, dt, 1.5); D.z = H.z + .02; const z = D.z; D.z = p[2]; D.draw(this.cam, dt, this.t, { ...o, light: this.light, shadow: 0 }); D.m.renderOrder = 10 + z + .04; return D; }
+  #guard(H, id, d, dt, o) { const D = this.#drake('g' + id, d.sp, .72), p = H.spot('perche'); D.x = p[0]; D.y = p[1]; D.z = p[2]; D.over = 0; D.level(d.lv); if (D.look && D.lookT > 0) { D.lookT -= dt; D.face(Math.atan2(D.look.y - D.z, D.look.x - D.x), dt, 7); } else D.face(Math.PI / 2 + Math.sin(this.t * .25 + id) * .9, dt, 1.5); D.z = H.z + .02; const z = D.z; D.z = p[2]; D.draw(this.cam, dt, this.t, { ...o, light: this.light, shadow: 0 }); D.m.renderOrder = 10 + z + .04; return D; }
 
   // ---------- Village ----------
   /** Places autour du feu : trois dans le camp, puis les cases libres voisines. */
@@ -119,8 +119,8 @@ export class World {
       const m = this.marks.get(q + ',' + r), b = pick && S.buildings.find((o) => o.q === q && o.r === r), on = zone && ((lb?.q === q && lb.r === r) || zone.some((s) => s.q === q && s.r === r)); m.visible = !!(pick || on);
       if (pick) { m.material.color.set(b ? (b.id === pick.id ? '#ffd23a' : '#e8402a') : '#d8ff7a'); m.material.opacity = b ? .6 : .42 + .1 * Math.sin(this.t * 4); } else if (on) { m.material.color.set('#ffb13a'); m.material.opacity = Math.min(1, this.lit.t) * (.4 + .12 * Math.sin(this.t * 5)); }
     }
-    const fill = fillOf(S); for (const b of S.buildings) {
-      const p = hexPos(b.q, b.r), H = this.#house(b.id, b.type, p.x, p.y, b.type === 'coeur' ? `${S.skin.c} ${S.skin.e} ${S.skin.f}` : ''); H.state(b.lv, fill); seen.add(b.id); H.draw(this.cam, dt, this.t, { alpha: b.until ? .62 : 1, light: L });
+    for (const b of S.buildings) {
+      const p = hexPos(b.q, b.r), H = this.#house(b.id, b.type, p.x, p.y, b.type === 'coeur' ? `${S.skin.c} ${S.skin.e} ${S.skin.f}` : ''); H.state(b.lv, shown(S, b)); seen.add(b.id); H.draw(this.cam, dt, this.t, { alpha: b.until ? .62 : 1, light: L });
       const g = b.guard && S.dragons.find((d) => d.id === b.guard); if (g) { this.#guard(H, b.id, g, dt, {}); seen.add('g' + b.id); }
     }
     this.#prune(this.houses, seen);
@@ -128,7 +128,7 @@ export class World {
     this.#prune(this.drakes, seen); this.#render();
     // Travaux et bulles d'état
     for (const b of S.buildings) {
-      const p = hexPos(b.q, b.r), z = this.unit(p.x, p.y), [w, mid, ra] = FIT[b.type], [x, y0] = this.toScreen(p.x, p.y), y = y0 - (b.type === 'nid' ? .95 : (ra - mid) * w) * z;
+      const p = hexPos(b.q, b.r), z = this.unit(p.x, p.y), [x, y0] = this.toScreen(p.x, p.y), y = y0 - (b.type === 'nid' ? .95 : topOf(b.type, b.lv)) * z;
       if (b.until) { this.#bar(x, y - 12, Math.max(54, z * .9), 1 - (b.until - now) / b.total, '#ffc93a'); this.label(fmt(b.until - now), x, y - 18, '#fff', 14); continue; }
       let el = null, col = '#ffc02e'; if (b.type === 'puits' && b.pend >= 20) el = 'gem'; else if (b.type === 'nid') { const m = Object.entries(S.pend).sort((q, v) => v[1] - q[1])[0]; if (m[1] >= 4) { el = m[0]; col = ELEMENTS[el].c; } } else if (b.type === 'couvoir' && S.eggs.some((e) => e.until <= now)) { el = '!'; col = '#e8402a'; }
       if (!el || pick) continue; const R = 17, yy = y - 14 + (calm ? 0 : Math.sin(this.t * 3 + b.id) * 3);
@@ -146,7 +146,7 @@ export class World {
     for (const e of B.ents) {
       e.flash = Math.max(0, (e.flash || 0) - dt * 5);
       if (e.building && e.type !== 'boss') {
-        const H = this.#house(e.id, e.hp > 0 ? e.type : 'ruine', e.x, e.y, e.type === 'coeur' && B.skin && e.hp > 0 ? `${B.skin.c} ${B.skin.e} ${B.skin.f}` : ''); H.state(e.lv, Math.min(own, e.hp / e.max)); seen.add(e.id); H.draw(this.cam, dt, this.t, { light: L, flash: e.flash, shake: e.flash && !calm ? Math.sin(this.t * 70) * .03 : 0 });
+        const H = this.#house(e.id, e.hp > 0 ? e.type : 'ruine', e.x, e.y, e.type === 'coeur' && B.skin && e.hp > 0 ? `${B.skin.c} ${B.skin.e} ${B.skin.f}` : ''); H.state(e.lv, Math.min(e.type === 'coffre' ? own : 1, e.hp / e.max)); seen.add(e.id); H.draw(this.cam, dt, this.t, { light: L, flash: e.flash, shake: e.flash && !calm ? Math.sin(this.t * 70) * .03 : 0 });
         if (e.guard && e.hp > 0) { const D = this.#guard(H, e.id, e.guard, dt, { flash: e.flash }); D.look = e.look; D.lookT = e.lookT > 0 ? (e.lookT -= dt) : 0; if (e.strike) { D.lunge = 1; e.strike = 0; } seen.add('g' + e.id); }
       } else if (e.type === 'boss') {
         if (e.hp <= 0) { this.#house(e.id, 'ruine', e.x, e.y, '').draw(this.cam, dt, this.t, { light: L }); seen.add(e.id); continue; }
@@ -161,7 +161,7 @@ export class World {
     for (const e of B.ents) {
       if (e.hp <= 0) continue; const z = this.unit(e.x, e.y), boss = e.type === 'boss', D = this.drakes.get(e.id), h = boss ? 0 : e.building ? 0 : HOVER, [x, y] = this.toScreen(D && !boss ? D.x : e.x, D && !boss ? D.z : e.y, h);
       if (e.building && B.shielded(e)) { const r = z * .95, g = ctx.createRadialGradient(x, y - z * .35, r * .4, x, y - z * .35, r); g.addColorStop(0, 'rgba(120,240,255,0)'); g.addColorStop(.8, 'rgba(120,240,255,.16)'); g.addColorStop(1, 'rgba(190,255,255,.5)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - z * .35, r, 0, TAU); ctx.fill(); }
-      const [w, mid, ra] = FIT[e.type] || [1, 0, 1], top = y - z * (boss ? 2.5 : e.building ? (ra - mid) * w + (e.guard ? .45 : .08) : .3 + .82 * (D?.grow || 1));
+      const top = y - z * (boss ? 2.5 : e.building ? topOf(e.type, e.lv) + (e.guard ? .45 : .08) : .3 + .82 * (D?.grow || 1));
       if (boss) { this.label(e.name, x, top - 9, '#ffe08a', 17); if (e.stun > 0) this.label('Étourdi', x, top - 30, '#c8f4ff', 14); }
       if (boss || e.hp < e.max || e.shield > 0) this.#bar(x, top, z * (boss ? 2.6 : .8), e.hp / e.max, e.side === B.player ? '#7ed33a' : '#ff5a3a', e.shield / e.max);
       let n = 0; const tag = (c, on) => { if (!on) return; ctx.fillStyle = c; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x - z * .3 + n++ * 11, top - 8, 4.5, 0, TAU); ctx.fill(); ctx.stroke(); };

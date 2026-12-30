@@ -47,6 +47,8 @@ export const bump = (s, k, n = 1) => { s.stat[k] = (s.stat[k] || 0) + n; };
 export const capE = (s) => 1500 + sumLv(s, 'coffre') * 1500 * lvOf(s, 'coeur');
 /** Remplissage des jarres, de 0 à 1. */
 export const fillOf = (s) => Math.min(1, s.eclats / capE(s));
+/** Ce que montre un bâtiment : la réserve pour les jarres, sa propre récolte pour un puits. */
+export const shown = (s, b) => (b.type === 'puits' ? (b.pend < 20 ? 0 : b.pend / wellCap(b)) : fillOf(s));
 export const capS = (s) => 100 + sumLv(s, 'coffre') * 60;
 export const wellRate = (b) => 45 * b.lv ** 1.25; // éclats par minute
 export const wellCap = (b) => wellRate(b) * 60;
