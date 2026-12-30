@@ -18,6 +18,7 @@ Aucune dépendance ni étape de build : modules ES, Canvas 2D, Web Audio.
 - Le creuset affiche les chances réelles. On les oriente avec un catalyseur ; « l'instinct » favorise l'inédit après des fusions sans découverte.
 - Les petits héritent des gènes et du trait des parents, avec mutations.
 - Chaque dragon naît **commun, rare ou légendaire** (80 / 17 / 3 % au départ). La rareté fixe son attaque maximale : +20 % pour un rare, +45 % pour un légendaire au niveau 25. Parents rares, creuset et malchance passée améliorent les chances ; l'éveil garde la meilleure rareté des deux.
+- Une naissance sur 200 est **nacrée** (une sur 50 avec un parent nacré) : une robe irisée, sans aucun effet en combat.
 - Chaque paire d'essences est aussi une **réaction de combat** : apprendre à fusionner, c'est apprendre à attaquer.
 - Les dragons servent aussi de gardiens : la tour prend leurs essences et leurs réactions.
 

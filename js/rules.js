@@ -13,7 +13,7 @@ export function cleanDragon(d) {
   if (d.relic && (!own(RELICS, d.relic.k) || !int(d.relic.r, 1, 4))) return null;
   if (d.ra !== undefined && !int(d.ra, 1, 3)) return null;
   if (!Array.isArray(d.g) || d.g.length !== 3 || !d.g.every((x) => int(x, 0, 10))) return null;
-  return { sp: d.sp, lv: d.lv, g: [...d.g], trait: d.trait, ra: raOf({ ra: d.ra, pearl: d.pearl === true }), rk, ...(d.relic && { relic: { k: d.relic.k, r: d.relic.r } }) };
+  return { sp: d.sp, lv: d.lv, g: [...d.g], trait: d.trait, ra: raOf({ ra: d.ra, pearl: d.pearl === true }), rk, ...(d.pearl === true && { pearl: true }), ...(d.relic && { relic: { k: d.relic.k, r: d.relic.r } }) };
 }
 export function cleanBase(list) {
   if (!Array.isArray(list) || list.length > 61) return null;

@@ -55,7 +55,7 @@ const WEEK = [['raid', 20, 'Remporte 20 raids'], ['fuse', 30, 'Réalise 30 fusio
 export const FEATS = [
   ['fuse', 'Alchimiste', 'fusions', [10, 60, 300]], ['raid', 'Conquérant', 'raids gagnés', [10, 60, 250]], ['star', 'Sans pitié', 'étoiles de campagne', [30, 90, 180]],
   ['defend', 'Rempart', 'incursions repoussées', [5, 30, 120]], ['react', 'Résonant', 'réactions', [200, 3000, 20000]], ['boss', 'Tueur de rois', 'boss vaincus', [1, 6, 30]],
-  ['wake', 'Éveilleur', 'éveils', [1, 10, 40]], ['relic', 'Archéologue', 'reliques trouvées', [3, 25, 100]], ['duel', 'Duelliste', 'victoires contre des joueurs', [1, 15, 75]], ['rare', 'Légendes', 'dragons légendaires éclos', [1, 8, 30]],
+  ['wake', 'Éveilleur', 'éveils', [1, 10, 40]], ['relic', 'Archéologue', 'reliques trouvées', [3, 25, 100]], ['duel', 'Duelliste', 'victoires contre des joueurs', [1, 15, 75]], ['pearl', 'Nacre', 'dragons nacrés éclos', [1, 3, 10]], ['rare', 'Légendes', 'dragons légendaires éclos', [1, 8, 30]],
 ];
 const two = (x) => String(x).padStart(2, '0');
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;

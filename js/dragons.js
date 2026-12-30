@@ -35,7 +35,8 @@ export const loaded = (names, ms = 9e3) => Promise.race([Promise.all(names.map((
 const sheets = {};
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 /** Vue d'une espèce, prête à dessiner. Les ailes prennent la couleur de la 2e essence, la queue celle de la 3e. */
-export function view(id, v) {
+export function view(id, v, pearl = false) {
+  if (pearl) { const k = id + v + '*'; if (sheets[k]) return sheets[k]; const i = view(id, v); return i && (sheets[k] = nacre(i, SPECIES[id].els)); }
   const k = id + v; if (sheets[k]) return sheets[k];
   const a = artOf(id), i = pic(`d_${a}${v}`); if (!i) return null; if (a === id) return (sheets[k] = i);
   const w = i.naturalWidth, h = i.naturalHeight, out = cv(w, h), x = out.getContext('2d'), tmp = cv(w, h), y = tmp.getContext('2d'), J = JOINTS[v], F = formOf(id);
@@ -49,6 +50,14 @@ export function view(id, v) {
   if (F[2]) { if (J.q) dye(TINT[F[2]], .36, .2, .5, .64, .9); dye(TINT[F[2]], .5, .5001, .2, .02, .7); }
   return (sheets[k] = out);
 }
+/** Robe nacrée : le dragon pâlit et prend des reflets rose, or, menthe et lavande qui suivent son relief. */
+const LUSTRE = { B: ['#ff5a78', '#ffb44a'], M: ['#2ae0ee', '#6a9cff'], S: ['#86ee5a', '#ffe85a'], O: ['#a858ff', '#ff62da'], G: ['#6ad4ff', '#c8a4ff'], R: ['#ffae4a', '#ff8296'] };
+function nacre(i, els) {
+  const w = i.naturalWidth || i.width, h = i.naturalHeight || i.height, c = cv(w, h), x = c.getContext('2d'), fill = (op, a, s) => { x.globalCompositeOperation = op; x.globalAlpha = a; x.fillStyle = s; x.fillRect(0, 0, w, h); };
+  x.drawImage(i, 0, 0); const g = x.createLinearGradient(0, h * .1, w, h * .9); const L = els.slice(0, 3).flatMap((e) => LUSTRE[e]); L.push('#d8c0ff', L[0]); L.forEach((k, n) => g.addColorStop(n / (L.length - 1), k));
+  fill('saturation', .35, '#808080'); fill('soft-light', .9, '#ffffff'); fill('screen', .24, '#dcd8ff'); fill('color', .85, g); fill('overlay', .22, g); fill('soft-light', .3, '#ffffff');
+  x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(i, 0, 0); return c;
+}
 const shades = {};
 function shade(id) {
   if (shades[id]) return shades[id]; const i = pic(`d_${artOf(id)}d`); if (!i) return null;
@@ -58,7 +67,7 @@ const U = 140; // unités de dessin pour une image entière
 
 /** Dragon de vignette : pieds en (0, 0), tourné vers la droite. */
 export function drawDragon(ctx, id, t = 0, { dark = false, pearl = false } = {}) {
-  const i = dark ? shade(id) : view(id, 'd'); if (!i) return;
+  const i = dark ? shade(id) : view(id, 'd', pearl); if (!i) return;
   const [w, h] = boxOf(id, 'd'), b = Math.sin(t * 2.1) * .012, W = w * U * (1 - b * .5), H = h * U * (1 + b);
   ctx.drawImage(i, -W / 2, -H, W, H);
   if (pearl && !dark) for (let n = 0; n < 6; n++) {

@@ -172,3 +172,12 @@ test('raretés : anciens nacrés promus, sans perte ; validation et surnoms', ()
   assert.equal(cleanDragon({ ...mk('B'), ra: 4 }), null); assert.equal(cleanDragon({ ...mk('B'), ra: 2, name: 'Zed' }).name, undefined); assert.equal(cleanDragon({ ...mk('B'), pearl: true }).ra, 3);
   assert.equal(cleanNick('  Petit   Feu '), 'Petit Feu'); assert.equal(cleanNick('<b>x</b>'), null); assert.equal(cleanNick('x'.repeat(15)), null); assert.equal(cleanNick(''), '');
 });
+
+test('nacrés : très rares, décoratifs, jamais perdus', () => {
+  const r = rngFrom(4), D = (pearl) => ({ ...mk('B', 5), ra: 2, pearl }), rate = (a, b) => { let k = 0; for (let i = 0; i < 20000; i++) k += !!breed(a, b, {}, r).pearl; return k / 20000; };
+  const x = rate(D(false), D(false)), y = rate(D(true), D(false)); assert.ok(x > .003 && x < .007, x); assert.ok(y > .015 && y < .025, y);
+  assert.deepEqual(stats(D(true)), stats(D(false))); assert.equal(power(D(true)), power(D(false))); assert.equal(cleanDragon(D(true)).pearl, true); assert.equal(cleanDragon({ ...D(false), pearl: 'x' }).pearl, undefined);
+  const s = G.fresh(T0); delete s.dragons[0].ra; s.dragons[0].pearl = true; s.dragons[1].ra = 3; delete s.nacre; const m = G.migrate(JSON.parse(JSON.stringify(s))); assert.ok(m.dragons[0].pearl && m.dragons[1].pearl);
+  m.dragons.push({ ...mk('S'), id: 99, ra: 3, pearl: undefined }); assert.ok(!G.migrate(JSON.parse(JSON.stringify(m))).dragons[2].pearl, 'rendu une seule fois');
+  const a = m.dragons[0], c = G.addDragon(m, { ...mk('B'), ra: 1 }).d; G.addDragon(m, { ...mk('B'), ra: 1, pearl: true }); assert.equal(G.twin(m, a), c, 'un nacré n\'est jamais sacrifié en premier');
+});

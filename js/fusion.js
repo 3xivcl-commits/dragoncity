@@ -58,6 +58,8 @@ export function rarity(a, b, { lab = 1, dry = 0 } = {}) {
   const P = [raOf(a), raOf(b)], n2 = P.filter((x) => x === 2).length, n3 = P.filter((x) => x === 3).length, k = 1 + .04 * (lab - 1);
   const L = Math.min(.3, (.03 + .01 * n2 + .05 * n3) * k + .002 * Math.min(50, dry)), R = Math.min(.5, (.17 + .08 * (n2 + n3)) * k); return [1 - L - R, R, L];
 }
+/** Robe nacrée : purement décorative, une naissance sur 200, un peu plus avec un parent nacré. */
+export const pearlOdds = (a, b) => (a.pearl || b.pearl ? .02 : .005);
 /** Le petit : espèce tirée selon les chances, gènes hérités avec mutations. */
 export function breed(a, b, opts, rnd = Math.random) {
   const sp = pick(odds(a.sp, b.sp, opts), rnd);
@@ -69,7 +71,7 @@ export function breed(a, b, opts, rnd = Math.random) {
   const t = rnd();
   const trait = t < .4 ? a.trait : t < .8 ? b.trait : TRAIT_IDS[Math.floor(rnd() * TRAIT_IDS.length)];
   const [, R, L] = rarity(a, b, opts), x = rnd();
-  return { sp, lv: 1, g, trait, ra: x < L ? 3 : x < L + R ? 2 : 1 };
+  return { sp, lv: 1, g, trait, ra: x < L ? 3 : x < L + R ? 2 : 1, ...(rnd() < pearlOdds(a, b) && { pearl: true }) };
 }
 
 export function stats(d) {

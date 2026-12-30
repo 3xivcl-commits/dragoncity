@@ -26,7 +26,7 @@ export function addDragon(s, d) {
   const o = { ...d, id: s.uid++, rest: 0 };
   s.dragons.push(o);
   const isNew = !s.found[d.sp];
-  s.found[d.sp] = (s.found[d.sp] || 0) + 1;
+  s.found[d.sp] = (s.found[d.sp] || 0) + 1; if (d.pearl) (s.nacre ||= {})[d.sp] = 1;
   return { d: o, isNew };
 }
 
@@ -38,7 +38,7 @@ export const housing = (s) => sumLv(s, 'nid') * 4 + 2;
 export function nests(s) {
   const g = guards(s), out = s.buildings.filter((b) => b.type === 'nid').sort((a, b) => a.id - b.id).map((b) => ({ b, cap: built(b) ? b.lv * 4 : 0, list: [] })); if (!out.length) return out;
   const first = out.find((n) => n.cap); if (first) first.cap += 2;
-  let i = 0; for (const d of s.dragons) { while (i < out.length - 1 && out[i].list.length >= out[i].cap) i++; out[i].list.push({ id: d.id, sp: d.sp, lv: d.lv, ra: raOf(d), away: g.has(d.id) }); }
+  let i = 0; for (const d of s.dragons) { while (i < out.length - 1 && out[i].list.length >= out[i].cap) i++; out[i].list.push({ id: d.id, sp: d.sp, lv: d.lv, ra: raOf(d), pearl: d.pearl, away: g.has(d.id) }); }
   return out;
 }
 export const slots = (s) => 1 + lvOf(s, 'couvoir');
@@ -179,7 +179,7 @@ export function hatch(s, id, now = Date.now()) {
   const i = s.eggs.findIndex((e) => e.id === id);
   if (i < 0 || s.eggs[i].until > now) return { err: 'Pas encore mûr.' };
   const [egg] = s.eggs.splice(i, 1), r = addDragon(s, egg.d);
-  bump(s, 'hatch'); if (raOf(egg.d) === 3) bump(s, 'rare');
+  bump(s, 'hatch'); if (raOf(egg.d) === 3) bump(s, 'rare'); if (egg.d.pearl) bump(s, 'pearl');
   if (r.isNew) gain(s, 80 * SPECIES[egg.d.sp].tier ** 2);
   if (egg.d.sp === dailySpecies()) { const day = new Date().toDateString(); if (s.daily !== day) { s.daily = day; r.daily = true; gain(s, 400, Object.fromEntries(ELS.filter((e) => egg.d.sp.includes(e)).map((e) => [e, 20]))); } }
   return r;
@@ -195,7 +195,7 @@ export function feed(s, d) {
 // ---------- Éveil : un jumeau de la même espèce se fond dans le dragon ----------
 export const wakeCost = (d) => ({ e: 2500 * 4 ** (d.rk || 0), s: 30 + 25 * (d.rk || 0) });
 /** Jumeau sacrifié : le plus faible, jamais un gardien ni un membre de l'escouade. */
-export const twin = (s, d) => { const g = guards(s); return s.dragons.filter((x) => x !== d && x.sp === d.sp && !g.has(x.id) && !s.team.includes(x.id)).sort((a, b) => (a.rk || 0) - (b.rk || 0) || a.lv - b.lv || raOf(a) - raOf(b))[0]; };
+export const twin = (s, d) => { const g = guards(s); return s.dragons.filter((x) => x !== d && x.sp === d.sp && !g.has(x.id) && !s.team.includes(x.id)).sort((a, b) => !!a.pearl - !!b.pearl || (a.rk || 0) - (b.rk || 0) || a.lv - b.lv || raOf(a) - raOf(b))[0]; };
 export function wakeBlock(s, d) {
   const c = wakeCost(d);
   if ((d.rk || 0) >= MAX_RANK) return 'Éveil complet.';
@@ -210,7 +210,7 @@ export function wake(s, d) {
   const c = wakeCost(d), t = twin(s, d);
   s.eclats -= c.e; SPECIES[d.sp].els.forEach((e) => { s.ess[e] -= c.s; });
   unequip(s, t); s.dragons = s.dragons.filter((x) => x !== t);
-  d.rk = (d.rk || 0) + 1; d.g = d.g.map((x, i) => Math.min(10, Math.max(x, t.g[i]))); d.ra = Math.max(raOf(d), raOf(t)); bump(s, 'wake');
+  d.rk = (d.rk || 0) + 1; d.g = d.g.map((x, i) => Math.min(10, Math.max(x, t.g[i]))); d.ra = Math.max(raOf(d), raOf(t)); if (t.pearl) { d.pearl = true; (s.nacre ||= {})[d.sp] = 1; } bump(s, 'wake');
   return { d };
 }
 // ---------- Reliques ----------
@@ -301,7 +301,8 @@ export function migrate(s) {
   const d = fresh(s.last); s.stars = STAGES.map((_, i) => s.stars[i] || 0);
   s.stat ||= { fuse: s.fusions, hatch: s.dragons.length - 2, raid: wins(s), star: s.stars.reduce((p, x) => p + x, 0), defend: s.held, boss: s.stars.filter((x, i) => x && STAGES[i].boss).length };
   for (const k of ['feat', 'relics', 'mis', 'skin']) s[k] ||= d[k];
-  for (const d of [...s.dragons, ...s.eggs.map((e) => e.d)]) { d.ra = raOf(d); delete d.pearl; }
+  for (const d of [...s.dragons, ...s.eggs.map((e) => e.d)]) { if (!s.nacre && raOf(d) === 3) d.pearl = true; d.ra = raOf(d); if (!d.pearl) delete d.pearl; } // une version a brièvement retiré la nacre des légendaires : on la leur rend
+  s.nacre ||= Object.fromEntries(s.dragons.filter((d) => d.pearl).map((d) => [d.sp, 1]));
   return s;
 }
 export function wipe() { try { localStorage.removeItem(SAVE); } catch { /* rien à effacer */ } }

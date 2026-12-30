@@ -11,8 +11,8 @@ const ease = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); ret
 const turn = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const texture = (n) => { const t = texs[n] ||= loader.load(`img/${n}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const dragonTex = {};
-function texOf(sp, v) {
-  const k = sp + v; if (dragonTex[k]) return dragonTex[k]; const i = view(sp, v); if (!i) return null;
+function texOf(sp, v, pearl) {
+  const k = sp + v + (pearl ? '*' : ''); if (dragonTex[k]) return dragonTex[k]; const i = view(sp, v, pearl); if (!i) return null;
   const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return (dragonTex[k] = t);
 }
 
@@ -188,13 +188,18 @@ export class Drake {
   face(a, dt, v = 4) { const e = turn(a, this.cap); this.cap += Math.max(-dt * v, Math.min(dt * v, e)); return Math.abs(e); }
   /** Niveau du dragon : il grandit sous les yeux du joueur quand il en gagne un. */
   level(lv) { const g = growth(lv); if (this.lv === undefined) this.grow = g; else if (lv > this.lv) this.pop = 1; this.lv = lv; this.want = g; }
+  /** Robe nacrée : quelques éclats flottent autour du dragon. */
+  shine(on) {
+    on = !!on; if (on === !!this.pearl) return; this.pearl = on; if (this.glint) { this.scene.remove(this.glint); this.glint.geometry.dispose(); this.glint.material.dispose(); this.glint = null; }
+    if (on) { const C = new THREE.Color(); this.glint = cloud(Array.from({ length: 9 }, (_, i) => { C.set(['#ffffff', '#ffd0f0', '#d0fff0'][i % 3]); return [[Math.cos(i * 2.4) * .42, .2 + (i * .37 % 1) * .75, .1], [1, 0, 1.8 + i % 3 * .5, .26], [C.r, C.g, C.b, i / 9]]; }), false, 30); this.scene.add(this.glint); }
+  }
   /** Halo au sol : bleu pour un rare, doré pour un légendaire. */
   rare(k) { if (k === this.ra) return; this.ra = k; if (this.halo) { this.scene.remove(this.halo); this.halo.material.dispose(); this.halo = null; } if (k > 1) { this.halo = new THREE.Mesh(blobG, mat({ map: ringT, color: k > 2 ? '#ffc42e' : '#5ab8ff' })); this.halo.renderOrder = 3.5; this.scene.add(this.halo); } }
   draw(cam, dt, t, { fly = 0, walk = 0, flash = 0, light = '#fff', shadow = 1 } = {}) {
     this.fly += (fly - this.fly) * Math.min(1, dt * 6); this.walk += (walk - this.walk) * Math.min(1, dt * 8); this.lunge = Math.max(0, this.lunge - dt * 3.5); this.pop = Math.max(0, this.pop - dt * 2.4);
     const F = this.fly, G = this.walk; this.beat += dt * 6.5 * (.25 + .75 * F); this.step += dt * 7.4 * G;
     const a = ((this.cap / (Math.PI / 4)) % 8 + 8) % 8; let off = Math.abs(a - this.sec); off = Math.min(off, 8 - off); if (this.sec < 0 || off > .62) this.sec = Math.round(a) % 8;
-    const [v, mir] = SECTORS[this.sec], map = texOf(this.sp, v) || texOf(this.sp, 'd'), m = this.m; if (!map) return; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.visible = true;
+    const [v, mir] = SECTORS[this.sec], map = texOf(this.sp, v, this.pearl) || texOf(this.sp, 'd', this.pearl), m = this.m; if (!map) return; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.visible = true;
     this.grow += (this.want - this.grow) * Math.min(1, dt * 3); const [w, h] = boxOf(this.sp, v), S = sizeOf(this.sp) * this.k * this.grow, o = JOINTS[v], W = WEIGHTS[v], sq = Math.sin(this.pop * Math.PI * 3) * this.pop * .1; m.scale.set(w * S * mir * (1 - sq), h * S * (1 + sq), 1);
     // battement : descente rapide et ailes tendues, remontée plus lente et ailes repliées
     const c = this.beat + .45 * Math.sin(this.beat), lift = Math.sin(c), fold = Math.max(0, Math.cos(c)), rest = 1 - F, breath = Math.sin(t * 2 + this.seed), st = Math.sin(this.step);
@@ -212,7 +217,8 @@ export class Drake {
     m.position.set(this.x + lx, this.y + G * .045 * Math.abs(st) - F * lift * .06, this.z + lz + .22 * this.k); m.quaternion.copy(cam.quaternion); m.renderOrder = 10 + this.z + .02 + Math.max(0, this.y - .12) * (this.over ?? 1);
     m.material.color.set(light); if (flash > 0) m.material.color.lerp(RED, Math.min(1, flash) * .6);
     const hs = Math.max(0, this.y); this.sh.visible = shadow > 0; this.sh.position.set(this.x + .04, .14, this.z + .05); this.sh.scale.setScalar(S * .85 * (1 - hs * .15)); this.sh.material.opacity = Math.max(.25, 1 - hs * .4) * shadow;
+    if (this.glint) { this.glint.position.copy(m.position); this.glint.scale.setScalar(S * .9); this.glint.renderOrder = m.renderOrder + .01; }
     if (this.halo) { this.halo.visible = shadow > 0; this.halo.position.set(this.x + .02, .135, this.z + .05); this.halo.scale.setScalar(S * .8); this.halo.material.opacity = (this.ra > 2 ? .75 : .5) + .2 * Math.sin(t * 2.4 + this.seed); }
   }
-  free() { this.rare(0); this.scene.remove(this.m, this.sh); this.g.dispose(); this.m.material.dispose(); this.sh.material.dispose(); }
+  free() { this.rare(0); this.shine(false); this.scene.remove(this.m, this.sh); this.g.dispose(); this.m.material.dispose(); this.sh.material.dispose(); }
 }

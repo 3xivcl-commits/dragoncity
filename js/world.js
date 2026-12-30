@@ -87,7 +87,7 @@ export class World {
   }
   #drake(id, sp, k) { let D = this.drakes.get(id); if (D && D.sp !== sp) { D.free(); D = null; } if (!D) { D = new Drake(this.scene, sp, k); this.drakes.set(id, D); D.fresh = true; } return D; }
   #prune(map, seen) { for (const [id, o] of map) if (!seen.has(id)) { o.free(); map.delete(id); } }
-  #guard(H, id, d, dt, o) { const D = this.#drake('g' + id, d.sp, .72), p = H.spot('perche'); D.x = p[0]; D.y = p[1]; D.z = p[2]; D.over = 0; D.level(d.lv); if (D.look && D.lookT > 0) { D.lookT -= dt; D.face(Math.atan2(D.look.y - D.z, D.look.x - D.x), dt, 7); } else D.face(Math.PI / 2 + Math.sin(this.t * .25 + id) * .9, dt, 1.5); D.z = H.z + .02; const z = D.z; D.z = p[2]; D.draw(this.cam, dt, this.t, { ...o, light: this.light, shadow: 0 }); D.m.renderOrder = 10 + z + .04; return D; }
+  #guard(H, id, d, dt, o) { const D = this.#drake('g' + id, d.sp, .72), p = H.spot('perche'); D.x = p[0]; D.y = p[1]; D.z = p[2]; D.over = 0; D.level(d.lv); D.shine(d.pearl); if (D.look && D.lookT > 0) { D.lookT -= dt; D.face(Math.atan2(D.look.y - D.z, D.look.x - D.x), dt, 7); } else D.face(Math.PI / 2 + Math.sin(this.t * .25 + id) * .9, dt, 1.5); D.z = H.z + .02; const z = D.z; D.z = p[2]; D.draw(this.cam, dt, this.t, { ...o, light: this.light, shadow: 0 }); D.m.renderOrder = 10 + z + .04; return D; }
 
   // ---------- Village ----------
   /** Places autour du feu : trois dans le camp, puis les cases libres voisines. */
@@ -133,7 +133,7 @@ export class World {
       const g = b.guard && S.dragons.find((d) => d.id === b.guard); if (g) { this.#guard(H, b.id, g, dt, {}); seen.add('g' + b.id); }
     }
     this.#prune(this.houses, seen);
-    let room = 20; for (const N of nests(S)) { const spots = this.homes.get(N.b.id); for (const d of N.list.filter((x) => !x.away).slice(-Math.min(6, spots.length - 1))) { if (room-- <= 0) break; const D = this.#drake(d.id, d.sp, .86); D.id = d.id; D.level(d.lv); D.rare(d.ra); seen.add(d.id); D.draw(this.cam, dt, this.t, { ...this.#roam(D, spots, dt), light: L }); } }
+    let room = 20; for (const N of nests(S)) { const spots = this.homes.get(N.b.id); for (const d of N.list.filter((x) => !x.away).slice(-Math.min(6, spots.length - 1))) { if (room-- <= 0) break; const D = this.#drake(d.id, d.sp, .86); D.id = d.id; D.level(d.lv); D.rare(d.ra); D.shine(d.pearl); seen.add(d.id); D.draw(this.cam, dt, this.t, { ...this.#roam(D, spots, dt), light: L }); } }
     const W = S.wall?.seg || []; if (this.wallOf !== W.join('|')) { this.wallOf = W.join('|'); this.wallSet = new Set(W.map(String)); this.wallL = W.map((e) => EDGE.get(e.join())); } this.walls.draw(this.wallL, S.wall?.lv || 1, L);
     this.#prune(this.drakes, seen); this.#render(); if (murs) this.#edges();
     // Travaux et bulles d'état
@@ -168,7 +168,7 @@ export class World {
         if (e.hp <= 0) { this.#house(e.id, 'ruine', e.x, e.y, '').draw(this.cam, dt, this.t, { light: L }); seen.add(e.id); continue; }
         const D = this.#drake(e.id, e.guard.sp, 2); D.x = e.x; D.z = e.y + .1; D.y = 0; seen.add(e.id); D.face(e.lookT > 0 ? Math.atan2(e.look.y - e.y, e.look.x - e.x) : Math.PI / 2, dt, 2.5); if (e.lookT > 0) e.lookT -= dt; if (e.strike) { D.lunge = 1; e.strike = 0; } D.draw(this.cam, dt, this.t, { flash: e.flash, light: L });
       } else if (e.hp > 0) {
-        const D = this.#drake(e.id, e.d.sp, .92); D.level(e.d.lv); D.rare(raOf(e.d)); seen.add(e.id); if (D.fresh) { D.x = e.x; D.z = e.y; D.fly = 1; D.cap = Math.atan2(-e.y, -e.x); D.fresh = false; }
+        const D = this.#drake(e.id, e.d.sp, .92); D.level(e.d.lv); D.rare(raOf(e.d)); D.shine(e.d.pearl); seen.add(e.id); if (D.fresh) { D.x = e.x; D.z = e.y; D.fly = 1; D.cap = Math.atan2(-e.y, -e.x); D.fresh = false; }
         const vx = e.x - D.x, vz = e.y - D.z, moving = Math.hypot(vx, vz) > dt * .15; if (e.lookT > 0) { e.lookT -= dt; D.face(Math.atan2(e.look.y - e.y, e.look.x - e.x), dt, 8); } else if (moving) D.face(Math.atan2(vz, vx), dt, 8); if (e.strike) { D.lunge = 1; e.strike = 0; }
         const k = Math.min(1, dt * 14); D.x += vx * k; D.z += vz * k; D.y = HOVER; D.draw(this.cam, dt, this.t, { fly: 1, flash: e.flash, light: L });
       }

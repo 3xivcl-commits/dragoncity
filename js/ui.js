@@ -27,6 +27,7 @@ const n = (x) => Math.floor(x).toLocaleString('fr-FR');
 const stars = (k) => `<span class="stars" aria-label="${k} étoiles sur 3">${[0, 1, 2].map((i) => `<span class="${i < k ? 'on' : ''}">${I.star}</span>`).join('')}</span>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const rar = (d, k = raOf(d)) => `<span class="tag ra ra${k}">${'◆'.repeat(k)} ${RARE[k].name}</span>`;
+const nac = (d) => (d.pearl ? '<span class="tag nac">✦ Nacré</span>' : '');
 const nick = (d) => (d.name ? `<i class="nick">« ${esc(d.name)} »</i>` : '');
 const pct = (p) => (p < .01 ? '<1' : Math.round(p * 100)) + ' %';
 const genes = (d) => `<div class="genes">${['Vigueur', 'Griffe', 'Allure'].map((g, i) => `<div class="gene"><span>${g}</span><span class="bar"><i style="width:${d.g[i] * 10}%"></i></span><span class="num">${d.g[i]}/10</span></div>`).join('')}</div>`;
@@ -118,7 +119,7 @@ export class UI {
 
   card(d, o = {}) {
     const rest = d.rest > Date.now();
-    return `<button class="card c${raOf(d)} ${o.on ? 'on' : ''} ${o.off || (o.rest && rest) ? 'off' : ''}" data-act="${o.act}:${d.id}" aria-pressed="${!!o.on}">${dr(d.sp, 88, 62, { pearl: raOf(d) === 3 })}<em class="ra${raOf(d)}" title="${RARE[raOf(d)].name}">${'◆'.repeat(raOf(d))}</em><span>${SPECIES[d.sp].name}</span>${nick(d)}${pips(d.sp)}<small>${o.rest && rest ? `repos <span data-until="${d.rest}">${fmt(d.rest - Date.now())}</span>` : `niv. ${d.lv}, force ${power(d)}`}</small></button>`;
+    return `<button class="card c${raOf(d)} ${o.on ? 'on' : ''} ${o.off || (o.rest && rest) ? 'off' : ''}" data-act="${o.act}:${d.id}" aria-pressed="${!!o.on}">${dr(d.sp, 88, 62, { pearl: d.pearl })}<em class="ra${raOf(d)}" title="${RARE[raOf(d)].name}">${'◆'.repeat(raOf(d))}${d.pearl ? '<b>✦</b>' : ''}</em><span>${SPECIES[d.sp].name}</span>${nick(d)}${pips(d.sp)}<small>${o.rest && rest ? `repos <span data-until="${d.rest}">${fmt(d.rest - Date.now())}</span>` : `niv. ${d.lv}, force ${power(d)}`}</small></button>`;
   }
   sorted() { return [...this.S.dragons].sort((a, b) => power(b) - power(a)); }
   D(id) { return this.S.dragons.find((d) => d.id === +id); }
@@ -126,7 +127,7 @@ export class UI {
   v_fusion() {
     const S = this.S, m = this.mix, a = m.a && this.D(m.a), b = m.b && this.D(m.b), now = Date.now(), daily = dailySpecies(), lab = G.lvOf(S, 'creuset');
     if (!a) m.a = null; if (!b) m.b = null;
-    const slot = (d, k) => `<button class="slot ${d ? 'on' : ''}" data-act="unslot:${k}">${d ? dr(d.sp, 120, 88, { live: 1, pearl: raOf(d) === 3 }) + `<span>${SPECIES[d.sp].name}</span>` + nick(d) + `<em class="ra${raOf(d)}">${'◆'.repeat(raOf(d))} ${RARE[raOf(d)].name}</em>` + pips(d.sp) : 'Choisis un dragon'}</button>`;
+    const slot = (d, k) => `<button class="slot ${d ? 'on' : ''}" data-act="unslot:${k}">${d ? dr(d.sp, 120, 88, { live: 1, pearl: d.pearl }) + `<span>${SPECIES[d.sp].name}</span>` + nick(d) + `<em class="ra${raOf(d)}">${'◆'.repeat(raOf(d))} ${RARE[raOf(d)].name}</em>` + pips(d.sp) : 'Choisis un dragon'}</button>`;
     let h = `<div class="mixer">${slot(a, 'a')}<div class="plus">+</div>${slot(b, 'b')}</div>`;
     if (S.eggs.length) h += `<div class="eggs">${S.eggs.map((e) => { const ok = e.until <= now; return `<div class="egg"><canvas class="dr" data-k="e" data-sp="${e.d.sp}" data-w="60" data-h="62" ${ok ? 'data-ready="1" data-live="1"' : ''}></canvas>${ok ? `<button class="btn" data-act="hatch:${e.id}">Éclore</button>` : `<span class="num" data-until="${e.until}">${fmt(e.until - now)}</span>`}</div>`; }).join('')}</div>`;
     let f = '';
@@ -164,7 +165,7 @@ export class UI {
       if (!c.isConnected) return; const t = (performance.now() - t0) / 1e3, u = Math.min(1, t / T); x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, w, h);
       const gl = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .5); gl.addColorStop(0, `rgba(255,190,90,${.15 + u * .5})`); gl.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = gl; x.fillRect(0, 0, w, h);
       if (u < 1) {
-        for (const [d, sgn] of [[a, -1], [b, 1]]) { x.save(); x.globalAlpha = Math.max(0, 1 - u * 1.5); x.translate(w / 2 + sgn * w * .27 * (1 - u * u), h * .78 + Math.sin(t * 5 + sgn) * 6); x.scale(-sgn * w / 340, w / 340); drawDragon(x, d.sp, t * 2, { fly: true, pearl: raOf(d) === 3 }); x.restore(); }
+        for (const [d, sgn] of [[a, -1], [b, 1]]) { x.save(); x.globalAlpha = Math.max(0, 1 - u * 1.5); x.translate(w / 2 + sgn * w * .27 * (1 - u * u), h * .78 + Math.sin(t * 5 + sgn) * 6); x.scale(-sgn * w / 340, w / 340); drawDragon(x, d.sp, t * 2, { fly: true, pearl: d.pearl }); x.restore(); }
         for (let i = 0; i < 90; i++) { const L = i % 2 ? ea : eb, E = ELEMENTS[L[(i >> 1) % L.length]], ph = i * 2.4 + t * (3 + u * 9), R = w * .42 * (1 - u) ** .8 * (.5 + (i % 7) / 12) + 5; x.fillStyle = i % 3 ? E.c : E.l; x.globalAlpha = Math.min(1, u * 3); x.beginPath(); x.arc(w / 2 + Math.cos(ph) * R, h / 2 + Math.sin(ph) * R * .7, 3 + (i % 4) * 1.6, 0, 7); x.fill(); } x.globalAlpha = 1;
       } else {
         const p = Math.min(1, (t - T) * 3); x.save(); x.translate(w / 2, h * .8); x.scale(3.4 * p * h / 400, 3.4 * p * h / 400); drawEgg(x, egg.d.sp, t); x.restore();
@@ -178,7 +179,7 @@ export class UI {
   hatch(id) {
     const r = G.hatch(this.S, +id); if (r.err) return this.no(r.err); this.app.save(); this.app.sound('hatch'); navigator.vibrate?.([30, 40, 80]);
     const d = r.d, s = SPECIES[d.sp], o = $('#overlay'); o.hidden = false; this.skippable = true;
-    o.innerHTML = `<div class="in">${dr(d.sp, Math.min(360, innerWidth - 40), 260, { live: 1, pearl: raOf(d) === 3 })}<h2>${s.name}</h2><div class="row" style="justify-content:center">${r.isNew ? `<span class="tag" style="background:var(--sun);color:#3a2208">Nouvelle espèce, +${80 * s.tier ** 2} éclats</span>` : ''}${r.daily ? '<span class="tag" style="background:var(--sun);color:#3a2208">Mélange du jour, +400 éclats</span>' : ''}${rar(d)}<span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">${TRAITS[d.trait].name}</span></div><p class="muted">${s.txt}</p>${genes(d)}<div class="row" style="justify-content:center"><button class="btn alt" data-act="closeOverlay">Fermer</button><button class="btn" data-act="mixWith:${d.id}">Fusionner avec lui</button></div></div>`;
+    o.innerHTML = `<div class="in">${dr(d.sp, Math.min(360, innerWidth - 40), 260, { live: 1, pearl: d.pearl })}${d.pearl ? '<p class="nacre">✦ Robe nacrée, une naissance sur 200 ✦</p>' : ''}<h2>${s.name}</h2><div class="row" style="justify-content:center">${r.isNew ? `<span class="tag" style="background:var(--sun);color:#3a2208">Nouvelle espèce, +${80 * s.tier ** 2} éclats</span>` : ''}${r.daily ? '<span class="tag" style="background:var(--sun);color:#3a2208">Mélange du jour, +400 éclats</span>' : ''}${rar(d)}${nac(d)}<span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">${TRAITS[d.trait].name}</span></div><p class="muted">${s.txt}</p>${genes(d)}<div class="row" style="justify-content:center"><button class="btn alt" data-act="closeOverlay">Fermer</button><button class="btn" data-act="mixWith:${d.id}">Fusionner avec lui</button></div></div>`;
     this.paint(o); this.hud();
   }
   mixWith(id) { this.mix = { a: +id, b: null, el: null, n: 0 }; $('#overlay').hidden = true; this.open('fusion'); }
@@ -186,7 +187,7 @@ export class UI {
   v_dragons() { return { t: 'Tes dragons', b: `<p class="muted">${this.S.dragons.length} dragons pour ${G.housing(this.S)} places. Chacun produit les essences qu'il porte.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: 'open:dragon' })).join('')}</div>` }; }
   v_dragon(id) {
     const d = this.D(id); if (!d) return null; const s = SPECIES[d.sp], st = stats(d), c = G.feedCost(d), full = d.lv >= levelCap(d), rk = d.rk || 0, w = G.wakeCost(d), no = G.wakeBlock(this.S, d);
-    return { t: s.name, b: `<div class="hero">${dr(d.sp, 280, 200, { live: 1, lv: d.lv, pearl: raOf(d) === 3 })}</div>${d.name ? `<p class="big">${nick(d)}</p>` : ''}<p>${s.txt}</p><div class="reacts"><span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">Niveau ${d.lv} sur ${levelCap(d)}</span>${rk ? `<span class="tag gold">Éveil ${rk}</span>` : ''}${rar(d)}<span class="tag">Vie ${st.hp}</span><span class="tag">Attaque ${st.dmg}</span></div>
+    return { t: s.name, b: `<div class="hero">${dr(d.sp, 280, 200, { live: 1, lv: d.lv, pearl: d.pearl })}</div>${d.name ? `<p class="big">${nick(d)}</p>` : ''}<p>${s.txt}</p><div class="reacts"><span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">Niveau ${d.lv} sur ${levelCap(d)}</span>${rk ? `<span class="tag gold">Éveil ${rk}</span>` : ''}${rar(d)}${nac(d)}<span class="tag">Vie ${st.hp}</span><span class="tag">Attaque ${st.dmg}</span></div>
       <h3>Surnom</h3><div class="duo"><input id="d-name" maxlength="14" autocomplete="off" placeholder="Donne-lui un surnom" aria-label="Surnom de ce dragon" value="${esc(d.name || '')}"><button class="btn" data-act="nick:${d.id}">Valider</button></div>
       <h3>Attaque maximale</h3><div class="rares">${[1, 2, 3].map((k) => `<div class="r${k} ${raOf(d) === k ? 'on' : 'off'}"><b>${'◆'.repeat(k)} ${RARE[k].name}</b><span class="num">${n(maxAtk(d, k))}</span></div>`).join('')}</div><p class="muted">Au niveau 25, après trois éveils et sans relique.${raOf(d) < 3 ? ` Pour dépasser ce plafond, il te faut un ${s.name} plus rare.` : ' Il n\'existe pas plus rare que lui.'}</p>
       <p><b>${TRAITS[d.trait].name}</b> : ${TRAITS[d.trait].txt.toLowerCase()}. En raid, il vise ${PREFS[st.pref]}.</p><h3>Gènes transmissibles</h3>${genes(d)}
@@ -236,7 +237,7 @@ export class UI {
 
   v_grimoire() {
     const S = this.S, k = SPECIES_IDS.filter((i) => S.found[i]).length;
-    const sec = [1, 2, 3, 4].map((T) => { const ids = SPECIES_IDS.filter((i) => SPECIES[i].tier === T); return `<div class="row sp"><h3>${['', 'Purs', 'Alliages', 'Trinités', 'Prisme'][T]}</h3><span class="muted">${ids.filter((i) => S.found[i]).length} sur ${ids.length}</span></div><div class="grid">${ids.map((i) => `<button class="card" data-act="open:species:${i}">${dr(i, 88, 62, { dark: !S.found[i] })}<span>${S.found[i] ? SPECIES[i].name : 'Inconnu'}</span>${pips(i)}</button>`).join('')}</div>`; }).join('');
+    const sec = [1, 2, 3, 4].map((T) => { const ids = SPECIES_IDS.filter((i) => SPECIES[i].tier === T); return `<div class="row sp"><h3>${['', 'Purs', 'Alliages', 'Trinités', 'Prisme'][T]}</h3><span class="muted">${ids.filter((i) => S.found[i]).length} sur ${ids.length}</span></div><div class="grid">${ids.map((i) => `<button class="card" data-act="open:species:${i}">${S.nacre?.[i] ? '<em><b>✦</b></em>' : ''}${dr(i, 88, 62, { dark: !S.found[i], pearl: S.nacre?.[i] })}<span>${S.found[i] ? SPECIES[i].name : 'Inconnu'}</span>${pips(i)}</button>`).join('')}</div>`; }).join('');
     return { t: `Grimoire, ${k} sur ${SPECIES_IDS.length}`, b: `${sec}<h3>Table des réactions</h3><p class="muted">La même table sert au creuset et au combat.</p><div>${Object.entries(REACTIONS).map(([r, R]) => `<p style="padding:5px 0">${pips(r)} <b>${R.name}</b> : <span class="muted">${R.txt}</span></p>`).join('')}</div>` };
   }
   v_species(id) {
@@ -342,7 +343,7 @@ export class UI {
     this.pair = this.pair.filter((e) => us.has(e));
     if (full) {
       el.innerHTML = `<div class="bt"><div class="chipbar num"><span>${I.time}<span id="b-t"></span></span><span id="b-p"></span><span id="b-s"></span></div><div class="row"><button class="btn alt" data-act="speed" id="b-x">×${this.app.speed}</button><button class="btn alt" data-act="quit">${B.script ? 'Fermer' : B.player === 'att' ? 'Finir' : 'Abandonner'}</button></div></div>
-      <div class="bb"><div class="mixbar"><p id="b-m"></p><div class="gauge"><i id="b-g"></i></div><div class="els">${ELS.map((e) => `<button data-act="el:${e}" data-e="${e}" style="background:${ELEMENTS[e].c}" aria-label="${ELEMENTS[e].name}">${SVG(ICONS[e])}</button>`).join('')}</div></div>${B.player === 'att' ? `<div class="army">${B.army.map((a, i) => `<button data-act="unit:${i}" data-u="${i}">${dr(a.d.sp, 62, 44, { pearl: raOf(a.d) === 3 })}niv. ${a.d.lv}<span class="hpb"><i></i></span></button>`).join('')}</div>` : ''}</div>`;
+      <div class="bb"><div class="mixbar"><p id="b-m"></p><div class="gauge"><i id="b-g"></i></div><div class="els">${ELS.map((e) => `<button data-act="el:${e}" data-e="${e}" style="background:${ELEMENTS[e].c}" aria-label="${ELEMENTS[e].name}">${SVG(ICONS[e])}</button>`).join('')}</div></div>${B.player === 'att' ? `<div class="army">${B.army.map((a, i) => `<button data-act="unit:${i}" data-u="${i}">${dr(a.d.sp, 62, 44, { pearl: a.d.pearl })}niv. ${a.d.lv}<span class="hpb"><i></i></span></button>`).join('')}</div>` : ''}</div>`;
       this.paint(el);
     }
     const set = (id, v, html) => { const x = $(id); if (x && x.dataset.v !== v) { x.dataset.v = v; if (html) x.innerHTML = v; else x.textContent = v; } };
