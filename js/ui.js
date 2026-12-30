@@ -7,7 +7,7 @@ import { drawDragon, dragonBox } from './dragons.js';
 import { drawEgg, drawBuilding, drawBanner, ICONS } from './art.js';
 import { reward, GAUGE, DURATION } from './battle.js';
 import { fmt, calm } from './world.js';
-import { PAL } from './themes.js';
+import { DECOR } from './themes.js';
 import { net } from './net.js';
 import { decodeDuel, cleanName } from './rules.js';
 
@@ -88,9 +88,11 @@ export class UI {
       if (c.dataset.k === 'd') { const q = dragonBox(c.dataset.sp), s = Math.min(w * .96 / q.w, h * .94 / q.h); x.translate(w / 2 - (q.x + q.w / 2) * s, h * .97 - (q.y + q.h) * s); x.scale(s, s); drawDragon(x, c.dataset.sp, t, { dark: !!c.dataset.dark, pearl: !!c.dataset.pearl }); }
       else if (c.dataset.k === 'f') { x.translate(w / 2 - 26, h - 8); x.scale(h / 100, h / 100); drawBanner(x, this.S.skin, calm ? 0 : t); }
       else if (c.dataset.k === 'e') { x.translate(w / 2, h - 5); x.scale(h / 68, h / 68); drawEgg(x, c.dataset.sp, t, !!c.dataset.ready); }
-      else { x.translate(w / 2, h * .84); x.scale(h / 84, h / 84); drawBuilding(x, c.dataset.sp, +c.dataset.lv || 1, t); }
+      else { const k = Math.min(h, w * .95) / 84; x.translate(w / 2, h * .5 + k * 28); x.scale(k, k); drawBuilding(x, c.dataset.sp, +c.dataset.lv || 1, t); }
     }
   }
+  /** Des images viennent d'arriver : on redessine les vignettes. */
+  art() { for (const r of ['#panel', '#battle', '#overlay']) this.paint($(r)); }
   live(t) { if (this.view) this.paint($('#panel'), t, true); if (!$('#overlay').hidden) this.paint($('#overlay'), t, true); }
   /** Chaque seconde : compte à rebours, et nouveau dessin si une échéance est passée. */
   second() {
@@ -119,7 +121,7 @@ export class UI {
       const list = odds(a.sp, b.sp, G.fuseOpts(S, m.el, m.n)), fresh = list.filter((o) => !S.found[o.id]).reduce((p, o) => p + o.p, 0), cross = [];
       for (const x of SPECIES[a.sp].els) for (const y of SPECIES[b.sp].els) { const k = key([x, y]); if (x !== y && !cross.includes(k)) cross.push(k); }
       if (cross.length) h += `<div class="reacts">${cross.map((k) => `<span class="tag">${pips(k)} ${REACTIONS[k].name}</span>`).join('')}</div>`;
-      h += `<div class="row sp"><h3>Ce que le creuset peut donner</h3><span class="tag">${pct(fresh)} d'inédit</span></div><div class="odds">${list.slice(0, 9).map((o) => { const k = S.found[o.id]; return `<div class="odd">${dr(o.id, 46, 36, { dark: !k })}<div>${k ? SPECIES[o.id].name : 'Espèce inconnue'} ${k ? '' : pips(o.id)}${o.id === daily ? ' <span class="tag" style="background:var(--sun);color:#15110a">du jour</span>' : ''}<div class="bar"><i style="width:${o.p * 100}%"></i></div></div><span class="num">${pct(o.p)}</span></div>`; }).join('')}</div>${list.length > 9 ? `<p class="muted">Et ${list.length - 9} autres issues plus rares.</p>` : ''}`;
+      h += `<div class="row sp"><h3>Ce que le creuset peut donner</h3><span class="tag">${pct(fresh)} d'inédit</span></div><div class="odds">${list.slice(0, 9).map((o) => { const k = S.found[o.id]; return `<div class="odd">${dr(o.id, 46, 36, { dark: !k })}<div>${k ? SPECIES[o.id].name : 'Espèce inconnue'} ${k ? '' : pips(o.id)}${o.id === daily ? ' <span class="tag" style="background:var(--sun);color:#3a2208">du jour</span>' : ''}<div class="bar"><i style="width:${o.p * 100}%"></i></div></div><span class="num">${pct(o.p)}</span></div>`; }).join('')}</div>${list.length > 9 ? `<p class="muted">Et ${list.length - 9} autres issues plus rares.</p>` : ''}`;
       const max = Math.min(3, lab);
       if (U.length > 1) h += `<div><h3>Catalyseur</h3><p class="muted">Verse une essence pour attirer les espèces qui la portent : ${G.CAT_COST} par dose, ${max} dose${max > 1 ? 's' : ''} au plus. Touche encore pour augmenter.</p></div><div class="cats">${[...U].map((e) => `<button class="${m.el === e ? 'on' : ''}" data-act="cat:${e}">${eic(e)}${ELEMENTS[e].name}${m.el === e ? ` ×${m.n}` : ''}</button>`).join('')}</div>`;
       if (S.pity) h += `<p class="muted">Instinct ${S.pity} : après ${S.pity} fusion${S.pity > 1 ? 's' : ''} sans découverte, l'inédit devient plus probable.</p>`;
@@ -146,7 +148,7 @@ export class UI {
       if (!c.isConnected) return; const t = (performance.now() - t0) / 1e3, u = Math.min(1, t / T); x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, w, h);
       const gl = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .5); gl.addColorStop(0, `rgba(255,190,90,${.15 + u * .5})`); gl.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = gl; x.fillRect(0, 0, w, h);
       if (u < 1) {
-        for (const [d, sgn] of [[a, -1], [b, 1]]) { x.save(); x.globalAlpha = Math.max(0, 1 - u * 1.5); x.translate(w / 2 + sgn * w * .29 * (1 - u * u), h * .66); x.scale(-sgn * w / 480, w / 480); drawDragon(x, d.sp, t * 2, { fly: true, pearl: d.pearl }); x.restore(); }
+        for (const [d, sgn] of [[a, -1], [b, 1]]) { x.save(); x.globalAlpha = Math.max(0, 1 - u * 1.5); x.translate(w / 2 + sgn * w * .27 * (1 - u * u), h * .78 + Math.sin(t * 5 + sgn) * 6); x.scale(-sgn * w / 340, w / 340); drawDragon(x, d.sp, t * 2, { fly: true, pearl: d.pearl }); x.restore(); }
         for (let i = 0; i < 90; i++) { const L = i % 2 ? ea : eb, E = ELEMENTS[L[(i >> 1) % L.length]], ph = i * 2.4 + t * (3 + u * 9), R = w * .42 * (1 - u) ** .8 * (.5 + (i % 7) / 12) + 5; x.fillStyle = i % 3 ? E.c : E.l; x.globalAlpha = Math.min(1, u * 3); x.beginPath(); x.arc(w / 2 + Math.cos(ph) * R, h / 2 + Math.sin(ph) * R * .7, 3 + (i % 4) * 1.6, 0, 7); x.fill(); } x.globalAlpha = 1;
       } else {
         const p = Math.min(1, (t - T) * 3); x.save(); x.translate(w / 2, h * .8); x.scale(3.4 * p * h / 400, 3.4 * p * h / 400); drawEgg(x, egg.d.sp, t); x.restore();
@@ -160,7 +162,7 @@ export class UI {
   hatch(id) {
     const r = G.hatch(this.S, +id); if (r.err) return this.no(r.err); this.app.save(); this.app.sound('hatch'); navigator.vibrate?.([30, 40, 80]);
     const d = r.d, s = SPECIES[d.sp], o = $('#overlay'); o.hidden = false; this.skippable = true;
-    o.innerHTML = `<div class="in">${dr(d.sp, Math.min(360, innerWidth - 40), 260, { live: 1, pearl: d.pearl })}<h2>${s.name}</h2><div class="row" style="justify-content:center">${r.isNew ? `<span class="tag" style="background:var(--sun);color:#15110a">Nouvelle espèce, +${80 * s.tier ** 2} éclats</span>` : ''}${r.daily ? '<span class="tag" style="background:var(--sun);color:#15110a">Mélange du jour, +400 éclats</span>' : ''}${d.pearl ? '<span class="tag">Nacré, +10 % partout</span>' : ''}<span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">${TRAITS[d.trait].name}</span></div><p class="muted">${s.txt}</p>${genes(d)}<div class="row" style="justify-content:center"><button class="btn alt" data-act="closeOverlay">Fermer</button><button class="btn" data-act="mixWith:${d.id}">Fusionner avec lui</button></div></div>`;
+    o.innerHTML = `<div class="in">${dr(d.sp, Math.min(360, innerWidth - 40), 260, { live: 1, pearl: d.pearl })}<h2>${s.name}</h2><div class="row" style="justify-content:center">${r.isNew ? `<span class="tag" style="background:var(--sun);color:#3a2208">Nouvelle espèce, +${80 * s.tier ** 2} éclats</span>` : ''}${r.daily ? '<span class="tag" style="background:var(--sun);color:#3a2208">Mélange du jour, +400 éclats</span>' : ''}${d.pearl ? '<span class="tag">Nacré, +10 % partout</span>' : ''}<span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">${TRAITS[d.trait].name}</span></div><p class="muted">${s.txt}</p>${genes(d)}<div class="row" style="justify-content:center"><button class="btn alt" data-act="closeOverlay">Fermer</button><button class="btn" data-act="mixWith:${d.id}">Fusionner avec lui</button></div></div>`;
     this.paint(o); this.hud();
   }
   mixWith(id) { this.mix = { a: +id, b: null, el: null, n: 0 }; $('#overlay').hidden = true; this.open('fusion'); }
@@ -203,7 +205,7 @@ export class UI {
   v_skin() {
     const S = this.S, K = S.skin, pick = (k, v, on, html, off) => `<button class="card ${on ? 'on' : ''} ${off ? 'off' : ''}" data-act="dress:${k}:${v}" aria-pressed="${on}" ${off ? 'disabled' : ''}>${html}</button>`;
     return { t: 'Apparence', b: `<p class="muted">Ta caldeira et ta bannière, telles que les voient ceux qui t'attaquent. Aucun effet sur les combats.</p><div class="hero"><canvas class="dr" data-k="f" data-w="150" data-h="170" data-live="1"></canvas></div>
-      <h3>Décor</h3><div class="grid two">${Object.entries(THEMES).map(([id, name]) => { const ok = themeOpen(S, id), P = PAL[id]; return pick('th', id, K.th === id, `<span class="swatch" style="background:linear-gradient(${P.sky[0]},${P.sky[1]} 48%,${P.tops[0]} 49%,${P.tops[1]} 72%,${P.water[0]} 73%,${P.water[1]})"></span><span>${name}</span>${ok ? '' : `<small>Vaincs ${BIOMES[id].boss[0]}</small>`}`, !ok); }).join('')}</div>
+      <h3>Décor</h3><div class="grid two">${Object.entries(THEMES).map(([id, name]) => { const ok = themeOpen(S, id), P = DECOR[id]; return pick('th', id, K.th === id, `<span class="swatch" style="background:linear-gradient(transparent 60%,${P.tile} 61%,${P.tile} 82%,${P.deep} 83%),url(img/h_${P.pano}.webp) center 60%/cover;background-blend-mode:normal,multiply;background-color:${P.tint}"></span><span>${name}</span>${ok ? '' : `<small>Vaincs ${BIOMES[id].boss[0]}</small>`}`, !ok); }).join('')}</div>
       <h3>Tissu</h3><div class="cats">${ELS.map((e) => `<button class="${K.c === e ? 'on' : ''}" data-act="dress:c:${e}">${eic(e)}${ELEMENTS[e].name}</button>`).join('')}</div><h3>Emblème</h3><div class="cats">${ELS.map((e) => `<button class="${K.e === e ? 'on' : ''}" data-act="dress:e:${e}">${eic(e)}${ELEMENTS[e].name}</button>`).join('')}</div>
       <h3>Découpe</h3><div class="cats">${BANNERS.map((b) => `<button class="${K.f === b ? 'on' : ''}" data-act="dress:f:${b}" style="padding:6px 16px">${{ pointe: 'En pointe', fendue: 'Fendue', droite: 'Droite' }[b]}</button>`).join('')}</div>` };
   }
@@ -231,15 +233,15 @@ export class UI {
     const S = this.S;
     return { t: 'Bâtir', b: `<p class="muted">Maçons libres : ${G.BUILDERS - G.busy(S)} sur ${G.BUILDERS}. Le Cœur de caldeira débloque davantage de bâtiments.</p>` + ['nid', 'puits', 'perchoir', 'obelisque', 'coffre'].map((t) => { const c = G.count(S, t), m = G.maxCount(S, t), cost = G.upCost(t, 0); return `<div class="line"><canvas class="dr" data-k="b" data-sp="${t}" data-w="78" data-h="76"></canvas><div><b class="n">${BUILDINGS[t].name}, ${c} sur ${m}</b><p>${BUILDINGS[t].txt}</p></div><button class="btn" data-act="place:${t}" ${c >= m || S.eclats < cost || G.busy(S) >= G.BUILDERS ? 'disabled' : ''}>${n(cost)} ${I.gem}</button></div>`; }).join('') };
   }
-  place(t) { this.close(); this.app.place = { type: t }; this.toast('Touche une colonne libre pour bâtir.'); this.hud(); }
-  move(id) { this.close(); this.app.place = { id: +id }; this.toast('Touche la colonne de destination.'); this.hud(); }
+  place(t) { this.close(); this.app.place = { type: t }; this.toast('Touche une case verte pour bâtir.'); this.hud(); }
+  move(id) { this.close(); this.app.place = { id: +id }; this.toast('Touche la case de destination.'); this.hud(); }
 
   v_building(id) {
     const S = this.S, b = S.buildings.find((x) => x.id === +id); if (!b) return null; const B = BUILDINGS[b.type], why = G.upgradeBlock(S, b);
     let x = '';
     if (b.type === 'puits') x = `<p>Production : ${n(G.wellRate(b))} éclats par minute. En réserve : ${n(b.pend)} sur ${n(G.wellCap(b))}.</p>`;
     if (b.type === 'coffre') x = `<p>Réserve totale : ${n(G.capE(S))} éclats, ${n(G.capS(S))} de chaque essence. Elle grandit aussi avec le Cœur.</p>`;
-    if (b.type === 'nid') x = `<p>${S.dragons.length} dragons pour ${G.housing(S)} places en tout.</p>`;
+    if (b.type === 'nid') { const N = G.nests(S).find((o) => o.b.id === b.id), g = G.guards(S); x = `<div class="row sp"><h3>Autour du feu</h3><span class="tag">${N.list.length} sur ${N.cap} places</span></div>${N.list.length ? `<div class="grid">${N.list.map((d) => this.card(this.D(d.id), { act: 'open:dragon', off: g.has(d.id) })).join('')}</div>` : '<p class="muted">Ce nid est vide : tes prochains dragons s\'y installeront.</p>'}<p class="muted">${S.dragons.length} dragons pour ${G.housing(S)} places en tout.${N.list.some((d) => d.away) ? ' Les dragons grisés gardent un perchoir.' : ''}</p>`; }
     if (b.type === 'coeur') x = `<p>Escouade de raid : ${G.teamSize(S)} dragons.</p>`;
     if (b.type === 'creuset' || b.type === 'couvoir') x = '<div><button class="btn red" data-act="open:fusion">Ouvrir le creuset</button></div>';
     if (b.type === 'perchoir') x = `<h3>Gardien</h3><p class="muted">Ses essences et ses réactions deviennent celles de la tour. Un gardien ne part pas en raid. Touche-le pour le retirer.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: `guard:${b.id}`, on: b.guard === d.id, off: b.guard !== d.id && G.guards(S).has(d.id) })).join('')}</div>`;
@@ -280,7 +282,7 @@ export class UI {
     if (net.online && !net.token) h += `<h3>Entrer dans l'arène</h3><p class="muted">Choisis un nom visible de tous. Ta base devient attaquable, et tu peux attaquer celle des autres. Aucun mot de passe : le compte reste dans ce navigateur.</p><div class="duo">${name}<button class="btn" data-act="enlist">Rejoindre</button></div>`;
     else if (net.online && me) {
       const sh = me.shield - Date.now();
-      h += `<div class="row"><span class="tag" style="background:var(--sun);color:#15110a">${I.star}${n(me.trophies)} trophées</span><span class="tag">Rang ${me.rank}</span>${sh > 0 ? `<span class="tag">Bouclier <span data-until="${me.shield}">${fmt(sh)}</span></span>` : ''}</div>${sh > 0 ? '<p class="muted">Attaquer retire ton bouclier.</p>' : ''}
+      h += `<div class="row"><span class="tag" style="background:var(--sun);color:#3a2208">${I.star}${n(me.trophies)} trophées</span><span class="tag">Rang ${me.rank}</span>${sh > 0 ? `<span class="tag">Bouclier <span data-until="${me.shield}">${fmt(sh)}</span></span>` : ''}</div>${sh > 0 ? '<p class="muted">Attaquer retire ton bouclier.</p>' : ''}
       <div class="row sp"><h3>Rivaux</h3><button class="btn alt" data-act="reroll">En voir d'autres</button></div>${net.rivals?.length ? net.rivals.map((r) => `<button class="stage" data-act="hit:${esc(r.id)}"><span class="no">${+r.core}</span><span>${esc(r.name)}<br><small>${n(r.trophies)} trophées, jusqu'à ${n(r.loot)} éclats</small></span><b class="n">+${+r.win}</b></button>`).join('') : '<p class="muted">Personne à attaquer pour l\'instant. Invite des amis ou reviens dans quelques minutes.</p>'}
       <h3>Attaques subies</h3>${me.log.length ? me.log.map((l) => `<div class="stage" style="grid-template-columns:minmax(0,1fr) auto"><span class="disp">${esc(l.name)} ${l.stars ? `t'a pris ${n(l.lost)} éclats` : 'a échoué'}<br><small>${Math.floor(l.pct * 100)} % détruits, trophées ${l.dd > 0 ? '+' : ''}${+l.dd}</small></span><span class="row">${l.film ? `<button class="btn alt" data-act="film:${esc(l.id)}">Revoir</button>` : ''}<button class="btn" data-act="hit:${esc(l.att)}">Vengeance</button></span></div>`).join('') : '<p class="muted">Personne ne t\'a encore attaqué.</p>'}
       <h3>Classement</h3><div>${me.top.map((p, i) => `<p class="row sp" style="padding:4px 0;${p.me ? 'font-weight:800' : ''}"><span>${i + 1}. ${esc(p.name)}</span><span class="num">${n(p.trophies)}</span></p>`).join('')}</div>`;

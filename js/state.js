@@ -34,6 +34,13 @@ const built = (b) => !b.until || b.fromLv; // en amélioration : fonctionne à s
 export const lvOf = (s, type) => s.buildings.filter((b) => b.type === type && built(b)).reduce((p, b) => Math.max(p, b.lv), 0);
 const sumLv = (s, type) => s.buildings.filter((b) => b.type === type && built(b)).reduce((p, b) => p + b.lv, 0);
 export const housing = (s) => sumLv(s, 'nid') * 4 + 2;
+/** Répartition des dragons dans les nids : chacun garde sa place tant que les nids ne changent pas. Le premier nid a 2 places de plus. */
+export function nests(s) {
+  const g = guards(s), out = s.buildings.filter((b) => b.type === 'nid').sort((a, b) => a.id - b.id).map((b) => ({ b, cap: built(b) ? b.lv * 4 : 0, list: [] })); if (!out.length) return out;
+  const first = out.find((n) => n.cap); if (first) first.cap += 2;
+  let i = 0; for (const d of s.dragons) { while (i < out.length - 1 && out[i].list.length >= out[i].cap) i++; out[i].list.push({ id: d.id, sp: d.sp, away: g.has(d.id) }); }
+  return out;
+}
 export const slots = (s) => 1 + lvOf(s, 'couvoir');
 export const teamSize = (s) => Math.min(9, 3 + lvOf(s, 'coeur'));
 export const bump = (s, k, n = 1) => { s.stat[k] = (s.stat[k] || 0) + n; };

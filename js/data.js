@@ -3,12 +3,12 @@
 export const ELS = ['B', 'M', 'S', 'O', 'G', 'R'];
 
 export const ELEMENTS = {
-  B: { name: 'Braise', c: '#c8452a', d: '#6e2018', l: '#f0a14e', hp: .95, dmg: 1.2, spd: 1, rng: 2.3, pref: 'proche' },
-  M: { name: 'Marée', c: '#2f7f9c', d: '#174657', l: '#9ed0d6', hp: 1.05, dmg: .95, spd: 1, rng: 2.6, pref: 'proche' },
-  S: { name: 'Sylve', c: '#66823f', d: '#344723', l: '#bccb84', hp: 1.15, dmg: .85, spd: .95, rng: 2.4, pref: 'proche' },
-  O: { name: 'Orage', c: '#7460ad', d: '#3b2f66', l: '#cdbcff', hp: .78, dmg: 1.15, spd: 1.4, rng: 3.2, pref: 'perchoir' },
-  G: { name: 'Givre', c: '#86aec4', d: '#45687f', l: '#e6f2f6', hp: .9, dmg: 1, spd: 1, rng: 2.8, pref: 'obelisque' },
-  R: { name: 'Roc', c: '#8d745c', d: '#4d3d33', l: '#cdb898', hp: 1.65, dmg: .85, spd: .72, rng: 1.5, pref: 'perchoir' },
+  B: { name: 'Braise', c: '#f0532a', d: '#a02a14', l: '#ffc04a', hp: .95, dmg: 1.2, spd: 1, rng: 2.3, pref: 'proche' },
+  M: { name: 'Marée', c: '#1f9fd0', d: '#0f5f8a', l: '#9ceaf6', hp: 1.05, dmg: .95, spd: 1, rng: 2.6, pref: 'proche' },
+  S: { name: 'Sylve', c: '#5cb02e', d: '#2f7018', l: '#c8f07a', hp: 1.15, dmg: .85, spd: .95, rng: 2.4, pref: 'proche' },
+  O: { name: 'Orage', c: '#8a5ae8', d: '#4c2a9c', l: '#dcc8ff', hp: .78, dmg: 1.15, spd: 1.4, rng: 3.2, pref: 'perchoir' },
+  G: { name: 'Givre', c: '#6cc4ec', d: '#2f7fb0', l: '#eafaff', hp: .9, dmg: 1, spd: 1, rng: 2.8, pref: 'obelisque' },
+  R: { name: 'Roc', c: '#b07a48', d: '#6e4524', l: '#f0cc94', hp: 1.65, dmg: .85, spd: .72, rng: 1.5, pref: 'perchoir' },
 };
 
 export const PREFS = { proche: 'le plus proche', perchoir: 'les perchoirs', obelisque: 'les obélisques' };
@@ -114,7 +114,7 @@ export const BUILDINGS = {
   coeur: { name: 'Cœur de caldeira', txt: 'Fixe le niveau maximal des bâtiments, la taille de l\'escouade et ce que tu peux bâtir.', cost: 500, time: 30, hp: 1300, max: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
   creuset: { name: 'Creuset', txt: 'Mélange deux dragons. Chaque niveau rend les fusions complexes plus probables et ajoute une dose de catalyseur.', cost: 220, time: 15, hp: 600, max: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
   couvoir: { name: 'Couvoir', txt: 'Fait mûrir les œufs. Un emplacement de plus par niveau, et 10 % de temps en moins.', cost: 180, time: 12, hp: 500, max: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
-  nid: { name: 'Nid', txt: 'Loge 4 dragons par niveau. Tes dragons y déposent leurs essences.', cost: 150, time: 10, hp: 450, max: [2, 2, 3, 3, 4, 4, 4, 5, 5, 6] },
+  nid: { name: 'Nid', txt: 'Un camp autour du feu : 4 places par niveau, pour tous les dragons. Ils y vivent et y déposent leurs essences.', cost: 150, time: 10, hp: 450, max: [2, 2, 3, 3, 4, 4, 4, 5, 5, 6] },
   puits: { name: 'Puits d\'éclats', txt: 'Remonte des éclats, même en ton absence.', cost: 100, time: 8, hp: 400, max: [2, 3, 4, 5, 6, 7, 7, 8, 8, 9] },
   coffre: { name: 'Grande jarre', txt: 'Augmente la réserve d\'éclats et d\'essences.', cost: 130, time: 8, hp: 550, max: [1, 2, 2, 3, 3, 4, 4, 5, 5, 6] },
   perchoir: { name: 'Perchoir', txt: 'Défense : installe un dragon gardien, il se bat avec ses propres essences et réactions.', cost: 200, time: 12, hp: 700, max: [1, 2, 3, 4, 5, 7, 7, 8, 8, 9] },

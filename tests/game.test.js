@@ -123,3 +123,12 @@ test('incursion et réactions', () => {
   assert.ok(!B.coreDown(), 'la première incursion doit être tenable');
   assert.ok(stats(mk('BM')).hp > stats(mk('B')).hp);
 });
+
+test('nids : places limitées, tous les dragons mélangés, places stables', () => {
+  const s = G.fresh(), base = s.dragons[0];
+  s.buildings.push({ id: s.uid++, type: 'nid', q: 3, r: 0, lv: 2 });
+  while (s.dragons.length < G.housing(s)) s.dragons.push({ ...base, id: s.uid++, sp: ['O', 'G', 'BM'][s.dragons.length % 3] });
+  const N = G.nests(s); assert.deepEqual(N.map((n) => n.cap), [6, 8]); assert.equal(N.reduce((p, n) => p + n.cap, 0), G.housing(s));
+  assert.deepEqual(N.map((n) => n.list.length), [6, 8]); assert.ok(new Set(N[1].list.map((d) => d.sp)).size > 1);
+  const before = N[0].list.map((d) => d.id); s.dragons.pop(); assert.deepEqual(G.nests(s)[0].list.map((d) => d.id), before);
+});

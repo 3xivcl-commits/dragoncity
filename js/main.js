@@ -1,5 +1,5 @@
 // Boucle de jeu, gestes et passage entre le village et les combats.
-import { ELS, ELEMENTS, SPECIES, hexPos } from './data.js';
+import { ELS, ELEMENTS, SPECIES, BUILDINGS } from './data.js';
 import { STAGES, RAIDS, biomeOf } from './content.js';
 import * as G from './state.js';
 import { newDragon } from './fusion.js';
@@ -7,6 +7,7 @@ import { Battle, TPS, raidSetup, relicDrop, incursion, reward } from './battle.j
 import { net, api, connect, join, refresh } from './net.js';
 import { encodeDuel, coreLv } from './rules.js';
 import { World } from './world.js';
+import { loaded, artOf } from './dragons.js';
 import { UI } from './ui.js';
 import { sfx, unlock, setMute } from './audio.js';
 
@@ -100,7 +101,8 @@ const app = {
     G.gain(S, res.e || 0, res.ess || {}); sfx(res.win ? 'win' : 'lose'); this.save(); ui.hud(); ui.result(res);
   },
 };
-const cv = document.getElementById('world'), world = new World(cv), ui = new UI(app);
+const cv = document.getElementById('world'), world = new World(document.getElementById('scene'), cv), ui = new UI(app);
+addEventListener('art', () => ui.art());
 
 // ---------- Gestes : toucher, glisser, pincer, molette ----------
 // Un relâchement peut se perdre (geste du système, cadre, appel) : on repart de zéro dès qu'un premier doigt se pose.
@@ -117,20 +119,19 @@ addEventListener('pointermove', (e) => {
   if (app.B && ui.armed(app.B)) app.aim = [e.clientX, e.clientY];
   const p = ptr.get(e.pointerId); if (!p) return;
   if (e.pointerType === 'mouse' && !e.buttons) return release();
-  const c = world.cam; ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (ptr.size === 2) { // pincer : zoom autour du milieu des doigts, qui entraîne aussi la vue
-    const h = hold(); if (grip) { const w = world.toWorld(grip.x, grip.y); c.z *= h.d / grip.d; world.clamp(); const q = world.toScreen(w.x, w.y); c.x += (q[0] - h.x) / c.z; c.y += (q[1] - h.y) / c.z; } grip = h;
+    const h = hold(); if (grip) world.zoom(h.d / grip.d, [grip.x, grip.y], [h.x, h.y]); grip = h;
   } else if (ptr.size === 1) {
     const far = Math.hypot(e.clientX - from[0], e.clientY - from[1]) > (e.pointerType === 'mouse' ? 6 : 14); // un doigt tremble toujours un peu
-    if (moved) { c.x -= (e.clientX - p[0]) / c.z; c.y -= (e.clientY - p[1]) / c.z; } else if (far) moved = true;
+    if (moved) world.pan(e.clientX - p[0], e.clientY - p[1]); else if (far) moved = true;
   }
-  world.clamp();
 });
 const up = (e) => { const had = ptr.delete(e.pointerId); grip = null; if (had && e.type === 'pointerup' && !moved && !ptr.size) tap(e.clientX, e.clientY); };
 addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', release);
-cv.addEventListener('wheel', (e) => { e.preventDefault(); world.cam.z *= Math.exp(-e.deltaY * .0012); world.clamp(); }, { passive: false });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); world.zoom(Math.exp(-e.deltaY * .0012), [e.clientX, e.clientY]); }, { passive: false });
 addEventListener('pointerdown', unlock, { capture: true });
-addEventListener('resize', () => { world.resize(); world.fit(!!app.B); });
+addEventListener('resize', () => { world.resize(); });
 
 function tap(x, y) {
   const S = app.S;
@@ -141,16 +142,15 @@ function tap(x, y) {
     if (B.player === 'att' && B.army.some((a) => !a.used)) { if (B.deploy(ui.sel, p.x, p.y)) sfx('build'); else ui.no('Trop près : pose tes dragons hors de la zone rouge.'); }
     return;
   }
-  const h = world.hexAt(x, y);
   if (app.place) {
-    if (!h) return;
+    const h = world.hexAt(x, y); if (!h) return;
     const pl = app.place, r = pl.type ? G.build(S, pl.type, h.q, h.r) : G.move(S, S.buildings.find((b) => b.id === pl.id), h.q, h.r);
     if (r.err) return ui.no(r.err);
     app.place = null; sfx('build'); app.save(); return ui.hud();
   }
-  // Les bâtiments dépassent de leur colonne : on teste d'abord leur volume.
-  const hit = [...S.buildings].sort((a, b) => b.r - a.r).find((b) => { const p = hexPos(b.q, b.r), [sx, sy] = world.toScreen(p.x, p.y), z = world.cam.z; return Math.abs(x - sx) < z * .62 && y < sy + z * .45 && y > sy - z * 1.15; });
-  if (!hit) return ui.close();
+  const on = world.hit(S, x, y); if (!on) return ui.close();
+  if (on.d) { sfx('tap'); const D = world.drakes.get(on.d); if (D) D.pop = 1; return ui.open('dragon', on.d); }
+  const hit = on.b; const H = world.houses.get(hit.id); if (H) H.pop = 1; if (hit.type === 'nid') world.glow(hit.id);
   sfx('tap');
   if (hit.type === 'couvoir' && S.eggs.some((e) => e.until <= Date.now())) return ui.open('fusion');
   if ((hit.type === 'puits' && hit.pend >= 20) || (hit.type === 'nid' && ELS.some((e) => S.pend[e] >= 4))) return app.collect();
@@ -174,8 +174,11 @@ function frame(ts) {
 }
 addEventListener('visibilitychange', () => { release(); if (document.hidden && app.S) app.save(); });
 
-function start(data) {
+async function start(data) {
   const kept = G.load() || (data?.S?.v === 1 ? G.migrate(data.S) : null), S = app.S = kept || G.fresh();
+  const mine = [...new Set(S.dragons.map((d) => artOf(d.sp)))];
+  await Promise.all([loaded([...Object.keys(BUILDINGS).map((b) => 'b_' + b), ...mine.flatMap((d) => [...'dfpqb'].map((v) => `d_${d}${v}`)), ...ELS.map((e) => `d_${e}d`)]), Promise.race([document.fonts?.load('20px "Lilita One"'), new Promise((r) => { setTimeout(r, 2500); })]).catch(() => {})]);
+  document.getElementById('load')?.remove();
   const before = S.eclats, away = Date.now() - S.last; G.tick(S); setMute(S.mute); world.fit(); ui.hud();
   if (!S.fusions) ui.welcome(); else if (away > 6e4 && before >= 0) ui.toast('Bon retour ! Tes puits et tes nids ont travaillé.');
   requestAnimationFrame(frame);
