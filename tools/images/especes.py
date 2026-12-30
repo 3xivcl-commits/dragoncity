@@ -1,4 +1,4 @@
-"""Peint les 36 dragons nés de mélanges et cinq purs refaits (tous sauf G), sans armure ni objet : une vue de face trois quarts, puis quatre autres angles tirés de la première.
+"""Peint les 36 dragons nés de mélanges et les six purs refaits, sans armure ni objet : une vue de face trois quarts, puis quatre autres angles tirés de la première.
 
   CF_ACCOUNT_ID=... python3 especes.py peindre DOSSIER [ESPECES] [VUES] [GRAINE]   reprend où il s'est arrêté, s'arrête au quota
   python-avec-rembg especes.py decouper DOSSIER [ESPECES]     découpe, écrit img/d_*.webp et js/vues.js (espèces complètes seulement)
@@ -6,15 +6,19 @@
 Le jeton d'API n'est jamais ici : le réseau de l'environnement l'ajoute aux requêtes.
 """
 import base64, concurrent.futures as F, io, json, os, re, sys, time, urllib.error, urllib.request, uuid
-from PIL import Image
+from PIL import Image, ImageEnhance as E_
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 S = ("Stylized mobile strategy game art, chunky exaggerated proportions, thick rounded shapes, smooth hand-painted 3D render, bright saturated colors, soft warm sunlight from upper left, "
      "clean readable silhouette, polished casual game quality, original design. One single full body dragon character, chunky heroic proportions, big head and claws, expressive fierce confident face, "
-     "two wings spread wide and raised, standing on its legs, feet at the bottom, a wild natural beast with only bare natural scales, skin, horns and claws, empty open claws, nothing worn and nothing held, three-quarter view facing right, centered with margin, plain empty %s background, no ground, no shadow, no text. ")
+     "two wings spread and raised, standing on its two legs, both arms held away from the body and clearly visible, feet at the bottom, a wild natural beast with only bare natural scales, skin, horns and claws, empty open claws, nothing worn and nothing held, three-quarter view facing right, centered with margin, plain empty %s background, no ground, no shadow, no text. "
+     "Complete correct anatomy: exactly one head, two arms with clawed hands, two legs with clawed feet, two whole wings and one single tail visible to its very tip, the entire body inside the frame with wide empty margin around it. ")
 E = {
  'B': "Lava dragon: deep crimson and charcoal black scales, glowing yellow lava cracks along the neck and shoulders, thick black ram horns curled around the head, short smoking ember crest, dark smooth belly, big red wings, long tail with a small flame at the tip.",
  'S': "Forest dragon: green mossy scales, wings made of giant leaves, wooden antlers with small white flowers, pale green smooth belly, vine-like tail with leaves.",
  'O': "Thunder dragon: long curved neck, midnight blue scales and feathers, pale blue smooth belly, huge feathered wings with bright electric yellow tips, long whiskers, white glowing eyes, thin tail with a yellow lightning-shaped fin.",
+ 'M': "Water dragon: turquoise scales, big fin ears, dark navy blue wings, coral pink horns, smooth orange belly, fish tail fin.",
+ 'R': "Rock dragon: massive brown-grey rough stone skin, boulder-like shoulders, amber eyes, short thick brown wings with orange membrane, heavy jaw, thick rocky tail.",
+ 'G': "Ice dragon: pale blue scales, fluffy white fur collar, white smooth belly, crystal ice spikes on the back, blue wings, white horns, long pointed blue tail.",
  'BM': "Geyser dragon: teal scales cracked with glowing orange lava, tall blowhole vents on the back puffing white steam, orange-brown fin wings, long finned tail.",
  'BS': "Burning bramble dragon: body of dark twisted thorny vines with glowing embers inside, flaming autumn-leaf wings, thorns on the head, thorny whip tail.",
  'BO': "Lightning fire dragon: slim athletic yellow-orange and scarlet scaly body, zigzag lightning-shaped horns, blazing yellow feathered wings, long thin tail ending in a flame tuft.",
@@ -51,15 +55,14 @@ E = {
  'SGR': "Stone flower dragon: pale grey marble dragon with carved stone flowers and mint green ivy, wings like marble petals, calm noble face, pale blue frost, tail ending in a stone lily.",
  'OGR': "Stalactite bat dragon: huge-eared cave bat dragon, dark slate body with hanging pale blue stalactites on arms and wings, violet glowing eyes and crystals, spiked tail.",
  'BMSOGR': "Legendary first dragon: majestic ivory white dragon, six natural horns, scales shimmering from red to blue, green, violet, ice blue and amber along the body, enormous iridescent rainbow gradient wings, long flowing mane, long majestic tail.",
- 'M': "Water dragon: turquoise scales, big fin ears, dark navy blue wings, coral pink horns, smooth orange belly, fish tail fin.",
- 'R': "Rock dragon: massive brown-grey rough stone skin, boulder-like shoulders, amber eyes, short thick brown wings with orange membrane, heavy jaw, thick rocky tail.",
 }
-V = {'f': "seen exactly from the front, facing the viewer, symmetrical, both eyes visible, chest and belly visible, tail hidden behind.",
- 'p': "strict side profile view, the dragon is walking toward the right edge of the image, only one eye visible, snout pointing right, tail pointing left.",
- 'q': "rear three-quarter view seen from behind, the dragon walks away from the viewer toward the upper right, we see its back, the back of its head, the back of the wings and its tail in the foreground, face not visible.",
- 'b': "seen exactly from behind, the dragon walks away from the viewer, we see only its back, the back of its head and horns, the back of both wings, and the tail coming toward the viewer, no face, no belly."}
+V = {'f': "seen exactly from the front, facing the viewer, symmetrical, both eyes visible, chest and belly visible, tail curling out on the left side.",
+ 'p': "strict side profile view, the dragon is walking toward the right edge of the image, only one eye visible, snout pointing right, tail pointing left, both arms and both legs visible one in front of the other.",
+ 'q': "rear three-quarter view seen from behind, the dragon walks away from the viewer toward the upper right, we see its back, the back of its head, the back of the wings and its one tail in the foreground, one arm visible on each side of the body, face not visible.",
+ 'b': "seen exactly from behind, the dragon walks away from the viewer, we see only its back, the back of its head and horns, the back of both wings, and the tail coming toward the viewer, one arm visible on each side of the body, no face, no belly."}
 P = ("The exact same dragon character as in the reference image: same colors, same scales, same horns, same wings, same proportions, same art style, still a wild bare beast with empty claws. Only the camera angle changes: %s "
-     "Full body, wings spread, centered with margin, plain empty %s background, no ground, no shadow, no text, one single dragon.")
+     "Full body, wings spread, centered with margin, plain empty %s background, no ground, no shadow, no text, one single dragon. "
+     "Complete correct anatomy: exactly one head, two arms with clawed hands, two legs with clawed feet, two whole wings and one single tail visible to its very tip, the entire body inside the frame with wide empty margin around it. ")
 fond = lambda d: 'light grey' if 'G' not in d or d == 'BMSOGR' else 'dark green' if 'B' in d else 'dark burgundy red'
 class Quota(Exception): pass
 
@@ -104,14 +107,23 @@ def decouper(D, ids):
     s = new_session('isnet-general-use'); out = os.path.join(ROOT, 'js', 'vues.js'); M = json.loads(re.search(r'= (\{.*\});', open(out).read()).group(1))
     for n in ids:
         if not all(os.path.exists(f'{D}/v_{n}_{v}.png') for v in 'dfpqb'): print('incomplet', n); continue
-        M[n] = {}
+        M[n] = {}; I = {}
         for v in 'dfpqb':
             im = Image.open(f'{D}/v_{n}_{v}.png').convert('RGB'); T = im.width; cut = np.array(remove(im, session=s).convert('RGBA')); a = cut[..., 3].astype(float); R = np.array(im); C = cut[..., :3].copy()
             A = np.clip((a - 90) / 130, 0, 1) * 255; hh = nd.binary_fill_holes(A > 90) & (A <= 140); lb, c = nd.label(hh); sz = np.bincount(lb.ravel()); hole = hh & (sz[lb] < 900 * (T / 1024) ** 2); A = np.where(hole, 255, A)
             lb, c = nd.label(A > 40); sz = np.bincount(lb.ravel()); sz[0] = 0; A[sz[lb] < sz.max() * .004] = 0
+            # l'intérieur du dragon reste plein dès que sa couleur n'est pas celle du fond
+            fd = np.median(np.concatenate([R[:8].reshape(-1, 3), R[-8:].reshape(-1, 3), R[:, :8].reshape(-1, 3), R[:, -8:].reshape(-1, 3)]), 0); ecart = nd.uniform_filter(np.abs(R.astype(float) - fd).max(-1), 5)
+            dedans = nd.binary_erosion(nd.binary_fill_holes(nd.binary_closing(np.pad(A > 90, 20), iterations=max(2, T // 170))), iterations=max(2, T // 340))[20:-20, 20:-20]; plein = dedans & (A < 250) & (ecart > 34); hole |= plein; A = np.where(plein, 255, A)
+            if max(q.max() for q in (A[:2], A[-2:], A[:, :2], A[:, -2:])) > 60: print('coupé au bord :', n, v)
             vide = hole | (C.max(-1) == 0); C[vide] = R[vide]
             i = Image.fromarray(C); i.putalpha(Image.fromarray(A.astype('uint8'))); i = i.crop(i.getchannel('A').point(lambda q: 255 if q > 60 else 0).getbbox()); w, h = i.size; k = .56 if T == 1024 else 1
-            i.resize((round(w * k), round(h * k)), Image.LANCZOS).save(os.path.join(ROOT, 'img', f'd_{n}{v}.webp'), quality=82); M[n][v] = [round(w / T, 3), round(h / T, 3)]
+            I[v] = i.resize((round(w * k), round(h * k)), Image.LANCZOS); M[n][v] = [round(w / T, 3), round(h / T, 3)]
+        # même lumière sur les cinq vues, puis couleurs vives comme le reste du jeu
+        X = {v: np.array(i).astype(float) for v, i in I.items()}; L = {v: x[..., :3].mean(-1)[x[..., 3] > 200].mean() for v, x in X.items()}; t = min(165, np.mean(list(L.values())) * 1.12)
+        for v, x in X.items():
+            x[..., :3] = 255 * (x[..., :3] / 255) ** (np.log(t / 255) / np.log(L[v] / 255)); i = Image.fromarray(x.clip(0, 255).astype('uint8')); al = i.getchannel('A')
+            i = E_.Brightness(E_.Contrast(E_.Color(i.convert('RGB')).enhance(1.45)).enhance(1.12)).enhance(1.1); i.putalpha(al); i.save(os.path.join(ROOT, 'img', f'd_{n}{v}.webp'), quality=84)
     open(out, 'w').write('// Écrit par tools/images/especes.py : largeur et hauteur de chaque vue des dragons peints (d trois quarts, f face, p profil, q trois quarts dos, b dos).\nexport const VUES = ' + json.dumps(M) + ';\n')
     print(len(M), 'espèces peintes')
 
