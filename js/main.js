@@ -69,7 +69,7 @@ const app = {
     } catch (e) { res.title = 'Résultat en attente'; res.stars = null; res.win = true; res.txt = S.pendingRaid ? 'Le serveur ne répond pas. Ton combat est gardé et sera renvoyé tout seul.' : e.message; }
     sfx(res.win ? 'win' : 'lose'); ui.result(res);
   },
-  startRaid(level, team) { this.level = level; this.speed = 1; this.begin(new Battle({ ...raidSetup(level), army: team })); ui.toast(STAGES[level]?.boss ? 'Le boss prépare ses coups au sol : étourdis-le pour les annuler.' : 'Touche le bord de la caldeira pour lâcher tes dragons.'); },
+  startRaid(level, team) { this.level = level; this.speed = 1; this.begin(new Battle({ ...raidSetup(level), army: team })); const R = STAGES[level]?.rule; if (R) for (const t of ui.ruleOf('c' + level).filter((t) => !t.startsWith('Le Mélandrake')).slice(0, 2).reverse()) ui.toast(t); if (!R || STAGES[level].boss) ui.toast(STAGES[level]?.boss ? 'Le boss prépare ses coups au sol : étourdis-le pour les annuler.' : 'Touche le bord de la caldeira pour lâcher tes dragons.'); },
   startTrial(i, team) { const o = i === 'jour' ? G.dayTrial(this.S) : null; this.trial = i; this.speed = 1; this.begin(new Battle({ ...(o ? trialSetup(o.i, { L: o.L, biome: o.biome }) : trialSetup(i)), army: team })); ui.toast(ui.ruleOf(i)[0]); },
   finishTrial(B, i) {
     const S = this.S, st = B.stars(), r = G.endTrial(S, i, st), name = i === 'jour' ? 'Épreuve du jour' : TRIALS[i].name; G.bump(S, 'react', B.reactions); G.bump(S, 'cast', B.casts);
@@ -89,13 +89,14 @@ const app = {
     const rw = reward(this.level), res = { reactions: B.reactions }, L = this.level, camp = L < RAIDS;
     G.bump(S, 'react', B.reactions); G.bump(S, 'cast', B.casts);
     if (B.player === 'att') {
-      const st = B.stars(), win = st > 0, first = win && camp && !S.stars[L], boss = STAGES[L]?.boss, k = win ? .4 + st * .2 : B.pct() * .3;
+      const st = B.stars(), win = st > 0, first = win && camp && !S.stars[L], boss = STAGES[L]?.boss, R = STAGES[L]?.rule, k = win ? .4 + st * .2 : B.pct() * .3;
       const again = !first && camp && win ? .6 : 1;
       res.win = win; res.stars = st; res.e = Math.round(rw.e * k * again);
       if (win) { const els = [...new Set(B.ents.filter((e) => e.guard).flatMap((e) => e.els))]; res.ess = Object.fromEntries(els.slice(0, 4).map((e) => [e, Math.round(rw.s * again)])); }
       if (win) { G.bump(S, 'raid'); if (boss) G.bump(S, 'boss'); if (camp) G.bump(S, 'star', Math.max(0, st - S.stars[L])); const luck = boss && first ? 1 : boss ? .4 : first ? .3 : camp ? .12 : .35; if (L > 2 && Math.random() < luck) { const o = relicDrop(L, Math.random, boss && first ? 1 : 0); G.addRelic(S, o); res.relic = o; } }
       if (camp) S.stars[L] = Math.max(S.stars[L], st); else if (win) S.rift++;
-      res.title = win ? 'Raid gagné' : 'Raid repoussé'; res.txt = win ? boss ? `${boss[0]} est vaincu.${first ? ' Une nouvelle apparence de caldeira est à toi.' : ''}` : `${STAGES[L]?.name || 'La Faille'} est à toi.` : boss ? `${boss[0]} doit tomber pour gagner. Pose tes dragons espacés et garde un étourdissement pour ses coups au sol.` : 'Il faut 50 % de destruction ou le Cœur. De nouvelles espèces changeront la donne.';
+      res.title = win ? 'Raid gagné' : 'Raid repoussé'; res.txt = win ? boss ? `${boss[0]} est vaincu.${first ? ' Une nouvelle apparence de caldeira est à toi.' : ''}` : `${STAGES[L]?.name || 'La Faille'} est à toi.` : boss ? `${boss[0]} doit tomber pour gagner. Pose tes dragons espacés et garde un étourdissement pour ses coups au sol.` : R?.loot ? 'Il restait des jarres debout. Lâche tes dragons du côté où elles sont les plus proches.' : R?.seal ? 'Il fallait faire tomber le Cœur : garde ta résonance pour briser le sceau, elle compte triple.' : R ? 'Relis la règle et change ton escouade. Si ce raid te résiste, tu peux passer au suivant et revenir.' : 'Il faut 50 % de destruction ou le Cœur. De nouvelles espèces changeront la donne.';
+      if (win && B.freed) { const sp = G.rescue(S, L); if (sp) { res.gift = sp; res.txt += ` Le ${SPECIES[sp].name} délivré te confie un œuf rare.`; } }
       if (first && STAGES[L].gift) { // la place est garantie : l'œuf offert s'ajoute même si le couvoir est plein
         const g = STAGES[L].gift, t = 6e3; S.eggs.push({ id: S.uid++, d: newDragon(g), until: Date.now() + t, total: t }); res.gift = g; res.txt += ` Tu rapportes un œuf de ${SPECIES[g].name}, une essence nouvelle à mélanger.`;
       }

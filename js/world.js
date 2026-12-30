@@ -182,6 +182,7 @@ export class World {
       if (e.building && B.shielded(e)) { const r = z * .95, g = ctx.createRadialGradient(x, y - z * .35, r * .4, x, y - z * .35, r); g.addColorStop(0, 'rgba(120,240,255,0)'); g.addColorStop(.8, 'rgba(120,240,255,.16)'); g.addColorStop(1, 'rgba(190,255,255,.5)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - z * .35, r, 0, TAU); ctx.fill(); }
       const top = y - z * (boss ? 2.5 : e.building ? topOf(e.type, e.lv) + (e.guard ? .45 : .08) : .3 + .82 * (D?.grow || 1));
       if (boss) { this.label(e.name, x, top - 9, '#ffe08a', 17); if (e.stun > 0) this.label('Étourdi', x, top - 30, '#c8f4ff', 14); }
+      if (e.captive || e.prize) { const c = e.captive ? '#d8ff9a' : '#ffd23a'; ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = 3.5; ctx.shadowColor = c; ctx.shadowBlur = 10; ctx.beginPath(); ctx.ellipse(x, y, z * (.95 + .05 * Math.sin(this.t * 4)), z * .62, 0, 0, TAU); ctx.stroke(); ctx.restore(); this.label(e.captive ? 'Captif' : 'À piller', x, top - 8, c, 13); }
       if (e.seal) seals.push([e, x, top - 6, z]); else if (boss || e.hp < e.max || e.shield > 0) this.#bar(x, top, z * (boss ? 2.6 : .8), e.hp / e.max, e.side === B.player ? '#7ed33a' : '#ff5a3a', e.shield / e.max);
       let n = 0; const tag = (c, on) => { if (!on) return; ctx.fillStyle = c; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x - z * .3 + n++ * 11, top - 8, 4.5, 0, TAU); ctx.fill(); ctx.stroke(); };
       tag('#bdf0ff', e.stun > 0); tag('#ff7a1f', e.burnT > 0); tag('#ff9db0', e.vuln > 0); tag('#f2ee5a', e.haste > 0);
@@ -222,6 +223,7 @@ export class World {
       else if (v.k === 'die') { this.fx.push({ k: 'ring', x: v.x, y: v.y, r: v.b ? 1.6 : 1, c: '#ffffff', a: 0, d: .45, els: '' }); if (v.type === 'coeur' || v.type === 'boss') this.shake = .6; else if (v.b) this.shake = Math.max(this.shake, .18); }
       else if (v.k === 'warn') this.fx.push({ k: 'warn', x: v.x, y: v.y, r: 2.4, src: v.src, a: 0, d: v.t });
       else if (v.k === 'seal') this.fx.push({ k: 'txt', x: v.x, y: v.y - 2.6, txt: v.left ? `Sceau : encore ${v.left}` : 'Sceau brisé !', c: '#ffe27a', a: 0, d: v.left ? .9 : 1.6, big: !v.left });
+      else if (v.k === 'free') this.fx.push({ k: 'txt', x: v.x, y: v.y - 2.4, txt: 'Dragon délivré !', c: '#d8ff9a', a: 0, d: 1.8, big: true });
       else if (v.k === 'break') { this.fx = this.fx.filter((f) => f.k !== 'warn'); this.fx.push({ k: 'txt', x: v.x, y: v.y - 2.4, txt: 'Attaque brisée', c: '#bdf0ff', a: 0, d: 1.4, big: true }); }
       else if (v.k === 'deploy') this.fx.push({ k: 'ring', x: v.x, y: v.y, r: 1, c: '#fff6c2', a: 0, d: .4, els: '' });
     }

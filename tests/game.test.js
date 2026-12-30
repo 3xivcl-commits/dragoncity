@@ -7,7 +7,7 @@ import { Battle, enemyBase, incursion, GAUGE, raidSetup, resim, relicDrop, trial
 import { STAGES, BIOMES, rollMissions, biomeFactor, cleanSkin, dayKey, TRIALS, GAMES, GAME_PAID, ruleBlock, ruleOk, ruleEls, ruleText, dailyTrial } from '../js/content.js';
 import { cleanDragon, cleanBase, cleanNick } from '../js/rules.js';
 import { Vol, Festin, medal, memScore } from '../js/jeux.js';
-import { play, squad, trialSquad } from '../tools/tune.mjs';
+import { play, squad, trialSquad, ruleSquad } from '../tools/tune.mjs';
 
 const T0 = 1e12;
 const mk = (sp, lv = 1) => ({ sp, lv, g: [2, 2, 2], trait: 'infatigable', pearl: false });
@@ -83,7 +83,7 @@ const avg = (level, mod = (d) => d) => [1, 2, 3, 4].reduce((p, i) => p + play(sq
 test('campagne : 60 raids gagnables par l\'escouade attendue, sans mur', () => {
   assert.equal(STAGES.length, 60); assert.equal(new Set(STAGES.map((s) => s.name)).size, 60); assert.equal(STAGES.filter((s) => s.boss).length, 6);
   assert.ok(play(squad(0, 1), raidSetup(0)).stars() >= 1, 'raid 1 avec les deux dragons de départ');
-  for (let i = 0; i < 60; i++) { const p = avg(i); assert.ok(p > .5, `raid ${i + 1} : ${p}`); }
+  for (let i = 0; i < 60; i++) if (!STAGES[i].rule) { const p = avg(i); assert.ok(p > .5, `raid ${i + 1} : ${p}`); } // les raids uniques ont leur propre objectif, jugé plus bas
 });
 test('équilibrage : une escouade trop faible ou sans mélange réussit moins bien', () => {
   let weak = 0, good = 0; for (const L of [16, 26, 36, 46, 56]) { good += avg(L); weak += avg(L, (d) => ({ ...d, lv: Math.max(1, d.lv - 7), rk: 0 })); }
@@ -208,4 +208,18 @@ test('doublons : on garde les meilleurs et tout ce qui est précieux', () => {
   const s = G.fresh(T0), add = (o) => G.addDragon(s, { ...mk('BM', 3), ra: 1, ...o }).d; const best = add({ lv: 9 }), junk = [add({}), add({}), add({ lv: 2 })], keep = [add({ ra: 3 }), add({ pearl: true }), add({ name: 'Zed' }), add({ fav: true })];
   const l = G.dupes(s, 1); assert.ok(junk.every((d) => l.includes(d)) && keep.every((d) => !l.includes(d))); assert.ok(l.includes(best), 'un légendaire de même espèce est le meilleur'); assert.ok(!G.dupes(s, 2).includes(best));
   const r = G.releaseMany(s, G.dupes(s, 2).map((d) => d.id)); assert.ok(r.n >= 3 && keep.every((d) => s.dragons.includes(d))); assert.ok(G.release(s, keep[3]).err); assert.notEqual(G.twin(s, best), keep[3]);
+});
+
+test('raids uniques : plus de la moitié de la campagne, variés, gagnables par une escouade qui suit la règle', () => {
+  const U = STAGES.map((s, L) => ({ ...s, L })).filter((s) => s.rule); assert.ok(U.length > 30); assert.ok(new Set(U.map((s) => JSON.stringify(s.rule))).size > 28, 'peu de répétitions');
+  let w = 0; for (const s of U) { let one = 0; for (let j = 0; j < 4; j++) { const q = ruleSquad(s.rule, j + 1, s.L, s.L); assert.equal(ruleBlock(s.rule, q), null, s.name); one += play(q, { ...raidSetup(s.L), seed: j }, j).stars() > 0; } assert.ok(one > 0, `${s.name} jamais gagné`); w += one; } assert.ok(w / U.length / 4 > .75, w / U.length / 4);
+});
+test('raids uniques : captif, pillage, renforts, air toxique et contournement', () => {
+  const at = (k) => STAGES.findIndex((s) => s.rule?.[k]), go = (L, army) => new Battle({ ...raidSetup(L), army }), run = (B, f) => { for (let i = 0; i < 1500 && !B.over; i++) { B.step(1 / 30); B.events.length = 0; f?.(B); } return B; }, big = (sp) => ({ ...mk(sp, 25), rk: 3 });
+  let B = go(at('captive'), [big('BM')]); const n = B.ents.find((e) => e.captive); assert.ok(n); B.deploy(0, 0, 11.5); n.hp = 1; run(B); assert.ok(B.freed && B.freed.side === 'att');
+  B = go(at('loot'), [big('BM')]); assert.ok(B.ents.some((e) => e.prize)); B.ents.forEach((e) => { if (!e.prize) e.hp = 0; }); assert.equal(B.stars(), 0, 'jarres debout'); B.ents.forEach((e) => { e.hp = 0; }); assert.equal(B.stars(), 3);
+  B = go(at('spawn'), [big('R')]); B.deploy(0, 0, 11.5); let foes = 0; run(B, () => { foes = Math.max(foes, B.ents.filter((e) => e.d && e.side === 'def' && e.hp > 0).length); }); assert.ok(foes > 0 && foes <= 6);
+  const L = at('toxic'), hurt = (sp) => { const b = go(L, [big(sp)]); b.ents.forEach((e) => { e.dmg = 0; }); b.deploy(0, 0, 11.5); for (let i = 0; i < 120; i++) b.step(1 / 30); return b.army[0].ent.hp / b.army[0].ent.max; }; assert.equal(hurt('S'), 1); assert.ok(hurt('B') < .95);
+  const s = G.fresh(T0), c = at('captive'); s.stars[c - 1] = 1; assert.ok(G.raidOpen(s, c) && G.raidOpen(s, c + 1) && !G.raidOpen(s, c + 2)); assert.ok(!G.raidOpen(Object.assign(G.fresh(T0), { stars: STAGES.map((_, i) => +(i === 8)) }), 10), 'un boss ne se contourne pas');
+  assert.ok(G.rescue(s, c)); assert.equal(G.rescue(s, c), null); assert.equal(s.eggs.length, 1);
 });

@@ -1,5 +1,5 @@
 // Interface : HUD, panneaux, HUD de combat, écrans de fusion et de révélation.
-import { STAGES, RAIDS, BIOMES, BIOME_IDS, biomeOf, biomeFactor, RELICS, RARITY, FEATS, THEMES, BANNERS, themeOpen, levelCap, MAX_RANK, missionText, progress, rollMissions, TRIALS, GAMES, ruleOk, ruleBlock, ruleText, ruleEls } from './content.js';
+import { STAGES, RAIDS, BIOMES, BIOME_IDS, biomeOf, biomeFactor, RELICS, RARITY, FEATS, THEMES, BANNERS, themeOpen, levelCap, MAX_RANK, missionText, progress, rollMissions, TRIALS, GAMES, ruleOk, ruleBlock, ruleText, ruleEls, TRIAL_ORDER } from './content.js';
 import { ELS, ELEMENTS, SPECIES, SPECIES_IDS, REACTIONS, TRAITS, BUILDINGS, MAX_LV, TIERS, PREFS, PRISM, RARE, raOf, key, reactionsOf } from './data.js';
 import * as G from './state.js';
 import { odds, rarity, maxAtk, stats, power, dailySpecies } from './fusion.js';
@@ -325,8 +325,8 @@ export class UI {
   v_raid(ch) {
     const S = this.S, team = this.team(), g = G.guards(S), wait = S.nextInc > Date.now(), next = S.stars.findIndex((x) => !x), lvl = S.held;
     const c = ch === undefined ? (next < 0 ? 5 : Math.floor(next / 10)) : +ch, id = BIOME_IDS[c], Z = BIOMES[id];
-    const open = (i) => i === 0 || S.stars[i - 1];
-    const st = STAGES.slice(c * 10, c * 10 + 10).map((s, k) => { const i = c * 10 + k, lock = !open(i), r = reward(i); return `<button class="stage ${i === next ? 'next' : ''} ${s.boss ? 'boss' : ''}" data-act="raid:${i}" ${lock ? 'disabled' : ''}><span class="no">${i + 1}</span><span>${s.name}<br><small>${lock ? 'Gagne le raid précédent' : `${s.boss ? `Boss : ${s.boss[0]}, ` : ''}${n(r.e)} éclats${s.gift && !S.stars[i] ? `, œuf ${ELEMENTS[s.gift].name}` : ''}${s.boss && !S.stars[i] ? ', relique et décor' : ''}`}</small></span>${stars(S.stars[i])}</button>`; }).join('');
+    const open = (i) => G.raidOpen(S, i);
+    const st = STAGES.slice(c * 10, c * 10 + 10).map((s, k) => { const i = c * 10 + k, lock = !open(i), r = reward(i); return `<button class="stage ${i === next ? 'next' : ''} ${s.boss ? 'boss' : s.rule ? 'uniq' : ''}" data-act="${s.rule ? `open:trial:c${i}` : `raid:${i}`}" ${lock ? 'disabled' : ''}><span class="no">${i + 1}</span><span>${s.name}<br><small>${lock ? 'Gagne le raid précédent' : `${s.rule ? `<b class="sp">${this.tagOf(s.rule)}</b> ` : ''}${s.boss ? `Boss : ${s.boss[0]}, ` : ''}${n(r.e)} éclats${s.gift && !S.stars[i] ? `, œuf ${ELEMENTS[s.gift].name}` : ''}${s.boss && !S.stars[i] ? ', relique et décor' : ''}`}</small></span>${stars(S.stars[i])}</button>`; }).join('');
     const rift = next < 0, deep = RAIDS + S.rift, F = rift && BIOMES[biomeOf(deep)];
     return { t: 'Campagne', b: `${this.hub('raid')}<button class="btn red big" data-act="pvp">${I.raid}Attaquer de vrais joueurs</button>
       ${rift ? `<button class="stage next" data-act="raid:${deep}"><span class="no">∞</span><span>La Faille, profondeur ${S.rift + 1}<br><small>${F.name} : ${ELEMENTS[F.up].name} avantagée, ${ELEMENTS[F.down].name} affaiblie. ${n(reward(deep).e)} éclats</small></span></button>` : ''}
@@ -337,37 +337,41 @@ export class UI {
   }
   hub(on) { return `<div class="hub">${[['raid', 'Campagne'], ['trials', 'Épreuves'], ['games', 'Mini-jeux']].map(([k, t]) => `<button class="${on === k ? 'on' : ''}" data-act="open:${k}">${t}</button>`).join('')}</div>`; }
   // ---------- Épreuves ----------
-  rule(i) { return i === 'jour' ? TRIALS[G.dayTrial(this.S).i].rule : TRIALS[i].rule; }
+  /** i : 'jour', un numéro d'épreuve, ou 'c' suivi du numéro d'un raid unique de la campagne. */
+  about(i) { const c = String(i)[0] === 'c' && +i.slice(1); if (c !== false) return { ...STAGES[c], L: c, camp: true }; if (i === 'jour') { const D = G.dayTrial(this.S); return { ...D, name: 'Épreuve du jour', rule: TRIALS[D.i].rule, day: true }; } return TRIALS[i]; }
+  rule(i) { return this.about(i).rule; }
+  /** Mot-clé d'une règle, pour la liste. */
+  tagOf(R) { return R.captive ? 'Sauvetage' : R.loot ? 'Pillage' : R.seal ? 'Sceau' : R.spawn ? 'Renforts' : R.toxic ? 'Air toxique' : R.slow === 'M' ? 'Inondation' : R.slow ? 'Grand froid' : R.storm ? 'Tempête' : R.need ? 'Les six essences' : R.all ? `${ELEMENTS[R.all].name} obligatoire` : R.ban ? 'Essences interdites' : R.immune ? 'Peau dure' : R.uniq ? 'Aucun double' : R.size ? 'Petite escouade' : R.tier ? 'Rang limité' : R.regen ? 'Pierre vivante' : 'Contre la montre'; }
   ruleOf(i) { return ruleText(this.rule(i)); }
   v_trials() {
     const S = this.S, D = G.dayTrial(S), won = S.stars.filter(Boolean).length;
     return { t: 'Épreuves', b: `${this.hub('trials')}<p class="muted">Ici la puissance ne suffit pas : chaque épreuve a sa règle, et le Mélandrake n'y entre pas. Trois étoiles rapportent un œuf rare.</p>
       <button class="stage next trial" data-act="open:trial:jour" ${won < 3 ? 'disabled' : ''}><span class="no">${I.time}</span><span>Épreuve du jour<br><small>${won < 3 ? 'S\'ouvre après 3 raids gagnés' : ruleText(TRIALS[D.i].rule)[0]}</small></span>${stars(D.stars)}</button>
-      ${TRIALS.map((t, i) => { const ok = G.trialOpen(S, i); return `<button class="stage trial" data-act="open:trial:${i}" ${ok ? '' : 'disabled'}><span class="no">${i + 1}</span><span>${t.name}<br><small>${ok ? ruleText(t.rule)[0] : `S'ouvre après ${t.L} raids gagnés, tu en as ${won}`}</small></span>${stars(S.trials[i])}</button>`; }).join('')}` };
+      ${TRIAL_ORDER.map((i, k) => { const t = TRIALS[i], ok = G.trialOpen(S, i); return `<button class="stage trial" data-act="open:trial:${i}" ${ok ? '' : 'disabled'}><span class="no">${k + 1}</span><span>${t.name}<br><small>${ok ? `<b class="sp">${this.tagOf(t.rule)}</b> ${ruleText(t.rule)[0]}` : `S'ouvre après ${t.L} raids gagnés, tu en as ${won}`}</small></span>${stars(S.trials[i])}</button>`; }).join('')}` };
   }
   /** Escouade d'épreuve : celle choisie pour cette règle, sinon une proposition valable. */
   trialTeam(i) {
     const S = this.S, R = this.rule(i), g = G.guards(S), can = S.dragons.filter((d) => !g.has(d.id) && ruleOk(R, d)), max = Math.min(G.teamSize(S), R.size || 9); this.tt ||= {};
     if (!this.tt[i]) {
-      const Z = i === 'jour' ? G.dayTrial(S).biome : TRIALS[i].biome, l = can.map((d) => [d, power(d) * biomeFactor(Z, d)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]), out = [], free = (d) => !out.includes(d) && !(R.uniq && out.some((o) => o.sp === d.sp));
+      const Z = this.about(i).biome, l = can.map((d) => [d, power(d) * biomeFactor(Z, d) * (d.sp.includes(R.toxic || R.slow || '?') ? 1.4 : 1) * (R.immune && d.sp.includes(R.immune) ? 1 - .7 / d.sp.length : 1)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]), out = [], free = (d) => !out.includes(d) && !(R.uniq && out.some((o) => o.sp === d.sp));
       for (const e of ruleEls(R)) if (!out.some((d) => d.sp.includes(e))) { const d = l.find((x) => free(x) && x.sp.includes(e)); if (d) out.push(d); }
       for (const d of l) if (out.length < max && free(d)) out.push(d); this.tt[i] = out.slice(0, max).map((d) => d.id);
     }
     return this.tt[i].map((id) => can.find((d) => d.id === id)).filter(Boolean);
   }
   v_trial(i) {
-    const S = this.S, day = i === 'jour', T = day ? G.dayTrial(S) : TRIALS[i], R = this.rule(i), team = this.trialTeam(i), Z = BIOMES[T.biome], g = G.guards(S), max = Math.min(G.teamSize(S), R.size || 9), why = ruleBlock(R, team), rw = reward(T.L), won = day ? T.stars : S.trials[i], need = ruleEls(R);
-    return { t: day ? 'Épreuve du jour' : T.name, b: `<div class="rules">${ruleText(R).map((x) => `<p>${x}</p>`).join('')}</div>${need.length || R.all ? `<div class="reacts">${(need.length ? need : [R.all]).map((e) => { const ok = team.some((d) => d.sp.includes(e)); return `<span class="tag ${ok ? 'yes' : 'nope'}">${eic(e)}${ok ? 'présente' : 'manque'}</span>`; }).join('')}</div>` : ''}
-      <p class="row biome"><span>${eic(Z.up)} ${ELEMENTS[Z.up].name} : +20 % de dégâts</span><span>${eic(Z.down)} ${ELEMENTS[Z.down].name} : −20 %</span></p><p class="muted">${won ? `Déjà réussie : ${n(rw.e * .35)} éclats par victoire${won < 3 ? ', et plus pour chaque nouvelle étoile' : ''}.` : `Première victoire : au moins ${n(rw.e * (day ? 2 : 2.5))} éclats${day ? ' et peut-être une relique' : ' et une relique'}.`}</p>
+    const S = this.S, T = this.about(i), day = !!T.day, R = T.rule, like = R.toxic || R.slow, team = this.trialTeam(i), Z = BIOMES[T.biome], g = G.guards(S), max = Math.min(G.teamSize(S), R.size || 9), why = ruleBlock(R, team), rw = reward(T.L), won = day ? T.stars : T.camp ? S.stars[T.L] : S.trials[i], need = ruleEls(R);
+    return { t: T.name, b: `${T.camp ? `<p class="muted">Raid unique n° ${T.L + 1}${T.boss ? `, boss : ${T.boss[0]}` : ''}</p>` : ''}<div class="rules">${ruleText(R).map((x) => `<p>${x}</p>`).join('')}</div>${need.length || R.all || like ? `<div class="reacts">${(need.length ? need : [R.all || like]).map((e) => { const ok = team.some((d) => d.sp.includes(e)); return `<span class="tag ${ok ? 'yes' : 'nope'}">${eic(e)}${ok ? 'présente' : like && !need.length && !R.all ? 'conseillée' : 'manque'}</span>`; }).join('')}</div>` : ''}
+      <p class="row biome"><span>${eic(Z.up)} ${ELEMENTS[Z.up].name} : +20 % de dégâts</span><span>${eic(Z.down)} ${ELEMENTS[Z.down].name} : −20 %</span></p><p class="muted">${T.camp ? `Jusqu'à ${n(rw.e * (won ? .6 : 1))} éclats${T.gift && !won ? `, œuf ${ELEMENTS[T.gift].name}` : ''}${R.captive && !S.saved?.[T.L] ? `, et un œuf rare de ${SPECIES[R.captive].name} si tu le délivres` : ''}${T.boss && !won ? ', relique et décor' : ''}.${T.boss ? '' : ' Trop dur ? Tu peux passer au raid suivant et revenir.'}` : won ? `Déjà réussie : ${n(rw.e * .35)} éclats par victoire${won < 3 ? ', et plus pour chaque nouvelle étoile' : ''}.` : `Première victoire : au moins ${n(rw.e * (day ? 2 : 2.5))} éclats${day ? ' et peut-être une relique' : ' et une relique'}.`}</p>
       <div class="row sp"><h3>Escouade, ${team.length} sur ${max}</h3><button class="btn alt" data-act="autoTrial:${i}">Proposer</button></div>${this.picker((d) => ({ act: `pickTrial:${i}`, on: team.includes(d), off: g.has(d.id) }), (d) => ruleOk(R, d))}`,
-      f: `${why ? `<span class="why">${why}</span>` : ''}<button class="btn red big" data-act="goTrial:${i}" ${why ? 'disabled' : ''}>Lancer l'épreuve</button>` };
+      f: `${why ? `<span class="why">${why}</span>` : ''}<button class="btn red big" data-act="goTrial:${i}" ${why ? 'disabled' : ''}>${T.camp ? 'Lancer le raid' : 'Lancer l\'épreuve'}</button>` };
   }
   autoTrial(i) { delete this.tt[i]; this.draw(); }
   pickTrial(i, id) {
     id = +id; const S = this.S, R = this.rule(i), d = this.D(id), l = this.trialTeam(i).map((x) => x.id), max = Math.min(G.teamSize(S), R.size || 9); if (G.guards(S).has(id)) return this.no('Ce dragon garde un perchoir.');
     if (l.includes(id)) l.splice(l.indexOf(id), 1); else if (l.length >= max) return this.no('Escouade complète : retire un dragon d\'abord.'); else if (R.uniq && l.some((x) => this.D(x).sp === d.sp)) return this.no('Cette espèce est déjà dans l\'escouade.'); else l.push(id); this.tt[i] = l; this.draw();
   }
-  goTrial(i) { const t = this.trialTeam(i), why = ruleBlock(this.rule(i), t); if (why) return this.no(why); this.close(); this.app.startTrial(i === 'jour' ? i : +i, t); }
+  goTrial(i) { const t = this.trialTeam(i), why = ruleBlock(this.rule(i), t); if (why) return this.no(why); const T = this.about(i); this.close(); if (T.camp) this.app.startRaid(T.L, t); else this.app.startTrial(T.day ? i : +i, t); }
   trials() { $('#overlay').hidden = true; this.open('trials'); }
   // ---------- Mini-jeux ----------
   v_games() {

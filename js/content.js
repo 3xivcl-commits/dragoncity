@@ -18,7 +18,16 @@ export const BIOMES = {
 };
 export const BIOME_IDS = Object.keys(BIOMES);
 const GIFTS = { 0: 'S', 1: 'O', 3: 'G', 5: 'R' };
-export const STAGES = BIOME_IDS.flatMap((biome, c) => BIOMES[biome].raids.split('|').map((name, i) => ({ name, biome, gift: GIFTS[c * 10 + i], boss: i === 9 ? BIOMES[biome].boss : null })));
+// Raids uniques de la campagne : numéro du raid (0 = premier) et règle. Voir TRIALS pour le sens de chaque clé.
+const UNIQUE = {
+  2: { captive: 'MS' }, 4: { toxic: 'S' }, 6: { size: 3 }, 7: { loot: 1, time: 70 }, 8: { spawn: 14 }, 9: { immune: 'B', prism: 1 },
+  11: { slow: 'M' }, 13: { seal: { coeur: ['MS', 4] } }, 15: { loot: 1, time: 60 }, 16: { captive: 'MO' }, 18: { all: 'M' }, 19: { spawn: 16, prism: 1 },
+  21: { tier: 2 }, 23: { toxic: 'S', regen: 1 }, 24: { captive: 'SG' }, 26: { ban: ['O'], spawn: 14 }, 28: { seal: { coeur: ['SR', 5] } }, 29: { regen: 1, prism: 1 },
+  31: { storm: 1 }, 33: { immune: 'O' }, 34: { loot: 1, storm: 1 }, 36: { captive: 'BOG' }, 38: { spawn: 12, time: 80 }, 39: { storm: 1, prism: 1 },
+  41: { slow: 'B' }, 43: { captive: 'MGR' }, 44: { seal: { coeur: ['BG', 5] } }, 46: { uniq: 1 }, 48: { all: 'B' }, 49: { slow: 'B', prism: 1 },
+  51: { spawn: 12, immune: 'R' }, 52: { captive: 'SOG' }, 54: { seal: { coeur: ['GR', 5], obelisque: ['BO', 1] } }, 56: { size: 5, time: 75 }, 57: { need: ELS }, 58: { storm: 1, regen: 1 }, 59: { seal: { boss: ['OG', 4] }, prism: 1 },
+};
+export const STAGES = BIOME_IDS.flatMap((biome, c) => BIOMES[biome].raids.split('|').map((name, i) => ({ name, biome, gift: GIFTS[c * 10 + i], rule: UNIQUE[c * 10 + i] || null, boss: i === 9 ? BIOMES[biome].boss : null })));
 export const RAIDS = STAGES.length;
 export const biomeOf = (level) => (level < RAIDS ? STAGES[level].biome : BIOME_IDS[level % 6]);
 export const BIOME_UP = 1.2, BIOME_DOWN = .8;
@@ -32,7 +41,9 @@ export function biomeFactor(biome, d) {
 
 // ---------- Épreuves : des raids à règles spéciales, où la composition compte plus que la puissance ----------
 // seal : [réaction, nombre] qui brise le sceau de ce bâtiment, invulnérable avant ; all : essence que tous portent ; ban : essences exclues ;
-// tier : rang maximal ; size : taille d'escouade ; uniq : pas deux fois la même espèce ; time : durée ; regen : les bâtiments repoussent sauf s'ils brûlent ; storm : la foudre frappe les groupes.
+// tier : rang maximal ; size : taille d'escouade ; uniq : pas deux fois la même espèce ; time : durée ; regen : les bâtiments repoussent sauf s'ils brûlent ; storm : la foudre frappe les groupes ;
+// captive : un dragon prisonnier d'un nid se bat pour toi une fois libre ; loot : il faut piller toutes les jarres ; spawn : les nids lâchent un dragon ennemi toutes les n secondes ;
+// toxic, slow : l'air blesse, ou ralentit, ceux qui ne portent pas cette essence ; immune : les tirs de cette essence ne font rien ; need : essences à réunir ; prism : le Mélandrake est admis.
 export const TRIALS = [
   { name: 'Le Sceau de vapeur', L: 3, biome: 'recif', rule: { seal: { coeur: ['BM', 4] } } },
   { name: 'La Nichée pure', L: 7, biome: 'foret', rule: { tier: 1 } },
@@ -46,12 +57,20 @@ export const TRIALS = [
   { name: 'Les Deux Sceaux', L: 42, biome: 'glacier', rule: { seal: { coeur: ['MG', 4], obelisque: ['OR', 1] } } },
   { name: 'L\'Armée de pierre', L: 48, biome: 'citadelle', rule: { all: 'R', time: 70 } },
   { name: 'Sans feu ni foudre', L: 55, biome: 'cendre', rule: { ban: ['B', 'O'], seal: { coeur: ['SG', 6] } } },
+  { name: 'La Grande Évasion', L: 5, biome: 'cendre', rule: { captive: 'BM', time: 60 } },
+  { name: 'L\'Air vicié', L: 13, biome: 'foret', rule: { toxic: 'S', size: 4 } },
+  { name: 'Le Casse', L: 22, biome: 'recif', rule: { loot: 1, time: 45, tier: 2 } },
+  { name: 'La Ruche', L: 35, biome: 'foret', rule: { spawn: 9 } },
+  { name: 'Nuit polaire', L: 46, biome: 'glacier', rule: { slow: 'B', storm: 1 } },
+  { name: 'Le Conseil des six', L: 58, biome: 'citadelle', rule: { need: ELS, tier: 2 } },
 ];
+/** Ordre d'affichage : de la plus facile à la plus dure. */
+export const TRIAL_ORDER = TRIALS.map((_, i) => i).sort((a, b) => TRIALS[a].L - TRIALS[b].L);
 /** Essences dont l'escouade ne peut pas se passer. */
-export const ruleEls = (R) => [...new Set(Object.values(R.seal || {}).flatMap(([k]) => [...k]))];
+export const ruleEls = (R) => [...new Set([...(R.need || []), ...Object.values(R.seal || {}).flatMap(([k]) => [...k])])];
 /** Ce dragon a-t-il le droit d'entrer ? Le Mélandrake porte tout : il est toujours exclu. */
 export function ruleOk(R, d) {
-  const s = SPECIES[d.sp]; return s.tier <= Math.min(3, R.tier || 3) && (!R.all || s.els.includes(R.all)) && !(R.ban || []).some((e) => s.els.includes(e));
+  const s = SPECIES[d.sp]; return s.tier <= Math.min(R.prism ? 4 : 3, R.tier || 4) && (!R.all || s.els.includes(R.all)) && !(R.ban || []).some((e) => s.els.includes(e));
 }
 /** Pourquoi cette escouade est refusée, ou null. */
 export function ruleBlock(R, team) {
@@ -59,12 +78,15 @@ export function ruleBlock(R, team) {
   if (R.size && team.length > R.size) return `${R.size} dragons au plus.`; if (R.uniq && new Set(team.map((d) => d.sp)).size < team.length) return 'Pas deux fois la même espèce.';
   const no = ruleEls(R).filter((e) => !team.some((d) => SPECIES[d.sp].els.includes(e))); return no.length ? `Il te manque : ${no.map((e) => ELEMENTS[e].name).join(', ')}.` : null;
 }
-const WHERE = { coeur: 'le Cœur', obelisque: 'les obélisques', perchoir: 'les perchoirs' };
+const WHERE = { coeur: 'le Cœur', boss: 'le boss', obelisque: 'les obélisques', perchoir: 'les perchoirs' };
 export const ruleText = (R) => [
   ...Object.entries(R.seal || {}).map(([t, [k, m]]) => `Un sceau protège ${WHERE[t]} : seul ${REACTIONS[k].name} (${[...k].map((e) => ELEMENTS[e].name).join(' + ')}) le brise${m > 1 ? `, ${m} fois. Ta résonance compte triple` : ''}.`),
+  R.captive && `Un ${SPECIES[R.captive].name} est prisonnier d'un nid ennemi : détruis ce nid et il se battra pour toi.`, R.loot && 'Objectif pillage : toutes les jarres doivent tomber. Tes dragons foncent dessus.',
+  R.spawn && `Les nids ennemis lâchent des dragons toutes les ${R.spawn} secondes : fais-les taire vite.`, R.toxic && `L'air est toxique : seuls les dragons qui portent ${ELEMENTS[R.toxic].name} y résistent.`,
+  R.slow && `${R.slow === 'M' ? 'L\'eau monte' : 'Le froid mord'} : sans ${ELEMENTS[R.slow].name}, un dragon avance deux fois moins vite.`, R.immune && `Les tirs de ${ELEMENTS[R.immune].name} ne font aucun dégât.`, R.need && 'Ton escouade doit réunir les six essences.',
   R.all && `Tous tes dragons doivent porter ${ELEMENTS[R.all].name}.`, R.ban && `${R.ban.map((e) => ELEMENTS[e].name).join(' et ')} : interdits.`,
   R.tier === 1 && 'Seulement des dragons purs, à une essence.', R.tier === 2 && 'Pas plus de deux essences par dragon.', R.size && `${R.size} dragons, pas un de plus.`, R.uniq && 'Chaque dragon doit être d\'une espèce différente.',
-  R.time && `${R.time} secondes au lieu de 100.`, R.regen && 'Les bâtiments repoussent tout seuls, sauf quand ils brûlent : pense à Brasier et à Magma.', R.storm && 'La foudre s\'abat sur les dragons groupés : lâche-les espacés.', !R.tier && 'Le Mélandrake reste au nid.',
+  R.time && `${R.time} secondes au lieu de 100.`, R.regen && 'Les bâtiments repoussent tout seuls, sauf quand ils brûlent : pense à Brasier et à Magma.', R.storm && 'La foudre s\'abat sur les dragons groupés : lâche-les espacés.', !R.tier && !R.prism && 'Le Mélandrake reste au nid.',
 ].filter(Boolean);
 /** Épreuve du jour : une règle que le joueur peut remplir, à sa hauteur. */
 export function dailyTrial(s, now = new Date()) {

@@ -2,7 +2,7 @@
 import { BUILDINGS, REACTIONS, SPECIES, ELS, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine, enclose, wallMax } from './data.js';
 import { stats, newDragon } from './fusion.js';
 import { STAGES, RAIDS, TRIALS, biomeOf, biomeFactor, RELIC_IDS } from './content.js';
-import { STRENGTH, TRIAL_FORCE, TRIAL_DAY } from './balance.js';
+import { STRENGTH, BASE, TRIAL_FORCE, TRIAL_DAY } from './balance.js';
 
 export const DURATION = 100;
 export const GAUGE = 100;
@@ -22,8 +22,8 @@ const cuts = (w, ax, ay, bx, by) => side(ax, ay, bx, by, w.x1, w.y1) * side(ax, 
 
 export class Battle {
   /** base : bâtiments ; army : dragons ; player : 'att' ou 'def' */
-  constructor({ base, army, player = 'att', seed = 1, waves = false, script = null, endTick = Infinity, biome = null, skin = null, force = 1, rule = null }) {
-    this.t = 0; this.rule = rule; this.limit = rule?.time || DURATION; this.bolt = 6; this.over = false; this.events = []; this.player = player; this.gauge = 40; this.reactions = 0;
+  constructor({ base, army, player = 'att', seed = 1, waves = false, script = null, endTick = Infinity, biome = null, skin = null, force = 1, rule = null, lv = 1 }) {
+    this.t = 0; this.rule = rule; this.lv = lv; this.force = force; this.swarm = 5; this.nth = 0; this.limit = rule?.time || DURATION; this.bolt = 6; this.over = false; this.events = []; this.player = player; this.gauge = 40; this.reactions = 0;
     this.tick = 0; this.log = []; this.script = script; this.cursor = 0; this.endTick = endTick;
     this.biome = biome; this.skin = skin; this.casts = 0;
     this.rnd = rngFrom(seed); this.ents = []; this.n = 0;
@@ -40,7 +40,9 @@ export class Battle {
       if (b.type === 'coeur') Object.assign(e, { els: ['B'], dmg: (16 + 7 * b.lv) * force, rng: 3.4, react: 1 });
       if (b.type === 'boss') { const g = stats(b.guard); Object.assign(e, { guard: b.guard, name: b.name, els: SPECIES[b.guard.sp].els, dmg: g.dmg * 1.3 * force, rng: 4.6, react: g.react, tele: 5 }); e.hp = e.max = e.max + g.hp * 2 * force; }
     }
-    if (rule?.seal) for (const e of this.ents) { const S = rule.seal[e.type === 'boss' ? 'coeur' : e.type]; if (S) e.seal = { k: S[0], n: S[1], max: S[1] }; }
+    if (rule?.seal) for (const e of this.ents) { const S = rule.seal[e.type]; if (S) e.seal = { k: S[0], n: S[1], max: S[1] }; }
+    if (rule?.captive) { const e = this.ents.find((o) => o.type === 'nid'); if (e) e.captive = grow({ sp: rule.captive, g: [5, 5, 5], trait: 'tenace', ra: 2 }, lv + 2); }
+    if (rule?.loot) for (const e of this.ents) if (e.type === 'coffre') e.prize = true;
     // Les remparts sont à part : ils ne comptent ni dans la destruction ni dans les cibles
     const W = base.find((b) => b.type === 'rempart'), hp = W && BUILDINGS.rempart.hp * pow(1.26, W.lv - 1) * force;
     this.walls = W ? W.seg.map((s) => ({ id: ++this.n, side: 'def', type: 'rempart', wall: true, lv: W.lv, seg: s, ...edgeLine(s), hp, max: hp, hits: 0, stun: 0, vuln: 0, crack: 0, burn: 0, burnT: 0, shield: 0, mark: null, markT: 0, rcd: 0 })) : [];
@@ -64,13 +66,15 @@ export class Battle {
     if (!a || a.used || this.over || !this.canDeploy(x, y)) return false;
     a.used = true;
     if (!this.waves) this.log.push([this.tick, 'd', i, x, y]);
-    const s = stats(a.d), e = this.#ent('att', { x, y }, s.hp);
-    s.dmg *= biomeFactor(this.biome, a.d);
-    Object.assign(e, { d: a.d, els: SPECIES[a.d.sp].els, dmg: s.dmg, rng: s.rng, spd: s.spd, pref: s.pref, react: s.react, dir: x > 0 ? -1 : 1, leech: s.leech, rate: s.rate });
-    e.shield = s.hp * s.guardShield;
-    a.ent = e;
+    a.ent = this.#dragon(a.d, 'att', x, y);
     this.events.push({ k: 'deploy', x, y });
     return true;
+  }
+  #dragon(d, side, x, y, k = 1) {
+    const s = stats(d), e = this.#ent(side, { x, y }, s.hp * k);
+    s.dmg *= biomeFactor(this.biome, d) * k;
+    Object.assign(e, { d, els: SPECIES[d.sp].els, dmg: s.dmg, rng: s.rng, spd: s.spd, pref: s.pref, react: s.react, dir: x > 0 ? -1 : 1, leech: s.leech, rate: s.rate });
+    e.shield = s.hp * s.guardShield; return e;
   }
   /** Résonance : le joueur mélange lui-même deux essences sur le terrain. */
   cast(e1, e2, x, y) {
@@ -91,7 +95,7 @@ export class Battle {
     if (this.shielded(e)) n *= .5;
     if (e.shield > 0) { const a = Math.min(e.shield, n); e.shield -= a; n -= a; }
     n = Math.min(n, e.hp); e.hp -= n;
-    if (e.hp <= 0) { if (e.wall) this.up--; this.events.push({ k: 'die', x: e.x, y: e.y, b: !!e.building, type: e.type }); }
+    if (e.hp <= 0) { if (e.wall) this.up--; this.events.push({ k: 'die', x: e.x, y: e.y, b: !!e.building, type: e.type }); if (e.captive) { this.freed = this.#dragon(e.captive, 'att', e.x, e.y); this.events.push({ k: 'free', x: e.x, y: e.y }); } }
     return n;
   }
   #react(id, src, x, y, area = 1) {
@@ -121,7 +125,7 @@ export class Battle {
     if (e.building) return foes.filter((o) => dist(o, e) <= e.rng).sort((a, b) => dist(a, e) - dist(b, e))[0];
     // Un sceau n'attire que les dragons qui portent une de ses essences, tant qu'il reste autre chose à frapper
     const open = this.rule?.seal ? foes.filter((o) => !o.seal || e.els.some((x) => o.seal.k.includes(x))) : foes, can = open.length ? open : foes;
-    let pool = can.filter((o) => o.type === e.pref);
+    let pool = can.filter((o) => (o.prize ? e.side === 'att' : !this.rule?.loot && o.type === e.pref));
     if (!pool.length) pool = can;
     return pool.sort((a, b) => dist(a, e) - dist(b, e))[0];
   }
@@ -164,6 +168,11 @@ export class Battle {
       e.aim = { x: best.x, y: best.y }; e.tele = 1.8; this.events.push({ k: 'warn', x: best.x, y: best.y, t: 1.8, src: e });
     }
   }
+  /** Renforts : chaque nid encore debout lâche à son tour un dragon, six en vol au plus. */
+  #hive(dt) {
+    this.swarm -= dt; if (this.swarm > 0) return; this.swarm = this.rule.spawn; const l = this.ents.filter((e) => e.type === 'nid' && e.hp > 0); if (!l.length || this.ents.filter((e) => e.d && e.side === 'def' && e.hp > 0).length >= 6) return;
+    for (const e of l.slice(0, 2)) { const p = ['B', 'M', 'S', 'O', 'G', 'R'][this.nth++ % 6], q = ['M', 'S', 'O', 'G', 'R', 'B'][this.nth % 6]; this.#dragon(grow({ sp: this.lv < 5 ? p : key([p, q]), g: [3, 3, 3], trait: 'tenace', ra: 1 }, this.lv), 'def', e.x, e.y, Math.min(1.5, this.force) * .7); this.events.push({ k: 'deploy', x: e.x, y: e.y }); }
+  }
   /** Épreuve de l'orage : la foudre vise le groupe le plus serré, annoncée au sol. */
   #storm(dt) {
     this.bolt -= dt; if (this.bolt > 0) return; const C = this.core();
@@ -189,12 +198,14 @@ export class Battle {
       this.deploy(i, Math.cos(ang) * 10, Math.sin(ang) * 9);
     });
     if (this.rule?.storm) this.#storm(dt);
+    if (this.rule?.spawn) this.#hive(dt);
     if (this.up) for (const w of this.walls) for (const k of ['markT', 'rcd']) if (w[k] > 0) w[k] -= dt;
     for (const e of this.ents) {
       if (e.hp <= 0) continue;
       for (const k of ['stun', 'immune', 'haste', 'vuln', 'crack', 'markT', 'rcd', 'cd']) if (e[k] > 0) e[k] -= dt * (k === 'cd' && e.haste > 0 ? 1.5 : 1);
       if (e.burnT > 0) { e.burnT -= dt; this.#hurt(e, e.burn * dt); if (e.hp <= 0) continue; }
       if (this.rule?.regen && e.building && e.burnT <= 0 && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * .02 * dt);
+      if (this.rule?.toxic && e.side === 'att' && !e.els.includes(this.rule.toxic)) { this.#hurt(e, e.max * .022 * dt); if (e.hp <= 0) continue; }
       if (!e.dmg || e.stun > 0) continue;
       if (!e.tg || e.tg.hp <= 0 || e.building) e.tg = this.#target(e);
       if (e.type === 'boss') this.#boss(e, dt);
@@ -202,15 +213,15 @@ export class Battle {
       let d = dist(e, tg), to = tg;
       if (!e.building) {
         if (Math.abs(tg.x - e.x) > .1) e.dir = tg.x > e.x ? 1 : -1;
-        if (this.up) { to = this.#path(e, tg); if (to !== tg) { d = dist(e, to); if (to.wall) tg = to; } }
-        if (to.wall ? d > e.rng : to !== tg || d > e.rng) { const v = Math.min(d, e.spd * (e.haste > 0 ? 1.5 : 1) * dt) / d; e.x += (to.x - e.x) * v; e.y += (to.y - e.y) * v; continue; }
+        if (this.up && e.side === 'att') { to = this.#path(e, tg); if (to !== tg) { d = dist(e, to); if (to.wall) tg = to; } }
+        if (to.wall ? d > e.rng : to !== tg || d > e.rng) { const v = Math.min(d, e.spd * (e.haste > 0 ? 1.5 : 1) * (this.rule?.slow && e.side === 'att' && !e.els.includes(this.rule.slow) ? .5 : 1) * dt) / d; e.x += (to.x - e.x) * v; e.y += (to.y - e.y) * v; continue; }
         for (const o of this.ents) if (o !== e && o.d && o.hp > 0) { const s = dist(o, e); if (s < .8 && s > .001) { const x = e.x + (e.x - o.x) / s * dt * .8, y = e.y + (e.y - o.y) / s * dt * .8; if (!this.up || this.#free(e.x, e.y, x, y)) { e.x = x; e.y = y; } } }
       }
       if (e.cd > 0) continue;
       e.cd = 1 / (e.rate || 1);
       const el = e.els[e.hits++ % e.els.length];
       this.events.push({ k: 'shot', from: e, to: tg, el });
-      const done = this.#hurt(tg, e.dmg * (tg.wall && e.els.includes('R') ? 2 : 1));
+      const done = this.rule?.immune === el && e.side === 'att' ? 0 : this.#hurt(tg, e.dmg * (tg.wall && e.els.includes('R') ? 2 : 1));
       if (e.leech) e.hp = Math.min(e.max, e.hp + done * e.leech);
       if (tg.markT > 0 && tg.mark !== el && tg.rcd <= 0) {
         this.#react(key([tg.mark, el]), e, tg.x, tg.y); tg.markT = 0; tg.rcd = .9;
@@ -223,12 +234,12 @@ export class Battle {
   pct() { return 1 - this.ents.filter((e) => e.building).reduce((p, e) => p + Math.max(0, e.hp), 0) / this.total; }
   core() { return this.ents.find((e) => e.type === 'coeur' || e.type === 'boss'); }
   coreDown() { return this.core().hp <= 0; }
-  stars() { const p = this.pct(); if ((this.core().type === 'boss' || this.rule?.seal) && !this.coreDown()) return 0; return (p >= .5 ? 1 : 0) + (this.coreDown() ? 1 : 0) + (p >= .999 ? 1 : 0); }
+  stars() { const p = this.pct(); if (this.rule?.loot) return this.ents.some((e) => e.prize && e.hp > 0) ? 0 : 1 + (p >= .5 ? 1 : 0) + (this.coreDown() ? 1 : 0); if ((this.core().type === 'boss' || this.rule?.seal) && !this.coreDown()) return 0; return (p >= .5 ? 1 : 0) + (this.coreDown() ? 1 : 0) + (p >= .999 ? 1 : 0); }
 }
 
 /** Rejoue un combat complet et rend son résultat. Utilisé par le serveur comme arbitre. */
-export function resim({ base, army, seed, log, ticks, biome = null, force = 1 }) {
-  const B = new Battle({ base, army, seed, biome, force, script: log, endTick: ticks });
+export function resim({ base, army, seed, log, ticks, biome = null, force = 1, rule = null, lv = 1 }) {
+  const B = new Battle({ base, army, seed, biome, force, rule, lv, script: log, endTick: ticks });
   while (!B.over) { B.step(1 / TPS); B.events.length = 0; }
   return { stars: B.stars(), pct: B.pct(), ticks: B.tick, reactions: B.reactions };
 }
@@ -266,8 +277,9 @@ export function enemyBase(level, seed = level * 97 + 5) {
   return base;
 }
 /** Force d'un raid, réglée par simulation ; la Faille continue de monter. */
-export const strength = (level) => (level < RAIDS ? STRENGTH[level] ?? 1 : (STRENGTH[RAIDS - 2] ?? 1) * pow(1.05, level - RAIDS + 1));
-export const raidSetup = (level) => ({ base: enemyBase(Math.min(level, 400)), biome: biomeOf(level), force: strength(level), seed: level + 1 });
+export const strength = (level) => (level < RAIDS ? STRENGTH[level] ?? 1 : (BASE[RAIDS - 2] ?? 1) * pow(1.05, level - RAIDS + 1));
+export const plainForce = (level) => BASE[level] ?? 1;
+export const raidSetup = (level) => ({ base: enemyBase(Math.min(level, 400)), biome: biomeOf(level), force: strength(level), seed: level + 1, rule: STAGES[level]?.rule || null, lv: 1 + level * .4 });
 export const reward = (level) => ({ e: Math.round(170 * pow(1.09, Math.min(level, 80))), s: 6 + Math.floor(Math.min(level, 80) * .7) });
 export function incursion(level, seed) {
   const rnd = rngFrom(seed);
@@ -277,7 +289,7 @@ export function incursion(level, seed) {
 export const DAY_LV = [4, 14, 28, 42, 56]; // niveaux où l'épreuve du jour est réglée ; entre deux, on interpole
 const dayForce = (i, L) => { const T = TRIAL_DAY[i]; if (!T) return 1; let k = 0; while (k < 3 && L > DAY_LV[k + 1]) k++; const u = Math.max(0, Math.min(1, (L - DAY_LV[k]) / (DAY_LV[k + 1] - DAY_LV[k]))); return T[k] * (1 - u) + T[k + 1] * u; };
 export function trialSetup(i, { L, biome = TRIALS[i].biome, force = 0 } = {}) {
-  const l = L ?? TRIALS[i].L; return { base: L === undefined ? enemyBase(l, 7700 + i) : enemyBase(l), biome, seed: 7700 + i, rule: TRIALS[i].rule, force: force || (L === undefined ? TRIAL_FORCE[i] ?? 1 : dayForce(i, l)) * strength(l) };
+  const l = L ?? TRIALS[i].L; return { base: L === undefined ? enemyBase(l, 7700 + i) : enemyBase(l), biome, seed: 7700 + i, rule: TRIALS[i].rule, lv: 1 + l * .4, force: force || (L === undefined ? TRIAL_FORCE[i] ?? 1 : dayForce(i, l)) * plainForce(l) };
 }
 /** Relique trouvée en raid : rareté selon l'avancée. */
 export function relicDrop(level, rnd = Math.random, bonus = 0) {

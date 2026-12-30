@@ -266,6 +266,13 @@ export function releaseMany(s, ids) {
   const e0 = s.eclats, set = new Set(ids); let n = 0; for (const d of s.dragons.filter((x) => set.has(x.id))) if (!release(s, d).err) n++; return { n, e: s.eclats - e0 };
 }
 // ---------- Épreuves et mini-jeux ----------
+/** Un raid unique qui résiste peut être contourné : le suivant s'ouvre dès que celui d'avant est gagné. */
+export const raidOpen = (s, i) => i === 0 || !!s.stars[i - 1] || (i > 1 && !!STAGES[i - 1].rule && !STAGES[i - 1].boss && !!s.stars[i - 2]);
+/** Dragon captif délivré : la première victoire avec lui offre un œuf rare de son espèce. */
+export function rescue(s, L) {
+  const sp = STAGES[L].rule?.captive; if (!sp || (s.saved ||= {})[L]) return null; s.saved[L] = 1; const t = 6e3;
+  s.eggs.push({ id: s.uid++, d: newDragon(sp, Math.random, { ra: 2 }), until: Date.now() + t, total: t }); return sp;
+}
 export const trialOpen = (s, i) => s.stars.filter(Boolean).length >= TRIALS[i].L;
 export const dayTrial = (s) => { if (s.tday?.k !== dayKey()) s.tday = { k: dayKey(), ...dailyTrial(s), stars: 0 }; return s.tday; };
 /** Résultat d'une épreuve : i de 0 à 11, ou 'jour'. */
