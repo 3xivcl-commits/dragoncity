@@ -1,12 +1,7 @@
 // Images des dragons : cinq vues peintes par espèce, et une version recolorée tant qu'une espèce n'est pas encore peinte.
 import { SPECIES } from './data.js';
+import { VUES } from './vues.js';
 
-/** Largeur et hauteur de chaque vue (d trois quarts, f face, p profil, q trois quarts dos, b dos). */
-export const VUES = {
-  B: { d: [.843, .818], f: [.85, .823], p: [.875, .762], q: [.858, .755], b: [.826, .79] }, M: { d: [.837, .846], f: [.89, .818], p: [.893, .729], q: [.828, .791], b: [.846, .788] },
-  S: { d: [.843, .906], f: [.905, .866], p: [.875, .828], q: [.822, .822], b: [.823, .821] }, O: { d: [.921, .869], f: [1, .837], p: [.926, .869], q: [.97, .757], b: [.96, .781] },
-  G: { d: [.679, .746], f: [.841, .743], p: [.838, .701], q: [.794, .703], b: [.834, .748] }, R: { d: [.818, .785], f: [.863, .771], p: [.845, .765], q: [.862, .71], b: [.839, .77] },
-};
 const SIZE = { B: 1.32, M: 1.27, S: 1.25, O: 1.32, G: 1.29, R: 1.36 };
 // Articulations de chaque vue : ailes [côté, début x, bas y, pivot x, pivot y], milieu des pattes, queue visible ou non.
 export const JOINTS = {
@@ -22,7 +17,7 @@ const TINT = { B: '#ff4a1c', M: '#12b6cf', S: '#6fc92c', O: '#8a4dff', G: '#a5e4
 const formOf = (id) => FORMS[id] || id;
 export const artOf = (id) => (VUES[id] ? id : formOf(id)[0]);
 export const boxOf = (id, v) => VUES[artOf(id)][v];
-export const sizeOf = (id) => (SIZE[artOf(id)]) * [0, 1, 1.06, 1.13, 1.28][SPECIES[id].tier];
+export const sizeOf = (id) => (SIZE[artOf(id)] || 1.3) * [0, 1, 1.06, 1.13, 1.28][SPECIES[id].tier];
 
 // ---------- Chargement ----------
 const imgs = {}; let ping = 0;
