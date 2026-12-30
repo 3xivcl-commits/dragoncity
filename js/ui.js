@@ -50,7 +50,8 @@ export class UI {
     let h = `<div class="top"><div class="chipbar num"><span title="Éclats" style="color:#d9b36a">${I.gem}${n(S.eclats)}</span>${ELS.map((e) => `<span title="${ELEMENTS[e].name}"><span class="el" style="background:${ELEMENTS[e].c};width:21px;height:21px">${SVG(ICONS[e])}</span>${n(S.ess[e])}</span>`).join('')}</div>`;
     if (q) { const [a, b] = q.p(S), ok = a >= b; h += `<button class="quest ${ok ? 'done' : ''}" data-act="quest"><span>${q.t}</span><small>${ok ? `Récupérer ${n(q.e)} éclats` : `${Math.min(a, b)} sur ${b}, récompense ${n(q.e)}`}</small></button>`; }
     const due = G.toClaim(S); h += `<div class="tools"><button class="sq" data-act="open:goals" aria-label="Missions${due ? `, ${due} à récupérer` : ''}" title="Missions">${I.goals}${due ? `<span class="dot">${due}</span>` : ''}</button><button class="sq" data-act="open:relics" aria-label="Reliques" title="Reliques">${I.relic}</button><button class="sq" data-act="open:skin" aria-label="Apparence" title="Apparence">${I.skin}</button><button class="sq" data-act="mute" aria-label="${S.mute ? 'Activer' : 'Couper'} le son">${S.mute ? I.mute : I.sound}</button></div></div>`;
-    if (this.app.place) h += `<div class="mid"><button class="btn red" data-act="cancelPlace">Annuler le placement</button></div>`;
+    if (this.app.place?.wall) h += `<div class="mid murs"><b>Murs : ${S.wall.seg.length} sur ${G.segMax(S)}</b><button class="btn alt" data-act="autoWall">Enceinte auto</button><button class="btn red" data-act="noWall">Tout reprendre</button><button class="btn" data-act="cancelPlace">Terminé</button></div>`;
+    else if (this.app.place) h += `<div class="mid"><button class="btn red" data-act="cancelPlace">Annuler le placement</button></div>`;
     else {
       h += `<div class="mid">${pend ? `<button class="btn" data-act="collect">${I.gem}Tout récolter</button>` : ''}</div><nav class="dock">
       <button data-act="open:dragons">${I.dragons}Dragons</button><button data-act="open:grimoire">${I.book}Grimoire</button>
@@ -66,7 +67,17 @@ export class UI {
   }
   mute() { this.S.mute = !this.S.mute; this.app.applyMute(); this.hud(); }
   collect() { this.app.collect(); }
-  cancelPlace() { this.app.place = null; this.hud(); }
+  cancelPlace() { this.app.place = null; this.app.save(); this.hud(); }
+  walls() { this.close(); this.app.place = { wall: true }; this.toast('Touche un bord ou trace avec un doigt. Deux doigts pour déplacer la vue.'); this.hud(); }
+  autoWall() { G.autoWall(this.S); this.app.sound('build'); this.hud(); }
+  noWall() { this.S.wall.seg = []; this.hud(); }
+  raise() { const r = G.raise(this.S); if (r.err) return this.no(r.err); this.app.sound('build'); this.app.save(); this.close(); this.hud(); }
+  v_wall() {
+    const S = this.S, b = S.wall, B = BUILDINGS.rempart; if (!b) return null; const why = G.upgradeBlock(S, b), lv = G.lvOf(S, 'rempart'), hp = (l) => Math.round(B.hp * 1.26 ** (l - 1));
+    return { t: `${B.name}, niveau ${b.lv}`, b: `<div class="hero"><canvas class="dr" data-k="b" data-sp="rempart" data-lv="${b.lv}" data-w="240" data-h="190" data-live="1"></canvas></div><p>${B.txt}</p>${lv ? `<p>Murs posés : ${b.seg.length} sur ${G.segMax(S)}. Résistance de chaque mur : ${n(hp(lv))}.</p>${b.lv < MAX_LV ? `<p class="muted">Niveau ${b.lv + 1} : 5 murs de plus et ${n(hp(b.lv + 1))} de résistance.</p>` : ''}<div class="row"><button class="btn alt" data-act="walls">Disposer les murs</button></div>` : ''}${this.looks('rempart', b.lv)}`, f: this.works(b, why, 'raise') };
+  }
+  looks(type, lv) { return `<h3>Ses dix niveaux</h3><div class="looks">${Array.from({ length: MAX_LV }, (_, i) => i + 1).map((l) => `<div class="${lv === l ? 'on' : lv < l ? 'off' : ''}"><canvas class="dr" data-k="b" data-sp="${type}" data-lv="${l}" data-w="56" data-h="60"></canvas><small>${l}</small></div>`).join('')}</div>`; }
+  works(b, why, act) { return b.until ? `<span>Travaux : <b data-until="${b.until}">${fmt(b.until - Date.now())}</b></span>` : `${why ? `<span class="why">${why}</span>` : ''}${b.lv < MAX_LV ? `<button class="btn big" data-act="${act}" ${why ? 'disabled' : ''}>Niveau ${b.lv + 1} : ${n(G.upCost(b.type, b.lv))} ${I.gem}, ${fmt(G.upTime(b.type, b.lv))}</button>` : ''}`; }
   toast(t) { const d = document.createElement('div'); d.textContent = t; $('#toasts').append(d); setTimeout(() => d.remove(), 2800); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); }
   no(err) { this.toast(err); this.app.sound('no'); }
 
@@ -233,7 +244,11 @@ export class UI {
 
   v_build() {
     const S = this.S;
-    return { t: 'Bâtir', b: `<p class="muted">Maçons libres : ${G.BUILDERS - G.busy(S)} sur ${G.BUILDERS}. Le Cœur de caldeira débloque davantage de bâtiments.</p>` + ['nid', 'puits', 'perchoir', 'obelisque', 'coffre'].map((t) => { const c = G.count(S, t), m = G.maxCount(S, t), cost = G.upCost(t, 0); return `<div class="line"><canvas class="dr" data-k="b" data-sp="${t}" data-w="78" data-h="76"></canvas><div><b class="n">${BUILDINGS[t].name}, ${c} sur ${m}</b><p>${BUILDINGS[t].txt}</p></div><button class="btn" data-act="place:${t}" ${c >= m || S.eclats < cost || G.busy(S) >= G.BUILDERS ? 'disabled' : ''}>${n(cost)} ${I.gem}</button></div>`; }).join('') };
+    return { t: 'Bâtir', b: `<p class="muted">Maçons libres : ${G.BUILDERS - G.busy(S)} sur ${G.BUILDERS}. Le Cœur de caldeira débloque davantage de bâtiments.</p>` + ['nid', 'puits', 'perchoir', 'obelisque', 'coffre'].map((t) => { const c = G.count(S, t), m = G.maxCount(S, t), cost = G.upCost(t, 0); return `<div class="line"><canvas class="dr" data-k="b" data-sp="${t}" data-w="78" data-h="76"></canvas><div><b class="n">${BUILDINGS[t].name}, ${c} sur ${m}</b><p>${BUILDINGS[t].txt}</p></div><button class="btn" data-act="place:${t}" ${c >= m || S.eclats < cost || G.busy(S) >= G.BUILDERS ? 'disabled' : ''}>${n(cost)} ${I.gem}</button></div>`; }).join('') + this.wallLine() };
+  }
+  wallLine() {
+    const S = this.S, W = S.wall, B = BUILDINGS.rempart, low = G.lvOf(S, 'coeur') < 2, cost = G.upCost('rempart', 0);
+    return `<div class="line"><canvas class="dr" data-k="b" data-sp="rempart" data-lv="${W?.lv || 1}" data-w="78" data-h="76"></canvas><div><b class="n">${B.name}${W ? `, niveau ${W.lv}` : ''}</b><p>${low ? 'Se débloque avec le Cœur au niveau 2. ' : ''}${B.txt}</p></div>${W ? '<button class="btn" data-act="open:wall">Voir</button>' : `<button class="btn" data-act="raise" ${low || S.eclats < cost || G.busy(S) >= G.BUILDERS ? 'disabled' : ''}>${n(cost)} ${I.gem}</button>`}</div>`;
   }
   place(t) { this.close(); this.app.place = { type: t }; this.toast('Touche une case verte pour bâtir.'); this.hud(); }
   move(id) { this.close(); this.app.place = { id: +id }; this.toast('Touche la case de destination.'); this.hud(); }
@@ -247,8 +262,8 @@ export class UI {
     if (b.type === 'coeur') x = `<p>Escouade de raid : ${G.teamSize(S)} dragons.</p>`;
     if (b.type === 'creuset' || b.type === 'couvoir') x = '<div><button class="btn red" data-act="open:fusion">Ouvrir le creuset</button></div>';
     if (b.type === 'perchoir') x = `<h3>Gardien</h3><p class="muted">Ses essences et ses réactions deviennent celles de la tour. Un gardien ne part pas en raid. Touche-le pour le retirer.</p><div class="grid">${this.sorted().map((d) => this.card(d, { act: `guard:${b.id}`, on: b.guard === d.id, off: b.guard !== d.id && G.guards(S).has(d.id) })).join('')}</div>`;
-    return { t: `${B.name}, niveau ${b.lv}`, b: `<div class="hero"><canvas class="dr" data-k="b" data-sp="${b.type}" data-lv="${b.lv}" data-id="${b.id}" data-w="240" data-h="190" data-live="1"></canvas></div><p>${B.txt}</p>${x}<h3>Ses dix niveaux</h3><div class="looks">${Array.from({ length: MAX_LV }, (_, i) => i + 1).map((l) => `<div class="${b.lv === l ? 'on' : b.lv < l ? 'off' : ''}"><canvas class="dr" data-k="b" data-sp="${b.type}" data-lv="${l}" data-w="56" data-h="60"></canvas><small>${l}</small></div>`).join('')}</div><div class="row"><button class="btn alt" data-act="move:${b.id}">Déplacer</button></div>`,
-      f: b.until ? `<span>Travaux : <b data-until="${b.until}">${fmt(b.until - Date.now())}</b></span>` : `${why ? `<span class="why">${why}</span>` : ''}${b.lv < MAX_LV ? `<button class="btn big" data-act="up:${b.id}" ${why ? 'disabled' : ''}>Niveau ${b.lv + 1} : ${n(G.upCost(b.type, b.lv))} ${I.gem}, ${fmt(G.upTime(b.type, b.lv))}</button>` : ''}` };
+    return { t: `${B.name}, niveau ${b.lv}`, b: `<div class="hero"><canvas class="dr" data-k="b" data-sp="${b.type}" data-lv="${b.lv}" data-id="${b.id}" data-w="240" data-h="190" data-live="1"></canvas></div><p>${B.txt}</p>${x}${this.looks(b.type, b.lv)}<div class="row"><button class="btn alt" data-act="move:${b.id}">Déplacer</button></div>`,
+      f: this.works(b, why, `up:${b.id}`) };
   }
   up(id) { const r = G.upgrade(this.S, this.S.buildings.find((b) => b.id === +id)); if (r.err) return this.no(r.err); this.app.sound('build'); this.app.save(); this.close(); this.hud(); }
   guard(bid, id) { const b = this.S.buildings.find((x) => x.id === +bid); G.setGuard(this.S, b, b.guard === +id ? null : +id); this.app.save(); this.draw(); this.hud(); }

@@ -1,5 +1,5 @@
 // Simulation des raids et des incursions, sans rendu. Les événements visuels sortent par `events`.
-import { BUILDINGS, REACTIONS, SPECIES, ELS, allHexes, hexDist, hexPos, key, rngFrom } from './data.js';
+import { BUILDINGS, REACTIONS, SPECIES, ELS, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine, enclose, wallMax } from './data.js';
 import { stats, newDragon } from './fusion.js';
 import { STAGES, RAIDS, biomeOf, biomeFactor, RELIC_IDS } from './content.js';
 import { STRENGTH } from './balance.js';
@@ -13,6 +13,13 @@ const len = (x, y) => Math.sqrt(x * x + y * y);
 const dist = (a, b) => len(a.x - b.x, a.y - b.y);
 const pow = (b, n) => { let x = 1; while (n-- > 0) x *= b; return x; };
 
+// ---------- Chemins : les assaillants contournent un rempart ou le percent, au plus rapide ----------
+const CELLS = allHexes(7).map((h) => ({ ...h, ...hexPos(h.q, h.r) })), CELL = new Map(CELLS.map((c, i) => [c.q + ',' + c.r, i]));
+const NEAR = CELLS.map((c) => SIDES.flatMap(([a, b]) => [[c.q + a, c.r + b], [c.q - a, c.r - b]]).map(([q, r]) => { const i = CELL.get(q + ',' + r); return i === undefined ? null : { i, k: edgeOf(c.q, c.r, q, r).join() }; }).filter(Boolean));
+const cellAt = (p) => { let b = 0, bd = Infinity; for (let i = 0; i < CELLS.length; i++) { const x = CELLS[i].x - p.x, y = CELLS[i].y - p.y, d = x * x + y * y; if (d < bd) { bd = d; b = i; } } return b; };
+const side = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+const cuts = (w, ax, ay, bx, by) => side(ax, ay, bx, by, w.x1, w.y1) * side(ax, ay, bx, by, w.x2, w.y2) <= 0 && side(w.x1, w.y1, w.x2, w.y2, ax, ay) * side(w.x1, w.y1, w.x2, w.y2, bx, by) < 0;
+
 export class Battle {
   /** base : bâtiments ; army : dragons ; player : 'att' ou 'def' */
   constructor({ base, army, player = 'att', seed = 1, waves = false, script = null, endTick = Infinity, biome = null, skin = null, force = 1 }) {
@@ -22,6 +29,7 @@ export class Battle {
     this.rnd = rngFrom(seed); this.ents = []; this.n = 0;
     this.army = army.map((d) => ({ d, used: false }));
     for (const b of base) {
+      if (b.type === 'rempart') continue;
       const e = this.#ent('def', hexPos(b.q, b.r), (b.type === 'boss' ? 2600 : BUILDINGS[b.type].hp) * pow(1.26, b.lv - 1) * force);
       Object.assign(e, { type: b.type, lv: b.lv, q: b.q, r: b.r, building: true });
       if (b.type === 'perchoir') {
@@ -32,6 +40,14 @@ export class Battle {
       if (b.type === 'coeur') Object.assign(e, { els: ['B'], dmg: (16 + 7 * b.lv) * force, rng: 3.4, react: 1 });
       if (b.type === 'boss') { const g = stats(b.guard); Object.assign(e, { guard: b.guard, name: b.name, els: SPECIES[b.guard.sp].els, dmg: g.dmg * 1.3 * force, rng: 4.6, react: g.react, tele: 5 }); e.hp = e.max = e.max + g.hp * 2 * force; }
     }
+    // Les remparts sont à part : ils ne comptent ni dans la destruction ni dans les cibles
+    const W = base.find((b) => b.type === 'rempart'), hp = W && BUILDINGS.rempart.hp * pow(1.26, W.lv - 1) * force;
+    this.walls = W ? W.seg.map((s) => ({ id: ++this.n, side: 'def', type: 'rempart', wall: true, lv: W.lv, seg: s, ...edgeLine(s), hp, max: hp, hits: 0, stun: 0, vuln: 0, crack: 0, burn: 0, burnT: 0, shield: 0, mark: null, markT: 0, rcd: 0 })) : [];
+    this.wallAt = new Map(this.walls.map((w) => [w.seg.join(), w])); this.up = this.walls.length; this.inside = new Set();
+    if (this.up) { // cases fermées : on n'y lâche pas de dragon
+      const out = new Set([CELLS.length - 1]), todo = [...out]; while (todo.length) for (const o of NEAR[todo.pop()]) if (!out.has(o.i) && !this.wallAt.has(o.k)) { out.add(o.i); todo.push(o.i); }
+      CELLS.forEach((c, i) => { if (!out.has(i)) this.inside.add(i); });
+    }
     this.total = this.ents.reduce((p, e) => p + e.max, 0);
     if (waves) this.army.forEach((a, i) => { a.at = 1 + Math.floor(i / 2) * 9; });
     this.waves = waves;
@@ -40,7 +56,8 @@ export class Battle {
     const e = { id: ++this.n, side, x: p.x, y: p.y, hp, max: hp, cd: .5, hits: 0, stun: 0, immune: 0, haste: 0, vuln: 0, crack: 0, burn: 0, burnT: 0, shield: 0, mark: null, markT: 0, rcd: 0 };
     this.ents.push(e); return e;
   }
-  canDeploy(x, y) { return len(x, y) < 13 && this.ents.every((e) => !e.building || e.hp <= 0 || dist(e, { x, y }) > 1.9); }
+  closed() { return [...this.inside].map((i) => CELLS[i]); }
+  canDeploy(x, y) { return len(x, y) < 13 && !(this.inside.size && this.inside.has(cellAt({ x, y }))) && this.ents.every((e) => !e.building || e.hp <= 0 || dist(e, { x, y }) > 1.9); }
   deploy(i, x, y) {
     const a = this.army[i];
     if (!a || a.used || this.over || !this.canDeploy(x, y)) return false;
@@ -73,7 +90,7 @@ export class Battle {
     if (this.shielded(e)) n *= .5;
     if (e.shield > 0) { const a = Math.min(e.shield, n); e.shield -= a; n -= a; }
     n = Math.min(n, e.hp); e.hp -= n;
-    if (e.hp <= 0) this.events.push({ k: 'die', x: e.x, y: e.y, b: !!e.building, type: e.type });
+    if (e.hp <= 0) { if (e.wall) this.up--; this.events.push({ k: 'die', x: e.x, y: e.y, b: !!e.building, type: e.type }); }
     return n;
   }
   #react(id, src, x, y, area = 1) {
@@ -92,6 +109,7 @@ export class Battle {
         if (R.haste) e.haste = Math.max(e.haste, R.haste);
       }
     }
+    if (this.up && src.side === 'att') for (const w of this.walls) if (w.hp > 0 && dist(w, { x, y }) <= r + .3) this.#hurt(w, ((R.dmg || 0) + (R.burn || 0) * 2 + (R.crack ? .8 : 0)) * P);
     this.reactions++;
     if (src.side === this.player && area === 1) this.gauge = Math.min(GAUGE, this.gauge + 3.5);
     this.events.push({ k: 'react', id, x, y, r, big: area > 1 });
@@ -102,6 +120,30 @@ export class Battle {
     let pool = foes.filter((o) => o.type === e.pref);
     if (!pool.length) pool = foes;
     return pool.sort((a, b) => dist(a, e) - dist(b, e))[0];
+  }
+  #free(ax, ay, bx, by) { for (const w of this.walls) if (w.hp > 0 && cuts(w, ax, ay, bx, by)) return false; return true; }
+  /** Chemin le plus rapide jusqu'à la cible ; percer un mur coûte le temps de l'abattre à plusieurs. */
+  #route(e, tg) {
+    const n = CELLS.length, cost = new Array(n).fill(Infinity), prev = new Array(n).fill(-1), done = new Array(n).fill(false), start = cellAt(e), hit = e.dmg * (e.rate || 1) * (e.els.includes('R') ? 2 : 1), goal = cellAt(tg); cost[start] = 0; let end = -1;
+    for (;;) {
+      let i = -1, c = Infinity; for (let j = 0; j < n; j++) if (!done[j] && cost[j] < c) { c = cost[j]; i = j; }
+      if (i < 0) break; done[i] = true; if (i === goal) { end = i; break; }
+      for (const o of NEAR[i]) { const w = this.wallAt.get(o.k), k = c + 1.733 + (w && w.hp > 0 ? 1 + w.hp / hit * e.spd * .4 : 0); if (k < cost[o.i]) { cost[o.i] = k; prev[o.i] = i; } }
+    }
+    const out = []; for (let i = end; i >= 0 && i !== start; i = prev[i]) out.unshift(i); e.cell = start; return out;
+  }
+  /** Où aller, ou quel mur frapper, quand un rempart barre la ligne droite. Un mur arrête aussi les tirs. */
+  #path(e, tg) {
+    if (this.#free(e.x, e.y, tg.x, tg.y)) { e.path = null; return tg; }
+    if (!e.path || e.pathTg !== tg || e.pathUp !== this.up) { e.path = this.#route(e, tg); e.pathTg = tg; e.pathUp = this.up; }
+    while (e.path.length) {
+      const c = CELLS[e.path[0]], a = CELLS[e.cell], w = this.wallAt.get(edgeOf(a.q, a.r, c.q, c.r).join());
+      if (w && w.hp > 0) return w;
+      if (dist(e, c) < .25) { e.cell = e.path.shift(); continue; }
+      if (this.#free(e.x, e.y, c.x, c.y)) return c;
+      if (dist(e, a) < .25) break; return a;
+    }
+    e.path = null; let best = tg, bd = Infinity; for (const w of this.walls) if (w.hp > 0 && cuts(w, e.x, e.y, tg.x, tg.y)) { const q = dist(e, w); if (q < bd) { bd = q; best = w; } } return best;
   }
   /** Colère d'un boss : annoncée au sol, annulée si on l'étourdit avant l'impact. */
   #boss(e, dt) {
@@ -135,6 +177,7 @@ export class Battle {
       const ang = (Math.floor(i / 2) * 2.3 + (i % 2) * .35) + this.rnd();
       this.deploy(i, Math.cos(ang) * 10, Math.sin(ang) * 9);
     });
+    if (this.up) for (const w of this.walls) for (const k of ['markT', 'rcd']) if (w[k] > 0) w[k] -= dt;
     for (const e of this.ents) {
       if (e.hp <= 0) continue;
       for (const k of ['stun', 'immune', 'haste', 'vuln', 'crack', 'markT', 'rcd', 'cd']) if (e[k] > 0) e[k] -= dt * (k === 'cd' && e.haste > 0 ? 1.5 : 1);
@@ -142,18 +185,19 @@ export class Battle {
       if (!e.dmg || e.stun > 0) continue;
       if (!e.tg || e.tg.hp <= 0 || e.building) e.tg = this.#target(e);
       if (e.type === 'boss') this.#boss(e, dt);
-      const tg = e.tg; if (!tg) continue;
-      const d = dist(e, tg);
+      let tg = e.tg; if (!tg) continue;
+      let d = dist(e, tg), to = tg;
       if (!e.building) {
         if (Math.abs(tg.x - e.x) > .1) e.dir = tg.x > e.x ? 1 : -1;
-        if (d > e.rng) { const v = Math.min(d, e.spd * (e.haste > 0 ? 1.5 : 1) * dt) / d; e.x += (tg.x - e.x) * v; e.y += (tg.y - e.y) * v; continue; }
-        for (const o of this.ents) if (o !== e && o.d && o.hp > 0) { const s = dist(o, e); if (s < .8 && s > .001) { e.x += (e.x - o.x) / s * dt * .8; e.y += (e.y - o.y) / s * dt * .8; } }
+        if (this.up) { to = this.#path(e, tg); if (to !== tg) { d = dist(e, to); if (to.wall) tg = to; } }
+        if (to.wall ? d > e.rng : to !== tg || d > e.rng) { const v = Math.min(d, e.spd * (e.haste > 0 ? 1.5 : 1) * dt) / d; e.x += (to.x - e.x) * v; e.y += (to.y - e.y) * v; continue; }
+        for (const o of this.ents) if (o !== e && o.d && o.hp > 0) { const s = dist(o, e); if (s < .8 && s > .001) { const x = e.x + (e.x - o.x) / s * dt * .8, y = e.y + (e.y - o.y) / s * dt * .8; if (!this.up || this.#free(e.x, e.y, x, y)) { e.x = x; e.y = y; } } }
       }
       if (e.cd > 0) continue;
       e.cd = 1 / (e.rate || 1);
       const el = e.els[e.hits++ % e.els.length];
       this.events.push({ k: 'shot', from: e, to: tg, el });
-      const done = this.#hurt(tg, e.dmg);
+      const done = this.#hurt(tg, e.dmg * (tg.wall && e.els.includes('R') ? 2 : 1));
       if (e.leech) e.hp = Math.min(e.max, e.hp + done * e.leech);
       if (tg.markT > 0 && tg.mark !== el && tg.rcd <= 0) {
         this.#react(key([tg.mark, el]), e, tg.x, tg.y); tg.markT = 0; tg.rcd = .9;
@@ -201,6 +245,10 @@ export function enemyBase(level, seed = level * 97 + 5) {
   many('coffre', level < 25 ? 1 : 2, 2);
   if (level > 1) put('couvoir', 3);
   if (level > 3) put('creuset', 3);
+  if (lv > 1) { // une enceinte, avec quelques brèches à repérer
+    const seg = enclose(base, wallMax(lv)); for (let i = 0; i < 1 + level % 3; i++) seg.splice(Math.floor(rnd() * seg.length), 1);
+    base.push({ type: 'rempart', lv, seg });
+  }
   return base;
 }
 /** Force d'un raid, réglée par simulation ; la Faille continue de monter. */

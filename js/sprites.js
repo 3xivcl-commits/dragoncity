@@ -87,6 +87,36 @@ export class House {
   }
   free() { for (const m of [this.m, this.sh, ...this.parts, this.flag]) if (m) { this.scene.remove(m); m.material.dispose(); if (m.geometry !== quad && m.geometry !== blobG) m.geometry.dispose(); } }
 }
+/** Remparts : un maillage par rangée, pour passer devant ou derrière les bâtiments sans multiplier les tracés. */
+export class Walls {
+  constructor(scene) {
+    this.scene = scene; this.rows = []; this.sig = ''; const M = this.M = mat({ vertexColors: true });
+    M.onBeforeCompile = (h) => { h.uniforms.uT = clock; h.fragmentShader = 'uniform float uT;\n' + h.fragmentShader.replace('#include <map_fragment>', 'vec2 p=vMapUv;float t=uT;' + lire + lueur(CYAN, 'vec3(.12,.1,.3)', '2.') + fin); }; M.customProgramCacheKey = () => 'mur';
+    this.S = mat({ map: blobT });
+  }
+  /** segs : [{ x, y, x1, y1, x2, y2, s, flash, hurt }] ; tout est refait quand un mur change. */
+  draw(segs, lv, light) {
+    const t = segs.length && texture('r_' + lookOf(lv)); if (t && !t.image) return; const sig = lv + '|' + segs.map((e) => e.k).join('|');
+    if (sig !== this.sig) {
+      this.sig = sig; this.#clear(); if (!t) return; if (this.M.map !== t) { this.M.map = t; this.M.needsUpdate = true; } const rows = new Map(), posts = new Map(), at = (z) => { const k = Math.round(z * 100); let l = rows.get(k); if (!l) rows.set(k, l = []); return l; };
+      for (const e of segs) { at(e.y).push({ x: e.x, z: e.y, f: e.s, e }); for (const [x, y] of [[e.x1, e.y1], [e.x2, e.y2]]) posts.set(Math.round(x * 100) + ',' + Math.round(y * 100), { x, z: y, f: 3 }); }
+      for (const p of posts.values()) at(p.z + .01).push(p);
+      for (const [k, l] of rows) this.rows.push(this.#mesh(l, this.M, 10 + k / 100, (q, u, v) => [q.x + u, v * cosP, q.z - v * sinP], [-.8, .8, -.45, 1.15]));
+      this.rows.push(this.#mesh(segs.map((e) => ({ x: e.x, z: e.y, e, f: -1 })), this.S, 3, (q, u, v) => { const dx = q.e.x2 - q.e.x1, dz = q.e.y2 - q.e.y1; return [q.x + dx * u + dz * v + .05, .13, q.z + dz * u - dx * v + .05]; }, [-.75, .75, -.36, .36]));
+    }
+    this.M.color.set(light);
+    for (const m of this.rows) { const C = m.geometry.attributes.color; let ch = false; m.userData.l.forEach((q, i) => { const f = q.e && q.f >= 0 ? Math.round(Math.max(q.e.flash || 0, 0) * 10) / 10 + (q.e.hurt ? 2 : 0) : 0; if (f === q.was) return; q.was = f; ch = true; const h = f >= 2 ? .72 : 1, r = f % 2 * .55; for (let j = 0; j < 4; j++) C.setXYZ(i * 4 + j, h, h * (1 - r), h * (1 - r)); }); if (ch) C.needsUpdate = true; }
+  }
+  #mesh(l, M, order, place, [u0, u1, v0, v1]) {
+    const P = [], U = [], I = [], g = new THREE.BufferGeometry(); l.forEach((q, i) => {
+      const a = q.f < 0 ? 0 : (q.f % 2) / 2, b = q.f < 0 ? 0 : q.f < 2 ? .5 : 0, w = q.f < 0 ? 1 : .5; for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { P.push(...place(q, u ? u1 : u0, v ? v1 : v0)); U.push(a + u * w, b + v * w); }
+      I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
+    });
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(P.map(() => 1), 3)); g.setIndex(I);
+    const m = new THREE.Mesh(g, M); m.renderOrder = order; m.frustumCulled = false; m.userData.l = l; this.scene.add(m); return m;
+  }
+  #clear() { for (const m of this.rows) { this.scene.remove(m); m.geometry.dispose(); } this.rows = []; }
+}
 const RED = new THREE.Color('#ff3a24');
 const PENNANT = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#6b4526'; x.fillRect(6, 4, 9, 156); x.fillStyle = '#ffcf4a'; x.beginPath(); x.arc(10.5, 8, 8, 0, 7); x.fill(); const g = x.createLinearGradient(0, 18, 0, 86); g.addColorStop(0, '#f0483c'); g.addColorStop(1, '#b41f2a'); x.fillStyle = g; x.beginPath(); x.moveTo(15, 18); x.lineTo(122, 24); x.lineTo(94, 51); x.lineTo(122, 80); x.lineTo(15, 86); x.fill(); x.strokeStyle = '#ffcf4a'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#ffe08a'; x.beginPath(); x.arc(52, 51, 11, 0, 7); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 

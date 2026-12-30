@@ -168,6 +168,32 @@ add(new T.CylinderGeometry(.6,.6,.06,40),wd[0],[0,.22,0]);
   add(cyl(.22,.22,.03,24),LAVA,[0,.11,0]);for(let i=0;i<5;i++){const a=i*1.257+.3;log([cos(a)*.24,.12,sin(a)*.24],[cos(a+PI)*.05,.4,sin(a+PI)*.05],.045,wd[i%3])}
   pt('feu',0,.2,0);light('#ff9a40',1,0,.5,.1,2);
  }
+ // ---------- Remparts : un segment (trois orientations, F = 0 à 2) ou un pilier d'angle (F = 3) ----------
+ if(type==='rempart'){
+  const nx=[M('#cc7a3e',{r:.32}),gd,gd,gd][k-1],JC=[YEL[0],YEL[0],gem('#4aa8ff','#0a4ad0',.6),PU][k-1],LUM=['#ffb040','#ffc850','#ffe070','#d08aff'][k-1],top=[1,3,3,3][k-1]===s1+1||k===4&&s1===1;
+  const pal=(x,z,r,h,m,tip=.13)=>{add(cyl(r*.94,r,h,10),m,[x,h/2,z]);add(new T.ConeGeometry(r*.94,tip,10),m,[x,h+tip/2,z])};
+  const flame=(y,q=1)=>{add(cyl(.07*q,.04*q,.08*q,12),nx,[0,y,0]);add(new T.SphereGeometry(.062*q,14,10),new T.MeshBasicMaterial({color:LUM}),[0,y+.08*q,0],[0,0,0],[1,1.3,1])};
+  const rows=[0,3,3,3][k-1],h=[0,.135,.15,.165][k-1],H=rows*h,D=[0,.2,.22,.25][k-1];
+  if(F===3){
+   if(k===1){pal(0,0,.1,.56,wd[0],.16);for(const y of[.14,.4])ringT(.105,.018,y,s1?nx:metal);for(let i=0;i<4;i++){const a=i*1.57+.6;stone([cos(a)*.13,.03,sin(a)*.13],[.13,.1,.12],a)}if(s1){hornAt(.5,.08,.36,.36,.045,.12);hornAt(PI-.5,.08,.36,.36,.045,.12)}}
+   else{const P=H+[0,.13,.16,.2][k-1],r=[0,.155,.17,.185][k-1];add(cyl(r*.8,r*.95,P,20),st[2],[0,P/2,0]);for(let j=0;j<4;j++)for(let i=0;i<7;i++){const a=(i+j%2*.5)/7*TAU;brick([cos(a)*(r-.015),P/4*(j+.5),sin(a)*(r-.015)],[.09,P/4*.96,TAU*r/7*.97],-a)}ringT(r*.98,.03,P,metal);
+    if(k===2){add(new T.ConeGeometry(r*1.08,.2,20),M('#7c7a8a',{b:'rock'}),[0,P+.1,0]);add(new T.SphereGeometry(.035,10,8),metal,[0,P+.21,0]);if(s1>0){hornAt(.45,r*.9,P*.62,.32,.04,.12);hornAt(PI-.45,r*.9,P*.62,.32,.04,.12)}if(s1>1)ringT(r*1.06,.026,P*.5,gd)}
+    if(k===3){add(new T.ConeGeometry(r*1.12,.28,20),M(cloth,{r:.6}),[0,P+.14,0]);add(new T.SphereGeometry(.042,12,8),gd,[0,P+.29,0]);if(s1>0)ringT(r*1.05,.026,P*.45,gd);if(s1>1){hornAt(.45,r*.9,P*.55,.4,.045,.14,gd);hornAt(PI-.45,r*.9,P*.55,.4,.045,.14,gd)}}
+    if(k===4){add(cyl(r*1.12,r*.9,.07,20),gd,[0,P+.03,0]);crys(0,P+.05,0,.36,PU);for(const a of[.45,PI-.45])hornAt(a,r*.9,P*.5,.44,.05,.15,gd);if(s1){for(let i=0;i<3;i++){const a=i*2.1+.5;crys(cos(a)*.1,P+.03,sin(a)*.1,.2,PU,sin(a)*.5,-cos(a)*.5)}ringT(r*1.06,.028,P*.45,gd)}}}
+  }else{
+   g.rotation.y=[PI/2,PI/6,-PI/6][F];const bx=(x,y,z,w,hh,d,m)=>add(box(w,hh,d),m,[x,y,z]);
+   if(k===1){for(let i=0;i<6;i++){const x=-.42+i*.168;pal(x,J(.02),.083,.4+J(.07),wd[i%3])}for(const z of[-1,1]){beam([-.5,.15,z*.085],[.5,.15,z*.085],.05,wd[2]);beam([-.5,.32,z*.085],[.5,.32,z*.085],s1?.045:.05,s1?nx:wd[2])}if(s1)for(const x of[-.25,.25])for(const z of[-1,1])curve([[x,.12,z*.08],[x,.16,z*.2],[x,.32,z*.27]],.035,bone,1,16,1)}
+   else{bx(0,H/2,0,1,H-.02,D*.8,st[2]);for(let j=0;j<rows;j++){const n=4,w=1/n;for(let i=0;i<=n;i++){let x=-.5+(i+(j%2?.5:0))*w,ww=w;if(j%2===0){if(i===n)continue;x+=w/2-(0)}else{x-=w/2;if(i===0||i===n)ww=w}x=Math.max(-.5+w/2*.0,Math.min(.5,x));brick([x*.94,h*(j+.5),0],[ww*.97,h*.97,D+J(.02)],0)}}
+    const c=[0,.05,.05,.055][k-1];bx(0,H+c/2,0,1.02,c,D*.95,s1>1&&k===2?gd:k===2?metal:gd);
+    const m=[0,3,4,4][k-1],hm=[0,.1,.12,.13][k-1];if(k>2||s1>0)for(let i=0;i<m;i++)brick([-.5+(i+.5)/m,H+c+hm/2,0],[.6/m,hm,D*.8],0);
+    if(k>2)for(let i=0;i<m;i++)bx(-.5+(i+.5)/m,H+c+hm+.012,0,.5/m,.03,D*.7,k===4&&s1?PU:gd);
+    if(k===2&&!s1)for(const x of[-.28,0,.28])add(new T.ConeGeometry(.045,.16,8),wd[1],[x,H+.12,0]);
+    if(k===2&&s1>1)drape(.3,.3,cloth,[0,H*.62,D/2+.05],0);
+    if(k===3){if(s1<1)for(const z of[-1,1])add(new T.OctahedronGeometry(.07),gd,[0,H*.55,z*(D/2+.01)],[0,0,0],[1,1.3,.4]);else drape(.32,.34,cloth,[0,H*.6,D/2+.05],0);if(s1>1)for(const x of[-.34,.34])for(const z of[-1,1])clump(x,z*(D/2+.05),.2,JC)}
+    if(k===4){for(const x of[-.3,.3])for(const z of[-1,1])curve([[x,.12,z*D*.45],[x,.17,z*(D*.45+.14)],[x,.4,z*(D*.45+.2)]],.045,bone,1,16,1);if(s1){drape(.3,.36,cloth,[0,H*.6,D/2+.05],0);for(const x of[-.12,.12])crys(x,H+c,0,.24,PU)}else for(const z of[-1,1])add(new T.OctahedronGeometry(.08),PU,[0,H*.55,z*(D/2+.01)],[0,0,0],[1,1.35,.4])}
+   }
+  }
+  const C=new T.OrthographicCamera(-.8,.8,1.15,-.45,.1,50);C.position.copy(cam.position);C.lookAt(0,0,0);R.setClearColor(0,0);R.render(S,C);S.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});return{}}
  // ---------- Transitions : chaque niveau ajoute quelque chose, le dernier du palier annonce le métal suivant ----------
  const nx=[M('#cc7a3e',{r:.32}),gd,gd,gd][k-1],fin2=s1===[1,2,2,1][k-1],JC=[YEL[0],YEL[0],gem('#4aa8ff','#0a4ad0',.6),PU][k-1],LUM=['#ffb040','#ffc850','#ffe070','#d08aff'][k-1];
  const torch=(x,z,h=.42,y=0)=>{add(cyl(.026,.034,h,8),k>2?gd:wd[0],[x,y+h/2,z]);add(cyl(.062,.036,.07,10),nx,[x,y+h+.01,z]);add(new T.SphereGeometry(.056,14,10),new T.MeshBasicMaterial({color:LUM}),[x,y+h+.075,z],[0,0,0],[1,1.25,1])};

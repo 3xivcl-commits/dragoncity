@@ -1,22 +1,26 @@
 // Rendu du monde : l'île en relief et les personnages peints dessous, les effets et les étiquettes dessinés par-dessus.
 import * as THREE from './three.module.js';
-import { allHexes, hexPos, hexDist, REACTIONS, ELEMENTS } from './data.js';
+import { allHexes, hexPos, hexDist, REACTIONS, ELEMENTS, SIDES, okEdge, edgeLine } from './data.js';
 import { nests, fillOf, shown } from './state.js';
 import { drawBanner, icon, mix } from './art.js';
 import { DECOR } from './themes.js';
 import { makeSea } from './sea.js';
-import { House, Drake, FIT, topOf, PITCH, clock, pxl, texture } from './sprites.js';
+import { House, Drake, Walls, FIT, topOf, PITCH, clock, pxl, texture } from './sprites.js';
 
 const TAU = Math.PI * 2, INK = '#2b1a12', HOVER = .75;
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v)), low = (h) => (hexDist(h, { q: 0, r: 0 }) > 3 ? -.12 : 0);
+
+const EDGES = allHexes(5).flatMap(({ q, r }) => SIDES.map((_, s) => [q, r, s])).filter(okEdge).map((e) => ({ e, k: e.join(), s: e[2], ...edgeLine(e) }));
+const EDGE = new Map(EDGES.map((o) => [o.k, o]));
+const gap = (o, p) => { const dx = o.x2 - o.x1, dy = o.y2 - o.y1, t = clampN((p.x - o.x1) * dx + (p.y - o.y1) * dy, 0, 1); return Math.hypot(o.x1 + dx * t - p.x, o.y1 + dy * t - p.y); };
 
 export class World {
   constructor(gl, cv) {
     this.cv = cv; this.ctx = cv.getContext('2d'); this.fx = []; this.shake = 0; this.t = 0; this.tx = 0; this.tz = 0; this.dist = 20; this.far = 24; this.raid = false; this.slow = 0; this.n = 0;
     const R = this.R = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'low-power' }); this.pr = Math.min(3, devicePixelRatio || 1); R.setPixelRatio(this.pr); R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; R.toneMapping = THREE.NoToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(40, 1, .1, 200); this.sea = makeSea(this.scene);
-    this.houses = new Map(); this.drakes = new Map(); this.homes = new Map();
+    this.houses = new Map(); this.drakes = new Map(); this.homes = new Map(); this.walls = new Walls(this.scene);
     this.#island(); this.resize();
   }
   #island() {
@@ -61,6 +65,8 @@ export class World {
   unit(x, y) { const c = this.cam.position, d = c.y * Math.sin(PITCH) + (c.z - y) * Math.cos(PITCH); return this.H / (2 * Math.tan(this.cam.fov * Math.PI / 360) * Math.max(1, d)); }
   toWorld(sx, sy) { const v = new THREE.Vector3(sx / this.W * 2 - 1, 1 - sy / this.H * 2, .5).unproject(this.cam), c = this.cam.position; v.sub(c); const k = v.y < -1e-3 ? -c.y / v.y : 99; return { x: c.x + v.x * k, y: c.z + v.z * k }; }
   hexAt(sx, sy) { const p = this.toWorld(sx, sy); let best = null, bd = 1; for (const h of allHexes()) { const c = hexPos(h.q, h.r), d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = h; } } return best; }
+  /** Bord de case le plus proche du doigt, à moins de `max` unités. */
+  edgeAt(sx, sy, max = .45, only = null) { const p = this.toWorld(sx, sy); let best = null, bd = max; for (const o of EDGES) { if (only && !only.has(o.k)) continue; const d = gap(o, p); if (d < bd) { bd = d; best = o.e; } } return best; }
   /** Ce que le doigt touche au village : un bâtiment d'abord, sinon un dragon. */
   hit(S, sx, sy) {
     for (const b of [...S.buildings].sort((a, c) => c.r - a.r)) {
@@ -68,6 +74,7 @@ export class World {
       if (Math.abs(sx - x) < Math.max(22, w * .46 * u) && sy < lowY && sy > y - Math.max(22, topOf(b.type, b.lv) * u * k)) return { b };
     }
     for (const [id, D] of [...this.drakes].sort((a, c) => c[1].z - a[1].z)) { const u = this.unit(D.x, D.z), [x, y] = this.toScreen(D.x, D.z, D.y); if (typeof id === 'number' && Math.abs(sx - x) < u * .5 && sy < y + u * .15 && sy > y - u) return { d: id }; }
+    if (S.wall?.seg.length && this.edgeAt(sx, sy + 8, .3, new Set(S.wall.seg.map(String)))) return { w: true };
     return null;
   }
 
@@ -107,12 +114,14 @@ export class World {
     if (T.p >= 1) { D.to = null; D.wait = 3 + Math.random() * 6; D.rest = Math.PI * (.25 + .25 * (Math.random() * 3 | 0)); }
     return { fly: !T.walk && T.p < .93 ? 1 : 0, walk: T.walk ? 1 : 0 };
   }
-  #go(D, s) { const len = Math.max(.1, Math.hypot(s.x - D.x, s.z - D.z)); D.to = { x0: D.x, z0: D.z, y0: D.y, x: s.x, z: s.z, y: s.y, len, p: 0, walk: len < 1.9 }; }
+  #go(D, s) { const len = Math.max(.1, Math.hypot(s.x - D.x, s.z - D.z)); D.to = { x0: D.x, z0: D.z, y0: D.y, x: s.x, z: s.z, y: s.y, len, p: 0, walk: len < 1.9 && !this.#blocked(D.x, D.z, s.x, s.z) }; }
+  /** Un mur sur le trajet : le dragon l'enjambe en volant. */
+  #blocked(ax, ay, bx, by) { const f = (a, b, c, d, x, y) => (c - a) * (y - b) - (d - b) * (x - a); return (this.wallL || []).some((w) => f(ax, ay, bx, by, w.x1, w.y1) * f(ax, ay, bx, by, w.x2, w.y2) < 0 && f(w.x1, w.y1, w.x2, w.y2, ax, ay) * f(w.x1, w.y1, w.x2, w.y2, bx, by) < 0); }
   /** Éclaire le territoire d'un nid pendant quelques secondes. */
   glow(id) { this.lit = { id, t: 3 }; const H = this.houses.get(id); if (H) H.pop = 1; }
 
   home(S, dt, ui) {
-    this.#scene('home'); this.#begin(dt); this.theme(S.skin.th); const { ctx } = this, now = Date.now(), pick = ui.place, seen = new Set(), L = this.light;
+    this.#scene('home'); this.#begin(dt); this.theme(S.skin.th); const { ctx } = this, now = Date.now(), murs = ui.place?.wall, pick = murs ? null : ui.place, seen = new Set(), L = this.light;
     this.#camp(S);
     if (this.lit && (this.lit.t -= dt) <= 0) this.lit = null; const zone = this.lit && this.homes.get(this.lit.id), lb = zone && S.buildings.find((b) => b.id === this.lit.id);
     for (const { q, r } of allHexes()) {
@@ -125,17 +134,24 @@ export class World {
     }
     this.#prune(this.houses, seen);
     let room = 20; for (const N of nests(S)) { const spots = this.homes.get(N.b.id); for (const d of N.list.filter((x) => !x.away).slice(-Math.min(6, spots.length - 1))) { if (room-- <= 0) break; const D = this.#drake(d.id, d.sp, .86); D.id = d.id; D.level(d.lv); seen.add(d.id); D.draw(this.cam, dt, this.t, { ...this.#roam(D, spots, dt), light: L }); } }
-    this.#prune(this.drakes, seen); this.#render();
+    const W = S.wall?.seg || []; if (this.wallOf !== W.join('|')) { this.wallOf = W.join('|'); this.wallSet = new Set(W.map(String)); this.wallL = W.map((e) => EDGE.get(e.join())); } this.walls.draw(this.wallL, S.wall?.lv || 1, L);
+    this.#prune(this.drakes, seen); this.#render(); if (murs) this.#edges();
     // Travaux et bulles d'état
     for (const b of S.buildings) {
       const p = hexPos(b.q, b.r), z = this.unit(p.x, p.y), [x, y0] = this.toScreen(p.x, p.y), y = y0 - (b.type === 'nid' ? .95 : topOf(b.type, b.lv)) * z;
       if (b.until) { this.#bar(x, y - 12, Math.max(54, z * .9), 1 - (b.until - now) / b.total, '#ffc93a'); this.label(fmt(b.until - now), x, y - 18, '#fff', 14); continue; }
       let el = null, col = '#ffc02e'; if (b.type === 'puits' && b.pend >= 20) el = 'gem'; else if (b.type === 'nid') { const m = Object.entries(S.pend).sort((q, v) => v[1] - q[1])[0]; if (m[1] >= 4) { el = m[0]; col = ELEMENTS[el].c; } } else if (b.type === 'couvoir' && S.eggs.some((e) => e.until <= now)) { el = '!'; col = '#e8402a'; }
-      if (!el || pick) continue; const R = 17, yy = y - 14 + (calm ? 0 : Math.sin(this.t * 3 + b.id) * 3);
+      if (!el || pick || murs) continue; const R = 17, yy = y - 14 + (calm ? 0 : Math.sin(this.t * 3 + b.id) * 3);
       ctx.fillStyle = 'rgba(43,26,18,.35)'; ctx.beginPath(); ctx.arc(x, yy + 3, R + 2, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff8e6'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6, yy + R - 3); ctx.lineTo(x, yy + R + 7); ctx.lineTo(x + 6, yy + R - 3); ctx.arc(x, yy, R, 1.1, TAU + 2.04); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, yy, R - 4, 0, TAU); ctx.fill();
       if (el === 'gem') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x, yy - 9); ctx.lineTo(x + 7, yy - 1); ctx.lineTo(x, yy + 9); ctx.lineTo(x - 7, yy - 1); ctx.fill(); } else if (el === '!') this.label('!', x, yy + 7, '#fff', 19); else icon(ctx, el, x, yy, 18);
     }
     this.#effects(dt); ctx.restore();
+  }
+
+  /** Bords libres à toucher pendant la pose des murs. */
+  #edges() {
+    const c = this.ctx, a = .5 + .15 * Math.sin(this.t * 4); c.lineCap = 'round';
+    for (const o of EDGES) { const on = this.wallSet.has(o.k), k = on ? 0 : .22, [x1, y1] = this.toScreen(o.x1 + (o.x2 - o.x1) * k, o.y1 + (o.y2 - o.y1) * k), [x2, y2] = this.toScreen(o.x2 - (o.x2 - o.x1) * k, o.y2 - (o.y2 - o.y1) * k); if (on) continue; c.strokeStyle = 'rgba(43,26,18,.45)'; c.lineWidth = 7; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.strokeStyle = `rgba(232,255,150,${a})`; c.lineWidth = 4; c.stroke(); }
   }
 
   // ---------- Combat ----------
@@ -157,7 +173,9 @@ export class World {
         const k = Math.min(1, dt * 14); D.x += vx * k; D.z += vz * k; D.y = HOVER; D.draw(this.cam, dt, this.t, { fly: 1, flash: e.flash, light: L });
       }
     }
+    for (const w of B.walls) { w.flash = Math.max(0, (w.flash || 0) - dt * 5); w.hurt = w.hp < w.max * .5; w.k ||= w.seg.join(); w.s ??= w.seg[2]; } const up = B.walls.filter((w) => w.hp > 0); this.walls.draw(up, B.walls[0]?.lv || 1, L);
     this.#prune(this.houses, seen); this.#prune(this.drakes, seen); this.#render();
+    for (const w of up) if (w.hp < w.max) { const [x, y] = this.toScreen(w.x, w.y, .62), z = this.unit(w.x, w.y); this.#bar(x, y, z * .5, w.hp / w.max, B.player === 'att' ? '#ff5a3a' : '#7ed33a'); }
     for (const e of B.ents) {
       if (e.hp <= 0) continue; const z = this.unit(e.x, e.y), boss = e.type === 'boss', D = this.drakes.get(e.id), h = boss ? 0 : e.building ? 0 : HOVER, [x, y] = this.toScreen(D && !boss ? D.x : e.x, D && !boss ? D.z : e.y, h);
       if (e.building && B.shielded(e)) { const r = z * .95, g = ctx.createRadialGradient(x, y - z * .35, r * .4, x, y - z * .35, r); g.addColorStop(0, 'rgba(120,240,255,0)'); g.addColorStop(.8, 'rgba(120,240,255,.16)'); g.addColorStop(1, 'rgba(190,255,255,.5)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - z * .35, r, 0, TAU); ctx.fill(); }
@@ -174,7 +192,8 @@ export class World {
   }
   #forbid(B) {
     const l = B.ents.filter((e) => e.building && e.hp > 0); if (l.length === this.banN) return; this.banN = l.length; const c = this.banC, x = c.getContext('2d'), k = c.width / 26, p = (r) => { x.beginPath(); for (const e of l) { x.moveTo((e.x + 13 + r) * k, (e.y + 13) * k); x.arc((e.x + 13) * k, (e.y + 13) * k, r * k, 0, TAU); } };
-    x.clearRect(0, 0, c.width, c.height); p(1.9); x.fillStyle = 'rgba(255,255,255,.85)'; x.fill(); p(1.82); x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.fill(); x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(255,60,30,.2)'; x.fill(); this.ban.material.map.needsUpdate = true;
+    x.clearRect(0, 0, c.width, c.height); const wall = B.closed(), q = (r) => { x.beginPath(); for (const e of wall) { x.moveTo((e.x + 13 + r) * k, (e.y + 13) * k); x.arc((e.x + 13) * k, (e.y + 13) * k, r * k, 0, TAU); } };
+    p(1.9); x.fillStyle = 'rgba(255,255,255,.85)'; x.fill(); q(1.05); x.fill(); q(.97); x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.fill(); p(1.82); x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.fill(); x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(255,60,30,.2)'; x.beginPath(); for (const [l2, r] of [[l, 1.82], [wall, .97]]) for (const e of l2) { x.moveTo((e.x + 13 + r) * k, (e.y + 13) * k); x.arc((e.x + 13) * k, (e.y + 13) * k, r * k, 0, TAU); } x.fill(); this.ban.material.map.needsUpdate = true;
   }
 
   // ---------- Image ----------
@@ -191,7 +210,7 @@ export class World {
   absorb(B) {
     const height = (e) => (e.type === 'boss' ? 1.7 : e.type === 'perchoir' && e.guard ? 1.5 : e.building ? .8 : HOVER + .5);
     for (const v of B.events) {
-      if (v.k === 'shot') { v.to.flash = 1; Object.assign(v.from, { look: { x: v.to.x, y: v.to.y }, lookT: .9, strike: 1 }); this.fx.push({ k: 'shot', x: v.from.x, y: v.from.y, h: height(v.from), to: { x: v.to.x, y: v.to.y, h: v.to.building ? .5 : HOVER + .4 }, c: ELEMENTS[v.el].c, l: ELEMENTS[v.el].l, a: 0, d: .28 }); }
+      if (v.k === 'shot') { v.to.flash = 1; Object.assign(v.from, { look: { x: v.to.x, y: v.to.y }, lookT: .9, strike: 1 }); this.fx.push({ k: 'shot', x: v.from.x, y: v.from.y, h: height(v.from), to: { x: v.to.x, y: v.to.y, h: v.to.building || v.to.wall ? .4 : HOVER + .4 }, c: ELEMENTS[v.el].c, l: ELEMENTS[v.el].l, a: 0, d: .28 }); }
       else if (v.k === 'react') { const R = REACTIONS[v.id]; this.fx.push({ k: 'ring', x: v.x, y: v.y, r: v.r, c: R.c, a: 0, d: v.big ? .9 : .5, els: v.id, big: v.big }); if (v.big || this.fx.filter((f) => f.k === 'txt').length < 4) this.fx.push({ k: 'txt', x: v.x, y: v.y - 1.4, txt: R.name, c: R.c, a: 0, d: v.big ? 1.5 : .85, big: v.big }); if (v.big) this.shake = .4; }
       else if (v.k === 'die') { this.fx.push({ k: 'ring', x: v.x, y: v.y, r: v.b ? 1.6 : 1, c: '#ffffff', a: 0, d: .45, els: '' }); if (v.type === 'coeur' || v.type === 'boss') this.shake = .6; else if (v.b) this.shake = Math.max(this.shake, .18); }
       else if (v.k === 'warn') this.fx.push({ k: 'warn', x: v.x, y: v.y, r: 2.4, src: v.src, a: 0, d: v.t });

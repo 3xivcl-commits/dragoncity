@@ -119,6 +119,7 @@ export const BUILDINGS = {
   coffre: { name: 'Grande jarre', txt: 'Augmente la réserve d\'éclats et d\'essences.', cost: 130, time: 8, hp: 550, max: [1, 2, 2, 3, 3, 4, 4, 5, 5, 6] },
   perchoir: { name: 'Perchoir', txt: 'Défense : installe un dragon gardien, il se bat avec ses propres essences et réactions.', cost: 200, time: 12, hp: 700, max: [1, 2, 3, 4, 5, 7, 7, 8, 8, 9] },
   obelisque: { name: 'Obélisque', txt: 'Protège les bâtiments voisins : ils subissent moitié moins de dégâts tant qu\'il tient.', cost: 240, time: 14, hp: 420, max: [0, 1, 2, 3, 4, 5, 5, 6, 6, 7] },
+  rempart: { name: 'Remparts', txt: 'Des murs hérissés de cornes, posés sur les bords des cases. Les assaillants doivent les contourner ou les abattre ; les essences de Roc y font double dégâts.', cost: 260, time: 14, hp: 400, max: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
 };
 export const GRID_R = 4;
 
@@ -130,6 +131,32 @@ export const allHexes = (R = GRID_R) => {
   for (let r = -R; r <= R; r++) for (let q = -R; q <= R; q++) if (Math.abs(q + r) <= R) out.push({ q, r });
   return out;
 };
+// ---------- Remparts : un segment [q, r, s] borde la case (q, r) du côté SIDES[s] ----------
+export const SIDES = [[1, 0], [0, 1], [-1, 1]];
+export const wallMax = (lv) => (lv ? 7 + 5 * lv : 0);
+export const inGrid = (q, r) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= GRID_R;
+/** Segment entre deux cases voisines, toujours écrit de la même façon. */
+export const edgeOf = (q, r, q2, r2) => { let s = SIDES.findIndex(([a, b]) => q + a === q2 && r + b === r2); if (s >= 0) return [q, r, s]; s = SIDES.findIndex(([a, b]) => q2 + a === q && r2 + b === r); return s < 0 ? null : [q2, r2, s]; };
+export const okEdge = ([q, r, s]) => !!SIDES[s] && (inGrid(q, r) || inGrid(q + SIDES[s][0], r + SIDES[s][1]));
+/** Milieu et extrémités d'un segment, dans le plan du monde. */
+export const edgeLine = ([q, r, s]) => { const a = hexPos(q, r), b = hexPos(q + SIDES[s][0], r + SIDES[s][1]), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, k = .5 / Math.sqrt(3), dx = -(b.y - a.y) * k, dy = (b.x - a.x) * k; return { x, y, x1: x - dx, y1: y - dy, x2: x + dx, y2: y + dy }; };
+const WORTH = { coeur: 12, boss: 12, coffre: 5, puits: 3, perchoir: 3, obelisque: 3, nid: 2, creuset: 2, couvoir: 2 };
+/** Enceinte serrée d'au plus n segments autour des bâtiments les plus précieux ; le reste forme un second anneau autour du Cœur. */
+export function enclose(base, n) {
+  const out = belt(base, n), have = new Set(out.map(String)), left = n - out.length;
+  const inner = left > 3 ? belt(base, Math.min(left + 4, 18), have) : []; let k = left; for (const e of inner) if (k > 0 && !have.has(String(e))) { out.push(e); k--; }
+  return out;
+}
+function belt(base, n, skip = new Set()) {
+  const val = new Map(base.map((b) => [b.q + ',' + b.r, WORTH[b.type] || 0])), core = base.find((b) => b.type === 'coeur' || b.type === 'boss') || { q: 0, r: 0 }, inside = new Set([core.q + ',' + core.r]), hexes = allHexes(), near = ({ q, r }) => SIDES.flatMap(([a, b]) => [[q + a, r + b], [q - a, r - b]]);
+  const ring = () => hexes.filter((h) => inside.has(h.q + ',' + h.r)).flatMap((h) => near(h).filter(([q, r]) => !inside.has(q + ',' + r)).map(([q, r]) => edgeOf(h.q, h.r, q, r)));
+  let best = [], score = -1, sum = 12;
+  for (;;) {
+    const e = ring(), f = e.filter((x) => !skip.has(String(x))).length; if (f <= n - (skip.size ? 4 : 0) && sum - e.length * .01 > score) { best = e; score = sum - e.length * .01; }
+    let pick = null, top = -Infinity; for (const h of hexes) { const k = h.q + ',' + h.r; if (inside.has(k)) continue; const c = near(h).filter(([q, r]) => inside.has(q + ',' + r)).length; if (!c) continue; const v = (val.get(k) || 0) + c * 3 - hexDist(h, core) * 1.5; if (v > top) { top = v; pick = k; } }
+    if (!pick || e.length > n + 8) return best; if (skip.size && e.length >= n) return best; inside.add(pick); sum += val.get(pick) || 0;
+  }
+}
 export const rngFrom = (seed) => () => { // mulberry32
   seed = (seed + 0x6D2B79F5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

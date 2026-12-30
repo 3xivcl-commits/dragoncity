@@ -1,6 +1,6 @@
 // Validation des données venues d'autres joueurs. Partagé par le serveur et les duels par code.
 import { RELICS, MAX_RANK, cleanSkin } from './content.js';
-import { SPECIES, TRAITS, BUILDINGS, MAX_LV, allHexes } from './data.js';
+import { SPECIES, TRAITS, BUILDINGS, MAX_LV, allHexes, okEdge, wallMax } from './data.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
@@ -15,11 +15,16 @@ export function cleanDragon(d) {
   return { sp: d.sp, lv: d.lv, g: [...d.g], trait: d.trait, pearl: d.pearl === true, rk, ...(d.relic && { relic: { k: d.relic.k, r: d.relic.r } }) };
 }
 export function cleanBase(list) {
-  if (!Array.isArray(list) || list.length > 60) return null;
+  if (!Array.isArray(list) || list.length > 61) return null;
   const core = list.filter((b) => b?.type === 'coeur'), seen = new Set(), n = {}, out = [];
   if (core.length !== 1 || !int(core[0].lv, 1, MAX_LV)) return null;
   const top = core[0].lv;
   for (const b of list) {
+    if (b?.type === 'rempart') {
+      if (n.rempart || top < 2 || !int(b.lv, 1, top) || !Array.isArray(b.seg) || !b.seg.length || b.seg.length > wallMax(b.lv)) return null; n.rempart = 1;
+      const s = b.seg.map((e) => (Array.isArray(e) && e.length === 3 && int(e[0], -9, 9) && int(e[1], -9, 9) && int(e[2], 0, 2) && okEdge(e) ? [...e] : null));
+      if (!s.every(Boolean) || new Set(s.map(String)).size !== s.length) return null; out.push({ type: 'rempart', lv: b.lv, seg: s }); continue;
+    }
     if (!b || !own(BUILDINGS, b.type) || !int(b.lv, 1, top) || !int(b.q, -9, 9) || !int(b.r, -9, 9)) return null;
     const h = b.q + ',' + b.r; if (!HEX.has(h) || seen.has(h)) return null; seen.add(h);
     if ((n[b.type] = (n[b.type] || 0) + 1) > BUILDINGS[b.type].max[top - 1]) return null;

@@ -1,5 +1,5 @@
 // Progression, économie et sauvegarde. Aucune dépendance au DOM ; les temps sont en millisecondes.
-import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, SPECIES_IDS, allHexes, hexDist } from './data.js';
+import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, SPECIES_IDS, allHexes, hexDist, wallMax, okEdge, enclose } from './data.js';
 import { STAGES, RAIDS, RELICS, FEATS, MAX_RANK, levelCap, rollMissions, progress } from './content.js';
 import { relicDrop } from './battle.js';
 import { breed, newDragon, dailySpecies } from './fusion.js';
@@ -31,7 +31,7 @@ export function addDragon(s, d) {
 }
 
 const built = (b) => !b.until || b.fromLv; // en amélioration : fonctionne à son ancien niveau
-export const lvOf = (s, type) => s.buildings.filter((b) => b.type === type && built(b)).reduce((p, b) => Math.max(p, b.lv), 0);
+export const lvOf = (s, type) => (type === 'rempart' ? (s.wall && built(s.wall) ? s.wall.lv : 0) : s.buildings.filter((b) => b.type === type && built(b)).reduce((p, b) => Math.max(p, b.lv), 0));
 const sumLv = (s, type) => s.buildings.filter((b) => b.type === type && built(b)).reduce((p, b) => p + b.lv, 0);
 export const housing = (s) => sumLv(s, 'nid') * 4 + 2;
 /** Répartition des dragons dans les nids : chacun garde sa place tant que les nids ne changent pas. Le premier nid a 2 places de plus. */
@@ -61,7 +61,7 @@ export const upCost = (type, lv) => Math.round(BUILDINGS[type].cost * 2.1 ** lv 
 export const upTime = (type, lv) => BUILDINGS[type].time * 1e3 * 2 ** lv;
 export const maxCount = (s, type) => BUILDINGS[type].max[lvOf(s, 'coeur') - 1];
 export const count = (s, type) => s.buildings.filter((b) => b.type === type).length;
-export const busy = (s) => s.buildings.filter((b) => b.until).length;
+export const busy = (s) => s.buildings.filter((b) => b.until).length + (s.wall?.until ? 1 : 0);
 export const guards = (s) => new Set(s.buildings.map((b) => b.guard).filter(Boolean));
 export const at = (s, q, r) => s.buildings.find((b) => b.q === q && b.r === r);
 
@@ -74,8 +74,8 @@ export function gain(s, e = 0, ess = {}) {
 export function tick(s, now = Date.now()) {
   const dt = Math.max(0, Math.min(OFFLINE_MAX, now - s.last)) / 60e3, done = [];
   s.last = now;
-  for (const b of s.buildings) {
-    if (b.until && now >= b.until) { b.lv = b.toLv; delete b.until; delete b.fromLv; delete b.toLv; delete b.total; bump(s, 'build'); done.push(b); }
+  for (const b of s.wall ? [...s.buildings, s.wall] : s.buildings) {
+    if (b.until && now >= b.until) { b.lv = b.toLv; delete b.until; delete b.fromLv; delete b.toLv; delete b.total; bump(s, 'build'); done.push(b); if (b === s.wall && !b.seg.length) b.seg = enclose(s.buildings, segMax(s)); }
     if (b.type === 'puits' && built(b)) b.pend = Math.min(wellCap(b), b.pend + wellRate(b) * dt);
   }
   const cap = 30 * lvOf(s, 'nid') + 20;
@@ -122,6 +122,25 @@ export function upgrade(s, b, now = Date.now()) {
   b.fromLv = b.lv; b.toLv = b.lv + 1; b.total = upTime(b.type, b.lv); b.until = now + b.total;
   return { b };
 }
+// ---------- Remparts : un seul niveau pour toute l'enceinte, des segments à poser librement ----------
+export const segMax = (s) => wallMax(lvOf(s, 'rempart'));
+export function raise(s, now = Date.now()) {
+  if (s.wall) return upgrade(s, s.wall, now);
+  const cost = upCost('rempart', 0), total = upTime('rempart', 0);
+  if (lvOf(s, 'coeur') < 2) return { err: 'Passe le Cœur au niveau 2 pour élever des remparts.' };
+  if (busy(s) >= BUILDERS) return { err: 'Tes deux maçons sont déjà occupés.' };
+  if (s.eclats < cost) return { err: 'Pas assez d\'éclats.' };
+  s.eclats -= cost; s.wall = { type: 'rempart', lv: 1, toLv: 1, seg: [], until: now + total, total }; return { b: s.wall };
+}
+export const segAt = (s, e) => (s.wall ? s.wall.seg.findIndex((x) => x.join() === e.join()) : -1);
+export function addSeg(s, e) {
+  if (!okEdge(e) || segAt(s, e) >= 0) return { err: 'Ce bord est déjà muré.' };
+  if (s.wall.seg.length >= segMax(s)) return { err: 'Tous tes murs sont posés : touche un mur pour le reprendre, ou améliore les remparts.' };
+  s.wall.seg.push(e); return {};
+}
+export const dropSeg = (s, e) => { const i = segAt(s, e); if (i >= 0) s.wall.seg.splice(i, 1); };
+export const autoWall = (s) => { s.wall.seg = enclose(s.buildings, segMax(s)); };
+
 export function move(s, b, q, r) {
   if (!allHexes().some((h) => h.q === q && h.r === r)) return { err: 'Hors de la caldeira.' };
   const o = at(s, q, r);
@@ -239,7 +258,7 @@ export function setGuard(s, b, id) {
   if (id) b.guard = id; else delete b.guard;
   s.team = s.team.filter((x) => x !== id);
 }
-export const homeBase = (s) => s.buildings.filter(built).map((b) => ({ type: b.type, lv: b.lv, q: b.q, r: b.r, guard: b.guard ? s.dragons.find((d) => d.id === b.guard) : null }));
+export const homeBase = (s) => s.buildings.filter(built).map((b) => ({ type: b.type, lv: b.lv, q: b.q, r: b.r, guard: b.guard ? s.dragons.find((d) => d.id === b.guard) : null })).concat(s.wall && built(s.wall) && s.wall.seg.length ? [{ type: 'rempart', lv: s.wall.lv, seg: s.wall.seg.map((e) => [...e]) }] : []);
 
 const T = (n) => (s) => [Object.keys(s.found).length, n];
 const wins = (s) => s.stars.filter(Boolean).length;

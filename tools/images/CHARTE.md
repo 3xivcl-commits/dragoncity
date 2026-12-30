@@ -21,3 +21,7 @@ Les cornes et l'os (`#f3e3c0`) sont communs à tous les paliers. L'obélisque ga
 1. `bat.html` : sa forme par palier avec les matières communes (`st`, `wd`, `metal`, `cloth`, `JC`), puis ses ajouts dans la partie « Transitions ».
 2. `bat.mjs` (liste `L`) et `bat.py` (taille dans `ECH`), puis lancer les deux.
 3. `js/sprites.js` (`RECIPES` : fumée, étincelles) et `js/data.js` (`BUILDINGS`).
+
+## Remparts
+
+Ils se posent sur les bords des cases et suivent la même charte. `bat.html` rend quatre images par niveau (trois orientations, un pilier d'angle), que `mur.py` assemble dans `img/r_1.webp` à `r_10.webp`. Ils sont dessinés par `Walls` dans `js/sprites.js`.

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, BUILDINGS } from '../js/data.js';
+import { SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, BUILDINGS, enclose, wallMax, okEdge, edgeOf } from '../js/data.js';
 import { odds, breed, newDragon, union, stats } from '../js/fusion.js';
 import * as G from '../js/state.js';
 import { Battle, enemyBase, incursion, GAUGE, raidSetup, resim, relicDrop } from '../js/battle.js';
 import { STAGES, BIOMES, rollMissions, biomeFactor, cleanSkin, dayKey } from '../js/content.js';
-import { cleanDragon } from '../js/rules.js';
+import { cleanDragon, cleanBase } from '../js/rules.js';
 import { play, squad } from '../tools/tune.mjs';
 
 const T0 = 1e12;
@@ -131,4 +131,28 @@ test('nids : places limitées, tous les dragons mélangés, places stables', () 
   const N = G.nests(s); assert.deepEqual(N.map((n) => n.cap), [6, 8]); assert.equal(N.reduce((p, n) => p + n.cap, 0), G.housing(s));
   assert.deepEqual(N.map((n) => n.list.length), [6, 8]); assert.ok(new Set(N[1].list.map((d) => d.sp)).size > 1);
   const before = N[0].list.map((d) => d.id); s.dragons.pop(); assert.deepEqual(G.nests(s)[0].list.map((d) => d.id), before);
+});
+
+test('remparts : débloqués au Cœur 2, posés seuls, reprisables, validés', () => {
+  const s = G.fresh(T0); s.eclats = 1e5; assert.ok(G.raise(s, T0).err, 'Cœur trop bas'); s.buildings[0].lv = 2;
+  const { b } = G.raise(s, T0); assert.equal(G.busy(s), 1); assert.equal(G.segMax(s), 0); assert.ok(!G.homeBase(s).some((x) => x.type === 'rempart'));
+  G.tick(s, b.until); assert.ok(b.seg.length >= 6 && b.seg.length <= wallMax(1)); assert.ok(b.seg.every(okEdge)); assert.equal(new Set(b.seg.map(String)).size, b.seg.length);
+  const base = G.homeBase(s), W = base.at(-1); assert.equal(W.type, 'rempart'); assert.deepEqual(cleanBase(base), base.map((x) => (x.guard === undefined && x.type !== 'rempart' ? { ...x, guard: null } : x)));
+  const bad = (f) => { const x = JSON.parse(JSON.stringify(base)); f(x.at(-1), x); return cleanBase(x); };
+  for (const f of [(w) => { w.lv = 3; }, (w) => { w.seg.push(w.seg[0]); }, (w) => { w.seg[0] = [9, 9, 0]; }, (w) => { w.seg[0] = [0, 0, 3]; }, (w) => { w.seg = 'x'; }, (w, x) => { x.push({ ...w }); }, (w) => { w.seg = Array.from({ length: 20 }, (_, i) => [i % 5 - 2, i / 5 | 0, 0]); }]) assert.equal(bad(f), null);
+  const e = b.seg[0]; G.dropSeg(s, e); assert.equal(G.segAt(s, e), -1); assert.ok(!G.addSeg(s, e).err); assert.ok(G.addSeg(s, e).err);
+  assert.ok(G.migrate(JSON.parse(JSON.stringify(G.fresh(T0)))).wall === undefined);
+});
+test('remparts : ils freinent l\'attaque sans la bloquer, et tombent sous les coups', () => {
+  assert.deepEqual(edgeOf(0, 0, -1, 0), [-1, 0, 0]); let bare = 0, wall = 0, broken = 0;
+  for (let L = 7; L < 60; L += 3) for (let i = 0; i < 4; i++) { // 18 raids : sur quelques-uns seulement, le hasard domine
+    const S = raidSetup(L), nu = S.base.filter((b) => b.type !== 'rempart'), lv = S.base.find((b) => b.type === 'rempart').lv;
+    bare += play(squad(L, i + 1), { ...S, base: nu, seed: i }, i).pct() / 72; const B = play(squad(L, i + 1), { ...S, base: [...nu, { type: 'rempart', lv, seg: enclose(nu, wallMax(lv)) }], seed: i }, i); wall += B.pct() / 72; broken += B.walls.length - B.up;
+  }
+  assert.ok(wall < bare - .02 && wall > bare - .22, `${wall} contre ${bare}`); assert.ok(broken > 72);
+  const S = raidSetup(30), a = { ...S, army: squad(30, 2) }, B = play(a.army, S, 1), r = resim({ ...a, log: B.log, ticks: B.tick }); assert.equal(r.pct, B.pct(), 'le serveur retrouve le même combat');
+});
+test('remparts : on ne lâche pas de dragon dans une enceinte fermée', () => {
+  const base = [{ type: 'coeur', lv: 2, q: 0, r: 0 }], R2 = []; for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) for (const [i, [a, b]] of [[1, 0], [0, 1], [-1, 1]].entries()) { const d = (x, y) => Math.max(Math.abs(x), Math.abs(y), Math.abs(x + y)); if ((d(q, r) <= 2) !== (d(q + a, r + b) <= 2)) R2.push([q, r, i]); }
+  const B = new Battle({ base: [...base, { type: 'rempart', lv: 2, seg: R2 }], army: [mk('B')] }); assert.equal(B.inside.size, 19); assert.ok(!B.canDeploy(0, 3)); assert.ok(B.canDeploy(0, 5.5)); assert.ok(new Battle({ base, army: [mk('B')] }).canDeploy(0, 3));
 });
