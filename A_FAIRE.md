@@ -8,11 +8,12 @@ Demande : le dragon naît bébé, devient adulte au niveau 4, puis « apex » ap
 
 | Âge | Niveaux | Allure |
 |---|---|---|
-| Bébé | 1 à 3 | Grosse tête, grands yeux, petites ailes, corps rond |
+| Bébé | 1 à 3 | Mignon, kawaii : grosse tête, très grands yeux brillants, joues rondes, petites ailes, pattes courtes, corps potelé, air joueur |
 | Adulte | 4 à 8 | La peinture de l'étape 1, qui sert de modèle aux deux autres |
-| Apex | 9 et plus | Regard dur, cornes et griffes plus longues, ailes plus larges, cicatrices, élément qui déborde |
+| Apex | 9 et plus | Nettement plus stylé que l'adulte : silhouette plus élancée et puissante, pose de prédateur, regard perçant et lumineux, cornes et griffes plus longues, ailes immenses, couleurs plus profondes et contrastées, élément spectaculaire (flammes, éclairs, glace…) sur le corps |
 
 - Même espèce reconnaissable aux trois âges : couleurs, élément et morphologie identiques. Bébé et apex sont peints à partir de la vue adulte validée.
+- L'apex est la récompense : si, côte à côte, il ne donne pas plus envie que l'adulte, il est à refaire. Le bébé doit faire craquer au premier regard. Stylé par le corps et l'élément, jamais par une armure ou un objet.
 - Uniquement l'apparence : aucun bonus de combat, l'équilibrage ne bouge pas. La croissance de taille par niveau reste, sans saut au changement d'âge.
 - Une petite scène d'évolution au passage des niveaux 4 et 9. La fiche ne montre pas le prochain âge à l'avance.
 - Les dragons ennemis suivent la même règle selon leur niveau.
