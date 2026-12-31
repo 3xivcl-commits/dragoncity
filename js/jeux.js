@@ -1,7 +1,7 @@
 // Mini-jeux : la logique est pure et rejouable, le dessin et les gestes sont à part.
 import { ELS, ELEMENTS, SPECIES, REACTIONS, rngFrom } from './data.js';
 import { GAMES } from './content.js';
-import { view, boxOf, pic } from './dragons.js';
+import { view, viewOf, boxOf, pic } from './dragons.js';
 import { icon, INK } from './art.js';
 
 /** Ce que rapporte une essence qui est la sienne : plus un dragon est pur, plus il y est sensible. */
@@ -70,7 +70,7 @@ function column(x, X, Y0, Y1, w, tip, seed) {
 }
 /** Dragon de profil : la moitié haute se plie avec le battement, plus fort côté ailes que côté tête. */
 function flyer(x, d, X, Y, S, flap, tilt) {
-  const i = view(d.sp, 'p', d.pearl); if (!i) return; const [bw, bh] = boxOf(d.sp, 'p'), iw = i.naturalWidth || i.width, ih = i.naturalHeight || i.height, W = S, H = S * bh / bw, N = 28, m = .5;
+  const v = viewOf(d.sp, 'p', true), i = view(d.sp, v, d.pearl); if (!i) return; const [bw, bh] = boxOf(d.sp, v), iw = i.naturalWidth || i.width, ih = i.naturalHeight || i.height, W = S, H = S * bh / bw, N = 28, m = .5;
   x.save(); x.translate(X, Y); x.rotate(tilt); x.drawImage(i, 0, ih * m, iw, ih * (1 - m), -W / 2, 0, W, H * (1 - m));
   for (let k = 0; k < N; k++) { const u = (k + .5) / N, f = 1 + flap * Math.max(0, Math.min(1, (.72 - u) / .3)), h = H * m * f; x.drawImage(i, iw * k / N, 0, iw / N, ih * m, -W / 2 + W * k / N, -h, W / N + .6, h + .6); }
   x.restore();

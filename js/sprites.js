@@ -2,7 +2,7 @@
 import * as THREE from './three.module.js';
 import { imageOf, lookOf } from './art.js';
 import { ALLURES } from './allures.js';
-import { view, boxOf, sizeOf, growth, JOINTS } from './dragons.js';
+import { view, boxOf, sizeOf, growth, rigOf, viewOf } from './dragons.js';
 
 export const PITCH = .74; // inclinaison de la caméra
 const sinP = Math.sin(PITCH), cosP = Math.cos(PITCH), loader = new THREE.TextureLoader(), texs = {};
@@ -171,12 +171,15 @@ fragmentShader:`varying vec3 k;varying float T,A,F;void main(){vec2 q=gl_PointCo
 // ---------- Dragons : cinq vues peintes, en miroir pour huit directions, et un petit squelette ----------
 const SECTORS = [['p', 1], ['d', 1], ['f', 1], ['d', -1], ['p', -1], ['q', -1], ['b', 1], ['q', 1]]; // de 45° en 45° : 0 = vers la droite, puis vers le joueur
 const N = 18, V = (N + 1) ** 2, WEIGHTS = {};
-for (const v in JOINTS) {
-  const o = JOINTS[v], f = () => new Float32Array(V), W = WEIGHTS[v] = { a: o.a.map(f), l: f(), r: f(), t: f() };
+function weights(o) {
+  if (WEIGHTS[o.key]) return WEIGHTS[o.key]; const f = () => new Float32Array(V), W = WEIGHTS[o.key] = { a: o.a.map(f), l: f(), r: f(), t: f() };
   for (let i = 0; i < V; i++) {
     const X = (i % (N + 1)) / N - .5, Y = 1 - (i / (N + 1) | 0) / N; o.a.forEach(([s, x0, y0], k) => { W.a[k][i] = ease(0, .13, s * (X - x0)) * ease(y0 - .09, y0 + .05, Y); });
-    const l = ease(.3, .1, Y) * ease(.34, .24, Math.abs(X - o.c)), c = ease(-.04, .04, X - o.c); W.l[i] = l * (1 - c); W.r[i] = l * c; W.t[i] = o.q ? ease(.2, .5, -X) * ease(.46, .34, Y) : 0;
+    if (o.pas === 2) { const l = ease(.3, .1, Y) * ease(.34, .24, Math.abs(X - o.c)), c = ease(-.04, .04, X - o.c); W.l[i] = l * (1 - c); W.r[i] = l * c; }
+    if (o.pas === 4) { const l = ease(.32, .08, Y), c = .5 + .5 * Math.cos(X * 12.566); W.l[i] = l * c; W.r[i] = l * (1 - c); } // les pattes en diagonale bougent ensemble
+    W.t[i] = o.q && !o.onde ? ease(.2, .5, -X) * (o.air ? 1 : ease(.46, .34, Y)) : 0;
   }
+  return W;
 }
 export class Drake {
   constructor(scene, sp, k = 1) {
@@ -199,22 +202,23 @@ export class Drake {
     this.fly += (fly - this.fly) * Math.min(1, dt * 6); this.walk += (walk - this.walk) * Math.min(1, dt * 8); this.lunge = Math.max(0, this.lunge - dt * 3.5); this.pop = Math.max(0, this.pop - dt * 2.4);
     const F = this.fly, G = this.walk; this.beat += dt * 6.5 * (.25 + .75 * F); this.step += dt * 7.4 * G;
     const a = ((this.cap / (Math.PI / 4)) % 8 + 8) % 8; let off = Math.abs(a - this.sec); off = Math.min(off, 8 - off); if (this.sec < 0 || off > .62) this.sec = Math.round(a) % 8;
-    const [v, mir] = SECTORS[this.sec], map = texOf(this.sp, v, this.pearl) || texOf(this.sp, 'd', this.pearl), m = this.m; if (!map) return; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.visible = true;
-    this.grow += (this.want - this.grow) * Math.min(1, dt * 3); const [w, h] = boxOf(this.sp, v), S = sizeOf(this.sp) * this.k * this.grow, o = JOINTS[v], W = WEIGHTS[v], sq = Math.sin(this.pop * Math.PI * 3) * this.pop * .1; m.scale.set(w * S * mir * (1 - sq), h * S * (1 + sq), 1);
+    const [v0, mir] = SECTORS[this.sec], vol = viewOf(this.sp, v0, F > .45); let v = v0, map = vol !== v0 && texOf(this.sp, vol, this.pearl); if (map) v = vol; else map = texOf(this.sp, v0, this.pearl) || texOf(this.sp, 'd', this.pearl); const m = this.m; if (!map) return; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.visible = true;
+    this.grow += (this.want - this.grow) * Math.min(1, dt * 3); const [w, h] = boxOf(this.sp, v), S = sizeOf(this.sp) * this.k * this.grow, o = rigOf(this.sp, v), W = weights(o), sq = Math.sin(this.pop * Math.PI * 3) * this.pop * .1; m.scale.set(w * S * mir * (1 - sq), h * S * (1 + sq), 1);
     // battement : descente rapide et ailes tendues, remontée plus lente et ailes repliées
     const c = this.beat + .45 * Math.sin(this.beat), lift = Math.sin(c), fold = Math.max(0, Math.cos(c)), rest = 1 - F, breath = Math.sin(t * 2 + this.seed), st = Math.sin(this.step);
-    const ang = F * (-.18 + .62 * lift) - rest * (.42 + .03 * breath) + G * .05 * Math.sin(this.step * 2), len = 1 - F * .2 * fold - rest * .24, L = Math.sin(this.lunge * Math.PI);
-    const lat = (o.q ? .12 : .03) * G * w, ll = Math.max(0, Math.cos(this.step)) * .12 * G, lr = Math.max(0, -Math.cos(this.step)) * .12 * G, lean = (o.q ? -.13 : 0) * F + G * .06 * st + (o.q ? -.22 * L : 0), cp = Math.cos(lean), sp = Math.sin(lean), tail = (Math.sin(t * 2.3 + this.seed) * (.5 + .5 * rest) + G * st * .8) * .06, P = this.g.attributes.position, B = this.base;
+    const ang = F * ((o.air ? .02 : -.18) + .62 * lift) - rest * (.42 + .03 * breath) + G * .05 * Math.sin(this.step * 2), len = 1 - F * .2 * fold - rest * .24, L = Math.sin(this.lunge * Math.PI);
+    const lat = (o.q ? .12 : .03) * G * w, ll = Math.max(0, Math.cos(this.step)) * .12 * G, lr = Math.max(0, -Math.cos(this.step)) * .12 * G, lean = (o.q && !o.air ? -.13 : 0) * F + G * .06 * st + (o.q ? -.22 * L : 0), cp = Math.cos(lean), sp = Math.sin(lean), tail = (Math.sin(t * 2.3 + this.seed) * (.5 + .5 * rest) + G * st * .8) * .06, P = this.g.attributes.position, B = this.base;
     for (let i = 0; i < V; i++) {
       const X = B[i * 3], Y = B[i * 3 + 1], l = W.l[i], r = W.r[i], q = W.t[i]; let x = X * w, y = Y * h;
-      if (Y < .32) y += (.32 - Y) * h * .34 * F * (1 - q);
-      x += (l - r) * st * lat - (o.q ? (l + r) * .03 * F : 0); y += l * ll + r * lr + q * tail + (y * .014 * breath * rest * (Y > .1 ? 1 : 0));
+      if (Y < .32 && o.pas) y += (.32 - Y) * h * .34 * F * (1 - q);
+      x += (l - r) * st * lat - (o.q ? (l + r) * .03 * F : 0); if (o.onde) { const u = Math.sin(t * (2 + 3 * F + 3 * G) + X * 8 + this.seed), k = o.onde * (.4 + .6 * Math.abs(X) * 2); y += u * k * h * (.012 + .03 * F + .02 * G) * (o.air || o.plane ? 1 : Y); x += Math.cos(t * 2 + Y * 5 + this.seed) * o.onde * w * (.012 + .02 * G) * Y; }
+      y += l * ll + r * lr + q * tail + (y * .014 * breath * rest * (Y > .1 ? 1 : 0));
       for (let k = 0; k < o.a.length; k++) { const f = W.a[k][i]; if (!f) continue; const [s, , , px, py] = o.a[k], A = ang * s * f, ca = Math.cos(A), sa = Math.sin(A), e = 1 + (len - 1) * f, rx = (x - px * w) * e, ry = (y - py * h) * (1 + (e - 1) * .5); x = px * w + rx * ca - ry * sa; y = py * h + rx * sa + ry * ca; }
       const ry = y - .4 * h; P.setXY(i, (x * cp - ry * sp) / w, (x * sp + ry * cp + .4 * h) / h);
     }
     P.needsUpdate = true;
     const lx = Math.cos(this.cap) * L * .28, lz = Math.sin(this.cap) * L * .28;
-    m.position.set(this.x + lx, this.y + G * .045 * Math.abs(st) - F * lift * .06, this.z + lz + .22 * this.k); m.quaternion.copy(cam.quaternion); m.renderOrder = 10 + this.z + .02 + Math.max(0, this.y - .12) * (this.over ?? 1);
+    m.position.set(this.x + lx, this.y + (o.plane ? o.plane * rest * (1 + .25 * Math.sin(t * 1.7 + this.seed)) : 0) + G * .045 * Math.abs(st) * (o.onde ? 0 : 1) - F * lift * .06, this.z + lz + .22 * this.k); m.quaternion.copy(cam.quaternion); m.renderOrder = 10 + this.z + .02 + Math.max(0, this.y - .12) * (this.over ?? 1);
     m.material.color.set(light); if (flash > 0) m.material.color.lerp(RED, Math.min(1, flash) * .6);
     const hs = Math.max(0, this.y); this.sh.visible = shadow > 0; this.sh.position.set(this.x + .04, .14, this.z + .05); this.sh.scale.setScalar(S * .85 * (1 - hs * .15)); this.sh.material.opacity = Math.max(.25, 1 - hs * .4) * shadow;
     if (this.glint) { this.glint.position.copy(m.position); this.glint.scale.setScalar(S * .9); this.glint.renderOrder = m.renderOrder + .01; }

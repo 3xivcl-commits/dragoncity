@@ -8,7 +8,7 @@ import { Battle, TPS, raidSetup, trialSetup, relicDrop, incursion, reward } from
 import { net, api, connect, join, refresh } from './net.js';
 import { encodeDuel, coreLv } from './rules.js';
 import { World } from './world.js';
-import { loaded, artOf } from './dragons.js';
+import { loaded, artOf, viewsOf } from './dragons.js';
 import { imageOf } from './art.js';
 import { UI } from './ui.js';
 import { sfx, unlock, setMute } from './audio.js';
@@ -193,7 +193,7 @@ addEventListener('visibilitychange', () => { release(); if (document.hidden && a
 async function start(data) {
   const kept = G.load() || (data?.S?.v === 1 ? G.migrate(data.S) : null), S = app.S = kept || G.fresh();
   const mine = [...new Set(S.dragons.map((d) => artOf(d.sp)))];
-  await Promise.all([loaded([...new Set(app.S.buildings.map((b) => imageOf(b.type, b.lv, G.shown(app.S, b)))), ...(S.wall ? [`r_${S.wall.lv}`] : []), ...mine.flatMap((d) => [...'dfpqb'].map((v) => `d_${d}${v}`)), ...ELS.map((e) => `d_${e}d`)]), Promise.race([document.fonts?.load('20px "Lilita One"'), new Promise((r) => { setTimeout(r, 2500); })]).catch(() => {})]);
+  await Promise.all([loaded([...new Set(app.S.buildings.map((b) => imageOf(b.type, b.lv, G.shown(app.S, b)))), ...(S.wall ? [`r_${S.wall.lv}`] : []), ...mine.flatMap((d) => viewsOf(d).map((v) => `d_${d}${v}`)), ...ELS.map((e) => `d_${e}d`)]), Promise.race([document.fonts?.load('20px "Lilita One"'), new Promise((r) => { setTimeout(r, 2500); })]).catch(() => {})]);
   document.getElementById('load')?.remove();
   const before = S.eclats, away = Date.now() - S.last; G.tick(S); setMute(S.mute); world.fit(); ui.hud();
   if (!S.fusions) ui.welcome(); else if (away > 6e4 && before >= 0) ui.toast('Bon retour ! Tes puits et tes nids ont travaillé.');

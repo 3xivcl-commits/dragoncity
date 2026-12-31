@@ -8,6 +8,16 @@ export const JOINTS = {
   d: { a: [[-1, -.03, .46, -.05, .6], [1, .3, .5, .24, .6]], c: .03, q: 1 }, f: { a: [[-1, -.13, .47, -.1, .62], [1, .13, .47, .1, .62]], c: 0, q: 0 }, p: { a: [[-1, .06, .55, .08, .58]], c: -.02, q: 1 },
   q: { a: [[-1, -.08, .46, -.06, .6], [1, .17, .46, .14, .6]], c: .1, q: 1 }, b: { a: [[-1, -.13, .45, -.1, .62], [1, .13, .45, .1, .62]], c: 0, q: 0 },
 };
+// Squelette de chaque morphologie. a : ailes comme ci-dessus ; pas : 2 ou 4 pattes ; onde : le corps ondule ; plane : ne touche jamais le sol.
+const AILES = { d: [[-1, 0, .56, -.02, .62], [1, .14, .56, .12, .62]], f: [[-1, -.12, .52, -.1, .6], [1, .12, .52, .1, .6]], p: [[-1, .05, .58, .08, .6]], q: [[-1, -.06, .54, -.05, .6], [1, .12, .54, .1, .6]], b: [[-1, -.12, .52, -.1, .6], [1, .12, .52, .1, .6]] };
+const GENRES = { bipede: { pas: 2 }, wyverne: { pas: 2 }, drake: { pas: 4, a: AILES }, lourd: { pas: 4, a: {} }, serpent: { onde: 1, a: {} }, ailserpent: { onde: 1, a: AILES }, long: { onde: 1, plane: .2, a: {} } };
+const rigs = {};
+/** Squelette d'une espèce pour une vue ; VUES[id].j permet de corriger les ailes d'un dragon précis. */
+export function rigOf(id, v) {
+  const a = artOf(id), k = VUES[a].j?.[v] ? a + v : MORPH(id) + v; if (rigs[k]) return rigs[k];
+  const g = v[v.length - 1], air = v.length > 1, T = GENRES[MORPH(id)], J = JOINTS[g];
+  return (rigs[k] = { key: k, air, a: VUES[a].j?.[v] || (T.a ? T.a[g] || [] : J.a), c: J.c, q: J.q, pas: air ? 0 : T.pas || 0, onde: T.onde || (air && T.a && !T.a.d ? .6 : 0), plane: T.plane || 0 });
+}
 const FORMS = {
   BM: 'MB', BS: 'SB', BO: 'OB', BG: 'BG', BR: 'BR', MS: 'MS', MO: 'OM', MG: 'GM', MR: 'MR', SO: 'SO', SG: 'SG', SR: 'RS', OG: 'GO', OR: 'OR', GR: 'RG',
   BMS: 'MSB', BMO: 'OMB', BMG: 'MGB', BMR: 'RBM', BSO: 'BSO', BSG: 'SBG', BSR: 'RSB', BOG: 'GOB', BOR: 'BRO', BGR: 'RGB',
@@ -16,6 +26,11 @@ const FORMS = {
 const TINT = { B: '#ff4a1c', M: '#12b6cf', S: '#6fc92c', O: '#8a4dff', G: '#a5e4ff', R: '#b57a3c' };
 const formOf = (id) => FORMS[id] || id;
 export const artOf = (id) => (VUES[id] ? id : formOf(id)[0]);
+const MORPH = (id) => VUES[artOf(id)].m || 'bipede';
+/** Toutes les vues peintes d'un dessin, vol compris. */
+export const viewsOf = (a) => 'd f p q b vd vf vp vq vb'.split(' ').filter((v) => VUES[a][v]);
+/** Vue réellement disponible : « vp » est le profil en vol, remplacé par « p » tant qu'il n'est pas peint. */
+export const viewOf = (id, v, fly) => (fly && VUES[artOf(id)]['v' + v] ? 'v' + v : v);
 export const boxOf = (id, v) => VUES[artOf(id)][v];
 export const sizeOf = (id) => (SIZE[artOf(id)] || 1.3) * [0, 1, 1.06, 1.13, 1.28][SPECIES[id].tier];
 
@@ -39,7 +54,7 @@ export function view(id, v, pearl = false) {
   if (pearl) { const k = id + v + '*'; if (sheets[k]) return sheets[k]; const i = view(id, v); return i && (sheets[k] = nacre(i, SPECIES[id].els)); }
   const k = id + v; if (sheets[k]) return sheets[k];
   const a = artOf(id), i = pic(`d_${a}${v}`); if (!i) return null; if (a === id) return (sheets[k] = i);
-  const w = i.naturalWidth, h = i.naturalHeight, out = cv(w, h), x = out.getContext('2d'), tmp = cv(w, h), y = tmp.getContext('2d'), J = JOINTS[v], F = formOf(id);
+  const w = i.naturalWidth, h = i.naturalHeight, out = cv(w, h), x = out.getContext('2d'), tmp = cv(w, h), y = tmp.getContext('2d'), J = rigOf(id, v), F = formOf(id);
   x.drawImage(i, 0, 0);
   const dye = (color, x0, x1, y0, y1, force) => { // zone aux bords fondus, limitée au dragon
     y.globalCompositeOperation = 'source-over'; y.clearRect(0, 0, w, h); y.globalAlpha = force; y.fillStyle = color; y.fillRect(0, 0, w, h); y.globalAlpha = 1; y.globalCompositeOperation = 'destination-in';
