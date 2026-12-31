@@ -1,5 +1,5 @@
 // Simulation des raids et des incursions, sans rendu. Les événements visuels sortent par `events`.
-import { BUILDINGS, REACTIONS, SPECIES, ELS, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine } from './data.js';
+import { BUILDINGS, REACTIONS, SPECIES, SPECIES_IDS, PRIMES, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine } from './data.js';
 import { build, planOf, planFor } from './plans.js';
 import { stats, newDragon } from './fusion.js';
 import { STAGES, RAIDS, TRIALS, biomeOf, biomeFactor, RELIC_IDS } from './content.js';
@@ -246,8 +246,10 @@ export function resim({ base, army, seed, log, ticks, biome = null, force = 1, r
 }
 
 const wildDragon = (rnd, tierMax, lv) => {
-  const n = Math.min(3, 1 + Math.floor(rnd() * tierMax)), els = ELS.map((e) => [rnd(), e]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
-  const d = grow(newDragon(key(els), rnd), lv), x = (d.g[0] * 7 + d.g[1] * 3 + d.g[2] + d.lv * 5) % 20; // rareté tirée de ses gènes
+  const n = Math.min(3, 1 + Math.floor(rnd() * tierMax)), els = PRIMES.map((e) => [rnd(), e]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
+  const d = grow(newDragon(key(els), rnd), lv), h = d.g[0] * 16 + d.g[1] * 4 + d.g[2] + els[0].charCodeAt(0);
+  if (lv >= 6 && h % 4 === 0) { const l = SPECIES_IDS.filter((s) => s.length === n && /[LN]/.test(s) && (lv >= 10 || !s.includes('N'))); if (l.length) d.sp = l[h * 7 % l.length]; } // une base sur quatre découvre Lumière, puis Ombre
+  const x = (d.g[0] * 7 + d.g[1] * 3 + d.g[2] + d.lv * 5) % 20; // rareté tirée de ses gènes
   d.ra = d.lv < 5 ? 1 : x < 1 ? 3 : x < 5 ? 2 : 1; return d;
 };
 const grow = (d, lv) => { d.lv = Math.max(1, Math.min(25, Math.floor(lv))); d.rk = Math.max(0, Math.ceil((d.lv - 10) / 5)); return d; };

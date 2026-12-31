@@ -3,7 +3,7 @@
 // 1) puissance des espèces d'un même rang ; 2) force de chaque raid pour une escouade attendue à ce stade.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
-import { SPECIES, SPECIES_IDS, ELS, rngFrom } from '../js/data.js';
+import { SPECIES, SPECIES_IDS, ELS, PRIMES, rngFrom } from '../js/data.js';
 import { Battle, enemyBase, GAUGE, raidSetup, trialSetup, plainForce, DAY_LV } from '../js/battle.js';
 import { biomeOf, STAGES, TRIALS, ruleOk, ruleEls } from '../js/content.js';
 import { SPECIES_K, STRENGTH, TRIAL_FORCE, TRIAL_DAY, BASE } from '../js/balance.js';
@@ -22,7 +22,7 @@ export function play(army, o, side = 0) {
 /** Escouade attendue au raid `level`, sans optimisation particulière. */
 export function squad(level, seed) {
   if (level === 0) return ['B', 'M'].map((sp) => ({ sp, lv: 1, rk: 0, g: [2, 2, 2], trait: 'infatigable' }));
-  const rnd = rngFrom(seed * 31 + level), size = Math.min(9, 4 + Math.floor(level / 7)), els = level < 2 ? ['B', 'M', 'S'] : level < 4 ? ['B', 'M', 'S', 'O'] : level < 6 ? ['B', 'M', 'S', 'O', 'G'] : ELS;
+  const rnd = rngFrom(seed * 31 + level), size = Math.min(9, 4 + Math.floor(level / 7)), els = level < 2 ? ['B', 'M', 'S'] : level < 4 ? ['B', 'M', 'S', 'O'] : level < 6 ? ['B', 'M', 'S', 'O', 'G'] : level < 14 ? PRIMES : level < 24 ? ELS.slice(0, 7) : ELS;
   return Array.from({ length: size }, (_, i) => {
     const tier = level < 2 ? (i ? 1 : 2) : level < 8 ? (i % 2 ? 1 : 2) : level < 18 ? (i % 3 ? 2 : 3) : 3;
     const pool = SPECIES_IDS.filter((s) => SPECIES[s].tier === tier && [...s].every((e) => els.includes(e))), lv = Math.max(1, Math.min(25, Math.round(1 + level * .4)));

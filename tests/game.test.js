@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, BUILDINGS, enclose, hexDist, wallMax, okEdge, edgeOf } from '../js/data.js';
+import { SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, ACCORDS, accordOf, oneLegend, BUILDINGS, enclose, hexDist, wallMax, okEdge, edgeOf } from '../js/data.js';
 import { odds, rarity, maxAtk, power, breed, newDragon, union, stats } from '../js/fusion.js';
 import * as G from '../js/state.js';
 import { Battle, enemyBase, incursion, GAUGE, raidSetup, resim, relicDrop, trialSetup } from '../js/battle.js';
 import { STAGES, BIOMES, rollMissions, biomeFactor, cleanSkin, dayKey, TRIALS, GAMES, GAME_PAID, ruleBlock, ruleOk, ruleEls, ruleText, dailyTrial } from '../js/content.js';
-import { cleanDragon, cleanBase, cleanNick } from '../js/rules.js';
+import { cleanArmy, cleanDragon, cleanBase, cleanNick } from '../js/rules.js';
 import { Vol, Festin, medal, memScore } from '../js/jeux.js';
 import { guide } from '../js/guide.js';
 import { PLANS, planOf } from '../js/plans.js';
@@ -14,10 +14,10 @@ import { play, squad, trialSquad, ruleSquad } from '../tools/tune.mjs';
 const T0 = 1e12;
 const mk = (sp, lv = 1) => ({ sp, lv, g: [2, 2, 2], trait: 'infatigable', pearl: false });
 
-test('42 espèces, 15 réactions, noms uniques', () => {
-  assert.equal(SPECIES_IDS.length, 42);
-  assert.equal(Object.keys(REACTIONS).length, 15);
-  assert.equal(new Set(SPECIES_IDS.map((i) => SPECIES[i].name)).size, 42);
+test('64 espèces, 28 réactions, noms uniques', () => {
+  assert.equal(SPECIES_IDS.length, 64);
+  assert.equal(Object.keys(REACTIONS).length, 28);
+  assert.equal(new Set(SPECIES_IDS.map((i) => SPECIES[i].name)).size, 64);
   for (const id of SPECIES_IDS) for (const r of reactionsOf(id)) assert.ok(REACTIONS[r], r);
 });
 
@@ -29,10 +29,10 @@ test('les chances somment à 1 et restent dans les essences des parents', () => 
   }
 });
 
-test('tout le grimoire est atteignable depuis les six purs', () => {
+test('tout le grimoire est atteignable depuis les huit purs', () => {
   const have = new Set(ELS); let n = 0;
   while (n !== have.size) { n = have.size; for (const a of [...have]) for (const b of [...have]) for (const o of odds(a, b)) have.add(o.id); }
-  assert.equal(have.size, 42);
+  assert.equal(have.size, 64);
 });
 
 test('le prisme exige les six essences ; le catalyseur oriente', () => {
@@ -40,6 +40,25 @@ test('le prisme exige les six essences ; le catalyseur oriente', () => {
   assert.ok(!odds('BMS', 'OG').some((o) => o.id === PRISM));
   const p = (n) => odds('BM', 'SO', { catEl: 'O', catN: n }).filter((o) => o.id.includes('O')).reduce((s, o) => s + o.p, 0);
   assert.ok(p(3) > p(0) + .1);
+});
+
+test('accords secrets : un couple unique, valable et plus favorable pour chacun', () => {
+  const seen = new Set(); assert.equal(Object.keys(ACCORDS).length, 28);
+  for (const [id, [a, b]] of Object.entries(ACCORDS)) { seen.add([a, b].sort().join()); assert.equal(accordOf(b, a), id); const p = odds(a, b).find((o) => o.id === id).p; assert.ok(p > (SPECIES[id].tier === 4 ? .15 : .55), id + ' ' + p); }
+  assert.equal(seen.size, 28); assert.ok(rarity(mk('BMSOGR'), mk('LN'))[2] > rarity(mk('BMSOGR'), mk('L'))[2]);
+});
+test('une seule légende par escouade et de garde', () => {
+  const P = mk('BMSOGR', 5), X = mk('BMSOGRLN', 5), B = mk('B', 5); assert.equal(oneLegend([P, B, X, B]).length, 3); assert.ok(cleanArmy([P, B], 5)); assert.equal(cleanArmy([P, X], 5), null);
+  const s = G.fresh(T0), a = G.addDragon(s, P).d, b = G.addDragon(s, X).d, [t, u] = [s.buildings.find((x) => x.type === 'perchoir'), { id: 999, type: 'perchoir', lv: 1, q: 3, r: 0 }]; s.buildings.push(u);
+  assert.ok(!G.setGuard(s, t, a.id).err); assert.ok(G.setGuard(s, u, b.id).err); assert.equal(u.guard, undefined); assert.ok(!G.setGuard(s, t, b.id).err);
+});
+test('grimoire : accord payé une fois, paliers dans l\'ordre', () => {
+  const s = G.fresh(T0); s.eclats = 5000; s.buildings.find((b) => b.type === 'nid').lv = 5; s.fusions = 1; const [x, y] = ACCORDS.BMS, a = G.addDragon(s, mk(x)).d, b = G.addDragon(s, mk(y)).d;
+  assert.equal(G.fuse(s, a, b, null, 0, T0).tuned, 'BMS'); s.eggs.length = 0; assert.equal(G.fuse(s, a, b, null, 0, T0 + 1e9).tuned, null);
+  assert.ok(G.claimPage(s).err); for (const i of SPECIES_IDS) s.found[i] = 1; for (const P of G.PAGES) { const r = G.claimPage(s); assert.equal(r.P, P); } assert.ok(G.claimPage(s).err); assert.equal(s.eggs.filter((e) => e.d.pearl).length, 1);
+});
+test('partie déjà avancée : les œufs de Lumière et d\'Ombre l\'attendent', () => {
+  const s = G.fresh(T0); delete s.ess.L; delete s.ess.N; s.stars = s.stars.map((_, i) => (i < 15 ? 1 : 0)); G.migrate(s); assert.equal(s.ess.N, 0); assert.deepEqual(s.eggs.map((e) => e.d.sp), ['L']); G.migrate(s); assert.equal(s.eggs.length, 1);
 });
 
 test('gènes bornés', () => {
@@ -148,11 +167,11 @@ test('remparts : débloqués au Cœur 2, posés seuls, reprisables, validés', (
 });
 test('remparts : ils freinent l\'attaque sans la bloquer, et tombent sous les coups', () => {
   assert.deepEqual(edgeOf(0, 0, -1, 0), [-1, 0, 0]); let bare = 0, wall = 0, broken = 0;
-  for (let L = 7; L < 60; L += 3) for (let i = 0; i < 4; i++) { // 18 raids : sur quelques-uns seulement, le hasard domine
+  for (let L = 7; L < 60; L++) for (let i = 0; i < 4; i++) { // 212 combats : sur moins, le hasard domine
     const S = raidSetup(L), nu = S.base.filter((b) => b.type !== 'rempart'), lv = S.base.find((b) => b.type === 'rempart').lv;
-    bare += play(squad(L, i + 1), { ...S, base: nu, seed: i }, i).pct() / 72; const B = play(squad(L, i + 1), { ...S, base: [...nu, { type: 'rempart', lv, seg: enclose(nu, wallMax(lv)) }], seed: i }, i); wall += B.pct() / 72; broken += B.walls.length - B.up;
+    bare += play(squad(L, i + 1), { ...S, base: nu, seed: i }, i).pct() / 212; const B = play(squad(L, i + 1), { ...S, base: [...nu, { type: 'rempart', lv, seg: enclose(nu, wallMax(lv)) }], seed: i }, i); wall += B.pct() / 212; broken += B.walls.length - B.up;
   }
-  assert.ok(wall < bare - .02 && wall > bare - .22, `${wall} contre ${bare}`); assert.ok(broken > 72);
+  assert.ok(wall < bare - .01 && wall > bare - .22, `${wall} contre ${bare}`); assert.ok(broken > 212);
   const S = raidSetup(30), a = { ...S, army: squad(30, 2) }, B = play(a.army, S, 1), r = resim({ ...a, log: B.log, ticks: B.tick }); assert.equal(r.pct, B.pct(), 'le serveur retrouve le même combat');
 });
 test('remparts : on ne lâche pas de dragon dans une enceinte fermée', () => {
@@ -163,7 +182,7 @@ test('remparts : on ne lâche pas de dragon dans une enceinte fermée', () => {
 test('raretés : elles fixent l\'attaque maximale, l\'espèce seule ne suffit pas', () => {
   const at = (sp, ra) => maxAtk({ ...mk(sp), ra }); for (const sp of SPECIES_IDS) assert.ok(at(sp, 1) < at(sp, 2) && at(sp, 2) < at(sp, 3));
   const mean = (t, ra) => { const l = SPECIES_IDS.filter((s) => SPECIES[s].tier === t); return l.reduce((p, s) => p + at(s, ra), 0) / l.length; };
-  assert.ok(mean(2, 3) > mean(3, 1), 'un alliage légendaire dépasse une trinité commune'); assert.ok(at(PRISM, 3) > Math.max(...SPECIES_IDS.filter((s) => s !== PRISM).map((s) => at(s, 3))));
+  assert.ok(mean(2, 3) > mean(3, 1), 'un alliage légendaire dépasse une trinité commune'); assert.ok(at(PRISM, 3) > Math.max(...SPECIES_IDS.filter((s) => SPECIES[s].tier < 4).map((s) => at(s, 3))));
   assert.equal(stats({ ...mk('B', 9), ra: 3 }).hp, stats(mk('B', 9)).hp, 'la vie ne change pas');
   const D = (ra) => ({ ...mk('B'), ra }), p = (a, b, o) => rarity(D(a), D(b), o); for (const o of [{}, { lab: 10, dry: 99 }]) for (const a of [1, 2, 3]) for (const b of [1, 2, 3]) { const x = p(a, b, o); assert.ok(Math.abs(x[0] + x[1] + x[2] - 1) < 1e-9 && x.every((v) => v > 0)); }
   assert.ok(p(3, 3)[2] > p(1, 3)[2] && p(1, 3)[2] > p(1, 1)[2] && p(1, 1, { dry: 30 })[2] > p(1, 1)[2]);

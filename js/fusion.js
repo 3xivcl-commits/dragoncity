@@ -1,7 +1,7 @@
 // Le cœur du jeu : ce que donne le mélange de deux dragons. Fonctions pures.
 import { RELIC_V } from './content.js';
 import { SPECIES_K } from './balance.js';
-import { ELS, SPECIES, SPECIES_IDS, PRISM, TRAITS, TIER_POWER, ELEMENTS, RARE, raOf, key } from './data.js';
+import { ELS, SPECIES, SPECIES_IDS, TRAITS, TIER_POWER, ELEMENTS, RARE, raOf, key, accordOf } from './data.js';
 
 // Part de chaque complexité (1, 2, 3 essences, prisme) selon le nombre d'essences réunies.
 export const SIZE_SHARE = {
@@ -11,15 +11,20 @@ export const SIZE_SHARE = {
   4: { 2: .42, 3: .58 },
   5: { 2: .28, 3: .72 },
   6: { 2: .2, 3: .68, 4: .12 },
+  7: { 2: .2, 3: .68, 4: .12 },
+  8: { 2: .2, 3: .68, 4: .12 },
 };
 
+export const ACCORD_K = 3; // un accord secret triple les chances de son espèce
 export const union = (a, b) => key([...SPECIES[a].els, ...SPECIES[b].els]);
 
 /** Chances de chaque espèce, triées. opts : { lab, catEl, catN, pity, found, daily } */
 export function odds(a, b, { lab = 1, catEl = null, catN = 0, pity = 0, found = {}, daily = null, first = false } = {}) {
-  const U = union(a, b), share = SIZE_SHARE[U.length], A = SPECIES[a].els, B = SPECIES[b].els;
+  const U = union(a, b), A = SPECIES[a].els, B = SPECIES[b].els;
+  // Lumière et Ombre ne donnent pas toutes les trinités, et le Prisme veut les six autres : on ne garde que les rangs possibles.
+  const share = Object.fromEntries(Object.entries(SIZE_SHARE[U.length]).filter(([t]) => SPECIES_IDS.some((id) => SPECIES[id].tier === +t && SPECIES[id].els.every((e) => U.includes(e)))));
   const top = Math.max(...Object.keys(share).map(Number));
-  const groups = {};
+  const groups = {}, tuned = accordOf(a, b);
   for (const id of SPECIES_IDS) {
     const s = SPECIES[id];
     if (first && s.tier !== top) continue; // la première fusion donne toujours un mélange
@@ -32,9 +37,10 @@ export function odds(a, b, { lab = 1, catEl = null, catN = 0, pity = 0, found = 
   for (const [tier, ids] of Object.entries(groups)) for (const id of ids) {
     let x = share[tier] / ids.length;
     if (+tier === top && top > 1) x *= 1 + .18 * (lab - 1);
-    if (id !== PRISM && catEl && U.includes(catEl) && id.includes(catEl)) x *= 1 + 1.2 * catN;
+    if (SPECIES[id].tier < 4 && catEl && U.includes(catEl) && id.includes(catEl)) x *= 1 + 1.2 * catN;
     if (!found[id]) x *= 1 + .25 * pity;
     if (id === daily) x *= 2;
+    if (id === tuned) x *= ACCORD_K;
     w[id] = x;
   }
   const sum = Object.values(w).reduce((p, c) => p + c, 0);
@@ -55,7 +61,7 @@ export function newDragon(sp, rnd = Math.random, extra = {}) {
 
 /** Chances de [commun, rare, légendaire] : les parents rares, le creuset et la malchance passée aident. */
 export function rarity(a, b, { lab = 1, dry = 0 } = {}) {
-  const P = [raOf(a), raOf(b)], n2 = P.filter((x) => x === 2).length, n3 = P.filter((x) => x === 3).length, k = 1 + .04 * (lab - 1);
+  const P = [raOf(a), raOf(b)], n2 = P.filter((x) => x === 2).length, n3 = P.filter((x) => x === 3).length, k = 1 + .04 * (lab - 1) + (a.sp && accordOf(a.sp, b.sp) ? .6 : 0);
   const L = Math.min(.3, (.03 + .01 * n2 + .05 * n3) * k + .002 * Math.min(50, dry)), R = Math.min(.5, (.17 + .08 * (n2 + n3)) * k); return [1 - L - R, R, L];
 }
 /** Robe nacrée : purement décorative, une naissance sur 200, un peu plus avec un parent nacré. */

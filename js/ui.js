@@ -1,6 +1,6 @@
 // Interface : HUD, panneaux, HUD de combat, écrans de fusion et de révélation.
 import { STAGES, RAIDS, BIOMES, BIOME_IDS, biomeOf, biomeFactor, RELICS, RARITY, FEATS, THEMES, BANNERS, themeOpen, levelCap, MAX_RANK, missionText, progress, rollMissions, TRIALS, GAMES, ruleOk, ruleBlock, ruleText, ruleEls, TRIAL_ORDER } from './content.js';
-import { ELS, ELEMENTS, SPECIES, SPECIES_IDS, REACTIONS, FUSED, elemsOf, elName, TRAITS, BUILDINGS, MAX_LV, TIERS, PREFS, PRISM, RARE, raOf, key, reactionsOf } from './data.js';
+import { ELS, PRIMES, ELEMENTS, SPECIES, SPECIES_IDS, REACTIONS, FUSED, elemsOf, elName, TRAITS, BUILDINGS, MAX_LV, TIERS, PREFS, PRISM, ORIGIN, ACCORDS, accordOf, legend, oneLegend, RARE, raOf, key, reactionsOf } from './data.js';
 import * as G from './state.js';
 import { odds, rarity, maxAtk, stats, power, dailySpecies } from './fusion.js';
 import { drawDragon, dragonBox, growth } from './dragons.js';
@@ -25,7 +25,7 @@ const I = {
   star: SVG('M12 1l3.300 7 7.700 1-5.600 5.300 1.400 7.700L12 18.300 5.200 22l1.400-7.700L1 9l7.700-1z'), time: SVG('M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v5l4 2-1 2-5-3V7z'),
 };
 const eic = (e) => `<span class="el" style="background:${ELEMENTS[e].d}" title="${ELEMENTS[e].name}">${SVG(ICONS[e])}</span>`;
-const fic = (k) => (k.length < 2 && k !== 'P' ? eic(k) : `<span class="el fu ${k === 'P' ? 'pr' : ''}" style="background-color:${FUSED[k].c}" title="${FUSED[k].name}">${SVG(FUSED[k].i)}</span>`);
+const fic = (k) => (ELEMENTS[k] ? eic(k) : `<span class="el fu ${k === 'P' ? 'pr' : ''}" style="background-color:${FUSED[k].c}" title="${FUSED[k].name}">${SVG(FUSED[k].i)}</span>`);
 /** Élément d'une espèce, celui que le joueur retient ; `raw` montre les essences qui le composent. */
 const pips = (id) => `<span class="pips">${elemsOf(id).map(fic).join('')}</span>`, raw = (id) => `<span class="pips">${SPECIES[id].els.map(eic).join('')}</span>`;
 const elem = (id) => `<span class="tag">${pips(id)} ${elemsOf(id).map(elName).join(' et ')}</span>`;
@@ -63,7 +63,7 @@ export class UI {
   hud() {
     const S = this.S, q = G.QUESTS[S.quest], ready = S.eggs.filter((e) => e.until <= Date.now()).length;
     const pend = ELS.some((e) => S.pend[e] >= 4) || S.buildings.some((b) => b.pend >= 20);
-    let h = `<div class="top"><div class="chipbar num"><span title="Éclats" style="color:#d9b36a">${I.gem}${n(S.eclats)}</span>${ELS.map((e) => `<span title="${ELEMENTS[e].name}"><span class="el" style="background:${ELEMENTS[e].c};width:21px;height:21px">${SVG(ICONS[e])}</span>${n(S.ess[e])}</span>`).join('')}</div>`;
+    let h = `<div class="top"><div class="chipbar num${this.known().length > 6 ? ' two' : ''}"><span title="Éclats" style="color:#d9b36a">${I.gem}${n(S.eclats)}</span>${this.known().map((e) => `<span title="${ELEMENTS[e].name}"><span class="el" style="background:${ELEMENTS[e].c};width:21px;height:21px">${SVG(ICONS[e])}</span>${n(S.ess[e])}</span>`).join('')}</div>`;
     if (q) { const [a, b] = q.p(S), ok = a >= b; h += `<button class="quest ${ok ? 'done' : ''}" data-act="quest"><span>${q.t}</span><small>${ok ? `Récupérer ${n(q.e)} éclats` : `${Math.min(a, b)} sur ${b}, récompense ${n(q.e)}`}</small></button>`; }
     const due = G.toClaim(S); h += `<div class="tools"><button class="sq" data-act="open:goals" aria-label="Missions${due ? `, ${due} à récupérer` : ''}" title="Missions">${I.goals}${due ? `<span class="dot">${due}</span>` : ''}</button><button class="sq" data-act="open:relics" aria-label="Reliques" title="Reliques">${I.relic}</button><button class="sq" data-act="open:skin" aria-label="Apparence" title="Apparence">${I.skin}</button><button class="sq" data-act="mute" aria-label="${S.mute ? 'Activer' : 'Couper'} le son">${S.mute ? I.mute : I.sound}</button></div></div>`;
     if (this.app.place?.wall) h += `<div class="mid murs"><b>Murs : ${S.wall.seg.length} sur ${G.segMax(S)}</b><button class="btn alt" data-act="autoWall">Enceinte auto</button><button class="btn red" data-act="noWall">Tout reprendre</button><button class="btn" data-act="cancelPlace">Terminé</button></div>`;
@@ -92,7 +92,8 @@ export class UI {
     const S = this.S, b = S.wall, B = BUILDINGS.rempart; if (!b) return null; const why = G.upgradeBlock(S, b), lv = G.lvOf(S, 'rempart'), hp = (l) => Math.round(B.hp * 1.26 ** (l - 1));
     return { t: `${B.name}, niveau ${b.lv}`, b: `<div class="hero"><canvas class="dr" data-k="b" data-sp="rempart" data-lv="${b.lv}" data-w="240" data-h="190" data-live="1"></canvas></div><p>${B.txt}</p>${lv ? `<p>Murs posés : ${b.seg.length} sur ${G.segMax(S)}. Résistance de chaque mur : ${n(hp(lv))}.</p>${b.lv < MAX_LV ? `<p class="muted">Niveau ${b.lv + 1} : 5 murs de plus et ${n(hp(b.lv + 1))} de résistance.</p>` : ''}<div class="row"><button class="btn alt" data-act="walls">Disposer les murs</button></div>` : ''}${this.looks('rempart', b.lv)}`, f: this.works(b, why, 'raise') };
   }
-  looks(type, lv) { return `<h3>Ses dix niveaux</h3><div class="looks">${Array.from({ length: MAX_LV }, (_, i) => i + 1).map((l) => `<div class="${lv === l ? 'on' : lv < l ? 'off' : ''}"><canvas class="dr" data-k="b" data-sp="${type}" data-lv="${l}" data-w="56" data-h="60"></canvas><small>${l}</small></div>`).join('')}</div>`; }
+/** Seule l'allure du niveau suivant est dévoilée : la suite reste une surprise. */
+  looks(type, lv) { if (lv >= MAX_LV) return ''; const c = (l) => `<canvas class="dr" data-k="b" data-sp="${type}" data-lv="${l}" data-w="110" data-h="104"></canvas>`; return `<h3>Prochaine allure</h3><div class="next"><div>${c(lv)}<small>Niveau ${lv}</small></div><b>${SVG('M4 9h9V4l8 8-8 8v-5H4z')}</b><div class="on">${c(lv + 1)}<small>Niveau ${lv + 1}</small></div></div>`; }
   works(b, why, act) { return b.until ? `<span>Travaux : <b data-until="${b.until}">${fmt(b.until - Date.now())}</b></span>` : `${why ? `<span class="why">${why}</span>` : ''}${b.lv < MAX_LV ? `<button class="btn big" data-act="${act}" ${why ? 'disabled' : ''}>Niveau ${b.lv + 1} : ${n(G.upCost(b.type, b.lv))} ${I.gem}, ${fmt(G.upTime(b.type, b.lv))}</button>` : ''}`; }
   toast(t) { const d = document.createElement('div'); d.textContent = t; $('#toasts').append(d); setTimeout(() => d.remove(), 2800); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); }
   no(err) { this.toast(err); this.app.sound('no'); }
@@ -132,6 +133,8 @@ export class UI {
   }
 
   // ---------- Conseils affichés une seule fois, et guide ----------
+  /** Lumière et Ombre n'apparaissent qu'une fois découvertes. */
+  known() { const S = this.S; return ELS.filter((e) => PRIMES.includes(e) || S.ess[e] > 0 || SPECIES_IDS.some((i) => i.includes(e) && S.found[i])); }
   tip(k, txt) { return this.S.seen?.[k] ? '' : `<div class="tip"><p>${txt}</p><button class="btn alt" data-act="seen:${k}">Compris</button></div>`; }
   seen(k) { (this.S.seen ||= {})[k] = 1; this.app.save(); this.draw(); }
   help(art) { const v = this.view; if (v?.name !== 'guide') this.back = { name: v.name, arg: v.arg, y: $('#panel .body').scrollTop }; this.open('guide', art); }
@@ -148,7 +151,7 @@ export class UI {
   /** o : options de carte pour un dragon ; `pre` filtre d'avance (règle d'une épreuve). */
   picker(o, pre = null) {
     this.pk = { o, pre }; const f = this.f, many = this.S.dragons.length > 5;
-    return `${many ? `<div class="find"><input id="f-q" type="search" autocomplete="off" placeholder="Chercher un nom, un élément, un surnom" aria-label="Chercher un dragon" value="${esc(f.q)}"><div class="fels">${ELS.map((e) => `<button class="fe ${f.els.includes(e) ? 'on' : ''}" data-act="fel:${e}" aria-pressed="${f.els.includes(e)}" aria-label="${ELEMENTS[e].name}">${eic(e)}</button>`).join('')}</div><div class="fsel"><select id="f-sort" aria-label="Trier">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${v}</option>`).join('')}</select><select id="f-ra" aria-label="Filtrer">${['Tous', 'Communs', 'Rares', 'Légendaires', 'Nacrés', 'Protégés'].map((v, i) => `<option value="${i}" ${f.ra === i ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="pile ${f.pile ? 'on' : ''}" data-act="piles" aria-pressed="${f.pile}">Empiler</button></div></div>` : ''}<div id="pk">${this.#listed()}</div>`;
+    return `${many ? `<div class="find"><input id="f-q" type="search" autocomplete="off" placeholder="Chercher un nom, un élément, un surnom" aria-label="Chercher un dragon" value="${esc(f.q)}"><div class="fels" style="grid-template-columns:repeat(${this.known().length},1fr)">${this.known().map((e) => `<button class="fe ${f.els.includes(e) ? 'on' : ''}" data-act="fel:${e}" aria-pressed="${f.els.includes(e)}" aria-label="${ELEMENTS[e].name}">${eic(e)}</button>`).join('')}</div><div class="fsel"><select id="f-sort" aria-label="Trier">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${v}</option>`).join('')}</select><select id="f-ra" aria-label="Filtrer">${['Tous', 'Communs', 'Rares', 'Légendaires', 'Nacrés', 'Protégés'].map((v, i) => `<option value="${i}" ${f.ra === i ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="pile ${f.pile ? 'on' : ''}" data-act="piles" aria-pressed="${f.pile}">Empiler</button></div></div>` : ''}<div id="pk">${this.#listed()}</div>`;
   }
   #listed() {
     const { o, pre } = this.pk, f = this.f, w = plain(f.q).split(/\s+/).filter(Boolean), S = this.S;
@@ -198,9 +201,10 @@ export class UI {
       if (!U.includes(m.el)) { m.el = null; m.n = 0; }
       const list = odds(a.sp, b.sp, G.fuseOpts(S, m.el, m.n)), fresh = list.filter((o) => !S.found[o.id]).reduce((p, o) => p + o.p, 0), cross = [];
       for (const x of SPECIES[a.sp].els) for (const y of SPECIES[b.sp].els) { const k = key([x, y]); if (x !== y && !cross.includes(k)) cross.push(k); }
+      const ac = accordOf(a.sp, b.sp); if (ac) h += `<div class="accord">${I.star}<p>${S.accords?.[ac] ? `<b>Accord secret</b> : ce couple attire ${S.found[ac] ? SPECIES[ac].name : 'une espèce inconnue'}, et le petit a plus de chances d'être rare.` : '<b>Quelque chose résonne entre ces deux dragons…</b> Fusionne-les pour percer l\'accord.'}</p></div>`;
       if (cross.length) h += `<div class="reacts">${cross.map((k) => `<span class="tag">${pips(k)} ${REACTIONS[k].name}</span>`).join('')}</div>`;
       h += `<div class="row sp"><h3>Ce que le creuset peut donner</h3><span class="tag">${pct(fresh)} d'inédit</span></div><div class="odds">${list.slice(0, 9).map((o) => { const k = S.found[o.id]; return `<div class="odd">${dr(o.id, 46, 36, { dark: !k })}<div>${k ? SPECIES[o.id].name : 'Espèce inconnue'} ${k ? pips(o.id) : raw(o.id)}${o.id === daily ? ' <span class="tag" style="background:var(--sun);color:#3a2208">du jour</span>' : ''}<div class="bar"><i style="width:${o.p * 100}%"></i></div></div><span class="num">${pct(o.p)}</span></div>`; }).join('')}</div>${list.length > 9 ? `<p class="muted">Et ${list.length - 9} autres issues plus rares.</p>` : ''}`;
-      const ra = rarity(a, b, G.fuseOpts(S, m.el, m.n)); h += `<div><h3>Rareté du petit ${ask('rarete')}</h3><div class="rares">${[1, 2, 3].map((k) => `<div class="r${k}"><b>${'◆'.repeat(k)} ${RARE[k].name}</b><span class="num">${(ra[k - 1] * 100).toFixed(1).replace('.', ',').replace(',0', '')} %</span></div>`).join('')}</div>${this.tip('rarete', 'La rareté fixe l\'attaque maximale. Des parents rares et un meilleur creuset aident. Touche le « ? » pour tout savoir.')}</div>`;
+      if (!S.seen?.rarete) { const ra = rarity(a, b, G.fuseOpts(S, m.el, m.n)); h += `<div><h3>Rareté du petit</h3><div class="rares">${[1, 2, 3].map((k) => `<div class="r${k}"><b>${'◆'.repeat(k)} ${RARE[k].name}</b><span class="num">${(ra[k - 1] * 100).toFixed(1).replace('.', ',').replace(',0', '')} %</span></div>`).join('')}</div>${this.tip('rarete', 'La rareté fixe l\'attaque maximale. Des parents rares et un meilleur creuset aident. Ces chances sont ensuite dans le guide, page « Rareté ».')}</div>`; }
       const max = Math.min(3, lab);
       if (U.length > 1) h += `<div><h3>Catalyseur ${ask('fusion')}</h3>${this.tip('cata', `Verse une essence pour attirer les espèces qui la portent : ${G.CAT_COST} par dose. Touche encore pour ajouter une dose.`)}</div><div class="cats">${[...U].map((e) => `<button class="${m.el === e ? 'on' : ''}" data-act="cat:${e}">${eic(e)}${ELEMENTS[e].name}${m.el === e ? ` ×${m.n}` : ''}</button>`).join('')}</div>`;
       if (S.pity) h += `<p class="muted">Instinct ${S.pity} : après ${S.pity} fusion${S.pity > 1 ? 's' : ''} sans découverte, l'inédit devient plus probable.</p>`;
@@ -216,7 +220,7 @@ export class UI {
   fuse() {
     const S = this.S, a = this.D(this.mix.a), b = this.D(this.mix.b), r = G.fuse(S, a, b, this.mix.el, this.mix.n);
     if (r.err) return this.no(r.err);
-    this.app.save(); this.app.sound('fuse'); navigator.vibrate?.(60); this.mix.el = null; this.mix.n = 0; this.fuseShow(a, b, r.egg);
+    this.app.save(); this.app.sound('fuse'); navigator.vibrate?.(60); this.mix.el = null; this.mix.n = 0; this.fuseShow(a, b, r.egg); if (r.tuned) this.toast(`Accord secret percé ! +${n(G.ACCORD_GAIN * SPECIES[r.tuned].tier)} éclats`);
   }
   fuseShow(a, b, egg) {
     const o = $('#overlay'); o.hidden = false; this.skippable = false; const w = Math.min(480, innerWidth - 40), h = Math.min(400, innerHeight - 190);
@@ -241,7 +245,7 @@ export class UI {
   hatch(id) {
     const r = G.hatch(this.S, +id); if (r.err) return this.no(r.err); this.app.save(); this.app.sound('hatch'); navigator.vibrate?.([30, 40, 80]);
     const d = r.d, s = SPECIES[d.sp], o = $('#overlay'); o.hidden = false; this.skippable = true;
-    o.innerHTML = `<div class="in">${dr(d.sp, Math.min(360, innerWidth - 40), 260, { live: 1, pearl: d.pearl })}${d.pearl ? '<p class="nacre">✦ Robe nacrée, une naissance sur 200 ✦</p>' : ''}<h2>${s.name}</h2><div class="row" style="justify-content:center">${r.isNew ? `<span class="tag" style="background:var(--sun);color:#3a2208">Nouvelle espèce, +${80 * s.tier ** 2} éclats</span>` : ''}${r.daily ? '<span class="tag" style="background:var(--sun);color:#3a2208">Mélange du jour, +400 éclats</span>' : ''}${rar(d)}${nac(d)}<span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">${TRAITS[d.trait].name}</span></div><p class="muted">${s.txt}</p>${genes(d)}<div class="row" style="justify-content:center"><button class="btn alt" data-act="closeOverlay">Fermer</button><button class="btn" data-act="mixWith:${d.id}">Fusionner avec lui</button></div></div>`;
+    o.innerHTML = `<div class="in">${dr(d.sp, Math.min(360, innerWidth - 40), 260, { live: 1, pearl: d.pearl })}${d.pearl ? '<p class="nacre">✦ Robe nacrée ✦</p>' : ''}<h2>${s.name}</h2><div class="row" style="justify-content:center">${r.isNew ? `<span class="tag" style="background:var(--sun);color:#3a2208">Nouvelle espèce, +${80 * s.tier ** 2} éclats</span>` : ''}${r.daily ? '<span class="tag" style="background:var(--sun);color:#3a2208">Mélange du jour, +400 éclats</span>' : ''}${rar(d)}${nac(d)}<span class="tag">${TIERS[s.tier]} ${pips(d.sp)}</span><span class="tag">${TRAITS[d.trait].name}</span></div><p class="muted">${s.txt}</p>${genes(d)}<div class="row" style="justify-content:center"><button class="btn alt" data-act="closeOverlay">Fermer</button><button class="btn" data-act="mixWith:${d.id}">Fusionner avec lui</button></div></div>`;
     this.paint(o); this.hud();
   }
   mixWith(id) { this.mix = { a: +id, b: null, el: null, n: 0 }; $('#overlay').hidden = true; this.open('fusion'); }
@@ -253,7 +257,7 @@ export class UI {
       ${made(d.sp)}<h3>Surnom</h3><div class="duo"><input id="d-name" maxlength="14" autocomplete="off" placeholder="Donne-lui un surnom" aria-label="Surnom de ce dragon" value="${esc(d.name || '')}"><button class="btn" data-act="nick:${d.id}">Valider</button></div>
       <h3>Attaque maximale ${ask('rarete')}</h3><div class="rares">${[1, 2, 3].map((k) => `<div class="r${k} ${raOf(d) === k ? 'on' : 'off'}"><b>${'◆'.repeat(k)} ${RARE[k].name}</b><span class="num">${n(maxAtk(d, k))}</span></div>`).join('')}</div>${this.tip('atk', `Au niveau 25, après trois éveils et sans relique. Pour dépasser le plafond d'un dragon, il faut la même espèce en plus rare.`)}
       <p><b>${TRAITS[d.trait].name}</b> : ${TRAITS[d.trait].txt.toLowerCase()}. En raid, il vise ${PREFS[st.pref]}.</p><h3>Gènes ${ask('genes')}</h3>${genes(d)}
-      ${s.tier > 1 ? `<h3>Réactions en combat ${ask('reactions')}</h3><div>${reactionsOf(d.sp).slice(0, s.tier === 4 ? 15 : 3).map((r) => `<p><b>${REACTIONS[r].name}</b> : <span class="muted">${REACTIONS[r].txt}</span></p>`).join('')}</div>` : '<p class="muted">Un pur marque sa cible de son essence. Une autre essence par-dessus déclenche la réaction.</p>'}
+      ${this.accord(d.sp)}${s.tier > 1 ? `<h3>Réactions en combat ${ask('reactions')}</h3><div>${reactionsOf(d.sp).slice(0, s.tier === 4 ? 15 : 3).map((r) => `<p><b>${REACTIONS[r].name}</b> : <span class="muted">${REACTIONS[r].txt}</span></p>`).join('')}</div>` : '<p class="muted">Un pur marque sa cible de son essence. Une autre essence par-dessus déclenche la réaction.</p>'}
       <h3>Relique</h3>${d.relic ? relic(d.relic, `<button class="btn alt" data-act="bare:${d.id}">Retirer</button>`) : `<button class="btn alt" data-act="open:relics:${d.id}">Équiper une relique (${this.S.relics.length})</button>`}
       ${rk < MAX_RANK ? `<h3>Éveil ${ask('niveaux')}</h3>${this.tip('eveil', 'Un jumeau de la même espèce se fond en lui : +15 % de vie et d\'attaque, 5 niveaux de plus, et le meilleur des deux.')}<p class="muted">Coût : ${n(w.e)} éclats et ${w.s} de chaque essence.${no ? ` ${no}` : ''}</p><button class="btn red" data-act="wake:${d.id}" ${no ? 'disabled' : ''}>Éveiller</button>` : ''}
       <div class="row"><button class="btn alt" data-act="mixWith:${d.id}">Au creuset</button><button class="btn alt" data-act="fav:${d.id}">${I.lock}${d.fav ? 'Retirer le cadenas' : 'Protéger'}</button><button class="btn alt" data-act="release:${d.id}">Libérer contre des essences</button></div>`,
@@ -297,17 +301,27 @@ export class UI {
     const r = G.release(this.S, this.D(id)); if (r.err) return this.no(r.err); this.app.save(); this.open('dragons');
   }
 
+  /** Accord secret d'une espèce : trouvé, il s'affiche en entier ; sinon, un indice. */
+  accord(id) {
+    const A = ACCORDS[id], S = this.S; if (!A) return ''; const got = S.accords?.[id], one = (i) => `<span class="tag">${pips(i)} ${S.found[i] ? SPECIES[i].name : elemsOf(i).map(elName).join(' et ')}</span>`;
+    const hint = id === ORIGIN ? 'Le premier dragon n\'était pas le premier. Unis-le à ce qui éteint le jour.' : id === PRISM ? 'Deux trinités qui n\'ont rien en commun. L\'une est tombée du ciel, l\'autre dort sous le lichen.' : `L'un est de ${elName(A[0])}. L'autre est aussi un alliage, à toi de le trouver.`;
+    return `<h3>Accord secret</h3>${got ? `<div class="reacts">${one(A[0])}<b>+</b>${one(A[1])}</div><p class="muted">Ce couple triple ses chances et donne plus de petits rares.</p>` : `<p class="riddle">${hint}</p>`}`;
+  }
+  page() {
+    const S = this.S, P = G.nextPage(S), k = G.discovered(S), ac = Object.keys(S.accords || {}).length, prize = P && [`${n(P.e)} éclats`, P.s && `${P.s} de chaque essence`, P.relic && `une relique ${RARITY[P.relic].toLowerCase()}`, P.egg && `un œuf ${P.pearl ? 'nacré' : RARE[P.ra].name.toLowerCase()} ${S.found[P.egg] ? `de ${SPECIES[P.egg].name}` : 'mystère'}`].filter(Boolean).join(', ');
+    return `<div class="page"><div class="row sp"><b>${k} espèces sur ${SPECIES_IDS.length}</b><span class="tag">${I.star}${ac} accord${ac > 1 ? 's' : ''} sur ${Object.keys(ACCORDS).length}</span></div>${P ? `<div class="bar"><i style="width:${Math.min(100, k / P.n * 100)}%"></i></div><p>Palier ${P.n} : ${prize}.</p>${k >= P.n ? '<button class="btn red" data-act="turnPage">Récupérer</button>' : ''}` : '<p>Grimoire complet. Il ne te manque plus rien, sauf peut-être les robes nacrées.</p>'}</div>`;
+  }
+  turnPage() { const r = G.claimPage(this.S); if (r.err) return this.no(r.err); this.app.save(); this.app.sound('win'); this.hud(); this.draw(); this.toast(r.gift ? 'Un œuf offert t\'attend au couvoir.' : r.relic ? `Relique trouvée : ${RELICS[r.relic.k].name}.` : `+${n(r.P.e)} éclats`); }
   v_grimoire() {
-    const S = this.S, k = SPECIES_IDS.filter((i) => S.found[i]).length;
-    const sec = [1, 2, 3, 4].map((T) => { const ids = SPECIES_IDS.filter((i) => SPECIES[i].tier === T); return `<div class="row sp"><h3>${['', 'Purs', 'Alliages', 'Trinités', 'Prisme'][T]}</h3><span class="muted">${ids.filter((i) => S.found[i]).length} sur ${ids.length}</span></div><div class="grid">${ids.map((i) => `<button class="card" data-act="open:species:${i}">${S.nacre?.[i] ? '<em><b>✦</b></em>' : ''}${dr(i, 88, 62, { dark: !S.found[i], pearl: S.nacre?.[i] })}<span>${S.found[i] ? SPECIES[i].name : 'Inconnu'}</span>${S.found[i] ? pips(i) : raw(i)}</button>`).join('')}</div>`; }).join('');
-    return { t: `Grimoire, ${k} sur ${SPECIES_IDS.length}`, b: `${this.tabs2('grimoire')}${sec}` };
+    const S = this.S, sec = [1, 2, 3, 4].map((T) => { const ids = SPECIES_IDS.filter((i) => SPECIES[i].tier === T); return `<div class="row sp"><h3>${['', 'Purs', 'Alliages', 'Trinités', 'Légendes'][T]}</h3><span class="muted">${ids.filter((i) => S.found[i]).length} sur ${ids.length}</span></div><div class="grid">${ids.map((i) => `<button class="card" data-act="open:species:${i}">${S.nacre?.[i] || S.accords?.[i] ? `<em>${S.accords?.[i] ? '<b class="ac">★</b>' : ''}${S.nacre?.[i] ? '<b>✦</b>' : ''}</em>` : ''}${dr(i, 88, 62, { dark: !S.found[i], pearl: S.nacre?.[i] })}<span>${S.found[i] ? SPECIES[i].name : i === ORIGIN ? '???' : 'Inconnu'}</span>${S.found[i] ? pips(i) : i === ORIGIN ? '' : raw(i)}</button>`).join('')}</div>`; }).join('');
+    return { t: 'Grimoire', b: `${this.tabs2('grimoire')}${this.page()}${this.tip('accords', 'Certains couples de dragons ont un accord secret. Touche une espèce pour lire son indice, puis cherche le bon mélange au creuset.')}${sec}` };
   }
   v_species(id) {
     const s = SPECIES[id], S = this.S, ok = S.found[id], best = [];
     const own = [...new Set(S.dragons.map((d) => d.sp))];
     own.forEach((a, i) => own.slice(i).forEach((b) => { if (a === b && S.dragons.filter((d) => d.sp === a).length < 2) return; const o = odds(a, b, G.fuseOpts(S, null, 0)).find((x) => x.id === id); if (o) best.push([a, b, o.p]); })); best.sort((x, y) => y[2] - x[2]);
     const src = id.length === 1 && STAGES.findIndex((x) => x.gift === id);
-    return { t: ok ? s.name : 'Espèce inconnue', b: `<div class="hero">${dr(id, 280, 200, { dark: !ok, live: 1 })}</div><div class="reacts">${ok ? elem(id) : raw(id)}<span class="tag">${TIERS[s.tier]}</span></div>${ok ? made(id) : ''}<p>${ok ? s.txt : id === PRISM ? 'Le premier dragon portait les six essences. Fusionne deux dragons qui, à eux deux, les réunissent toutes.' : 'Réunis ces essences au creuset pour le faire naître.'}</p><h3>Tes meilleurs couples</h3>${best.length ? best.slice(0, 4).map(([a, b, p]) => `<button class="stage" style="grid-template-columns:62px 62px minmax(0,1fr)" data-act="pairUp:${a}:${b}">${dr(a, 62, 46)}${dr(b, 62, 46)}<span>${SPECIES[a].name} + ${SPECIES[b].name}<br><small>${pct(p)} de chances</small></span></button>`).join('') : `<p class="muted">${src >= 0 && src !== false ? `Son œuf se gagne au raid ${src + 1}, ${STAGES[src].name}.` : 'Il te manque une essence. Les raids en offrent de nouvelles.'}</p>`}`, f: `<button class="btn alt" data-act="open:grimoire">Retour au grimoire</button>` };
+    return { t: ok ? s.name : 'Espèce inconnue', b: `<div class="hero">${dr(id, 280, 200, { dark: !ok, live: 1 })}</div><div class="reacts">${ok ? elem(id) : id === ORIGIN ? '' : raw(id)}<span class="tag">${id === ORIGIN ? 'Espèce secrète' : TIERS[s.tier]}</span></div>${ok ? made(id) : ''}<p>${ok ? s.txt : id === ORIGIN ? 'Aucun livre n\'en parle. Une page a été arrachée ici.' : id === PRISM ? 'Le premier dragon portait les six essences. Fusionne deux dragons qui, à eux deux, les réunissent toutes.' : 'Réunis ces essences au creuset pour le faire naître.'}</p>${this.accord(id)}<h3>Tes meilleurs couples</h3>${best.length ? best.slice(0, 4).map(([a, b, p]) => `<button class="stage" style="grid-template-columns:62px 62px minmax(0,1fr)" data-act="pairUp:${a}:${b}">${dr(a, 62, 46)}${dr(b, 62, 46)}<span>${SPECIES[a].name} + ${SPECIES[b].name}<br><small>${pct(p)} de chances</small></span></button>`).join('') : `<p class="muted">${src >= 0 && src !== false ? `Son œuf se gagne au raid ${src + 1}, ${STAGES[src].name}.` : 'Il te manque une essence. Les raids en offrent de nouvelles.'}</p>`}`, f: `<button class="btn alt" data-act="open:grimoire">Retour au grimoire</button>` };
   }
   pairUp(a, b) { const x = this.S.dragons.filter((d) => d.sp === a).sort((p, q) => p.rest - q.rest)[0], y = this.S.dragons.filter((d) => d.sp === b && d !== x).sort((p, q) => p.rest - q.rest)[0]; this.mix = { a: x.id, b: y.id, el: null, n: 0 }; this.open('fusion'); }
 
@@ -335,12 +349,12 @@ export class UI {
       f: this.works(b, why, `up:${b.id}`) };
   }
   up(id) { const r = G.upgrade(this.S, this.S.buildings.find((b) => b.id === +id)); if (r.err) return this.no(r.err); this.app.sound('build'); this.app.save(); this.close(); this.hud(); }
-  guard(bid, id) { const b = this.S.buildings.find((x) => x.id === +bid); G.setGuard(this.S, b, b.guard === +id ? null : +id); this.app.save(); this.draw(); this.hud(); }
+  guard(bid, id) { const b = this.S.buildings.find((x) => x.id === +bid); const r = G.setGuard(this.S, b, b.guard === +id ? null : +id); if (r.err) return this.no(r.err); this.app.save(); this.draw(); this.hud(); }
 
   // ---------- Raids ----------
   team() {
-    const S = this.S, g = G.guards(S), ok = this.sorted().filter((d) => !g.has(d.id)); let t = S.team.filter((id) => ok.some((d) => d.id === id)).slice(0, G.teamSize(S));
-    if (!t.length) t = ok.slice(0, G.teamSize(S)).map((d) => d.id); S.team = t; return t.map((id) => this.D(id));
+    const S = this.S, g = G.guards(S), ok = this.sorted().filter((d) => !g.has(d.id)); const one = (l) => oneLegend(l.map((x) => this.D(x))).map((d) => d.id).slice(0, G.teamSize(S)); let t = one(S.team.filter((id) => ok.some((d) => d.id === id)));
+    if (!t.length) t = one(ok.map((d) => d.id)); S.team = t; return t.map((id) => this.D(id));
   }
   v_raid(ch) {
     const S = this.S, team = this.team(), g = G.guards(S), wait = S.nextInc > Date.now(), next = S.stars.findIndex((x) => !x), lvl = S.held;
@@ -352,7 +366,7 @@ export class UI {
       ${rift ? `<button class="stage next" data-act="raid:${deep}"><span class="no">∞</span><span>La Faille, profondeur ${S.rift + 1}<br><small>${F.name} : ${ELEMENTS[F.up].name} avantagée, ${ELEMENTS[F.down].name} affaiblie. ${n(reward(deep).e)} éclats</small></span></button>` : ''}
       <div class="tabs">${BIOME_IDS.map((b, i) => `<button class="${i === c ? 'on' : ''}" data-act="open:raid:${i}" ${open(i * 10) ? '' : 'disabled'} aria-label="${BIOMES[b].name}" title="${BIOMES[b].name}">${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</button>`).join('')}</div>
       <div><h3>${Z.name}</h3><p class="row biome"><span>${eic(Z.up)} ${ELEMENTS[Z.up].name} : +20 % de dégâts</span><span>${eic(Z.down)} ${ELEMENTS[Z.down].name} : −20 %</span></p></div>${st}
-      <div class="row sp"><h3>Escouade, ${team.length} sur ${G.teamSize(S)}</h3><button class="btn alt" data-act="best:${id}">Meilleure pour ce biome</button></div>${this.tip('duo', 'Deux essences différentes sur une même cible déclenchent une réaction. Varie-les.')}${this.picker((d) => ({ act: 'pickTeam', on: S.team.includes(d.id), off: g.has(d.id) }))}
+      <div class="row sp"><h3>Escouade, ${team.length} sur ${G.teamSize(S)}</h3><button class="btn alt" data-act="best:${id}">Meilleure pour ce biome</button></div>${this.tip('duo', 'Deux essences différentes sur une même cible déclenchent une réaction : une équipe variée bat toujours neuf fois le même dragon. Et une seule légende, Mélandrake compris, par escouade.')}${this.picker((d) => ({ act: 'pickTeam', on: S.team.includes(d.id), off: g.has(d.id) }))}
       <div class="stage goal"><span class="disp">Défendre ta caldeira<br><small>Vague ${lvl + 1}, ${n(reward(lvl).e)} éclats si le Cœur tient. ${wait ? `Prochaine dans <span data-until="${S.nextInc}">${fmt(S.nextInc - Date.now())}</span>.` : ''}</small></span><button class="btn" data-act="defend" ${wait ? 'disabled' : ''}>Défendre</button></div>` };
   }
   hub(on) { return `<div class="hub">${[['raid', 'Campagne'], ['trials', 'Épreuves'], ['games', 'Mini-jeux']].map(([k, t]) => `<button class="${on === k ? 'on' : ''}" data-act="open:${k}">${t}</button>`).join('')}</div>`; }
@@ -362,7 +376,7 @@ export class UI {
   rule(i) { return this.about(i).rule; }
   /** Mot-clé d'une règle, pour la liste. */
   fort(id) { const P = PLANS[id]; return P ? `<div class="fort"><b>${P.name}</b><span>${P.tip}</span></div>` : ''; }
-  tagOf(R) { return R.captive ? 'Sauvetage' : R.loot ? 'Pillage' : R.seal ? 'Sceau' : R.spawn ? 'Renforts' : R.toxic ? 'Air toxique' : R.slow === 'M' ? 'Inondation' : R.slow ? 'Grand froid' : R.storm ? 'Tempête' : R.need ? 'Les six essences' : R.all ? `${ELEMENTS[R.all].name} obligatoire` : R.ban ? 'Essences interdites' : R.immune ? 'Peau dure' : R.uniq ? 'Aucun double' : R.size ? 'Petite escouade' : R.tier ? 'Rang limité' : R.regen ? 'Pierre vivante' : 'Contre la montre'; }
+  tagOf(R) { return R.captive ? 'Sauvetage' : R.loot ? 'Pillage' : R.seal ? 'Sceau' : R.spawn ? 'Renforts' : R.toxic === 'L' ? 'Ténèbres' : R.toxic ? 'Air toxique' : R.slow === 'M' ? 'Inondation' : R.slow ? 'Grand froid' : R.storm ? 'Tempête' : R.need ? 'Les six essences' : R.all ? `${ELEMENTS[R.all].name} obligatoire` : R.ban ? 'Essences interdites' : R.immune ? 'Peau dure' : R.uniq ? 'Aucun double' : R.size ? 'Petite escouade' : R.tier ? 'Rang limité' : R.regen ? 'Pierre vivante' : 'Contre la montre'; }
   ruleOf(i) { return ruleText(this.rule(i)); }
   v_trials() {
     const S = this.S, D = G.dayTrial(S), won = S.stars.filter(Boolean).length;
@@ -374,7 +388,7 @@ export class UI {
   trialTeam(i) {
     const S = this.S, R = this.rule(i), g = G.guards(S), can = S.dragons.filter((d) => !g.has(d.id) && ruleOk(R, d)), max = Math.min(G.teamSize(S), R.size || 9); this.tt ||= {};
     if (!this.tt[i]) {
-      const Z = this.about(i).biome, l = can.map((d) => [d, power(d) * biomeFactor(Z, d) * (d.sp.includes(R.toxic || R.slow || '?') ? 1.4 : 1) * (R.immune && d.sp.includes(R.immune) ? 1 - .7 / d.sp.length : 1)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]), out = [], free = (d) => !out.includes(d) && !(R.uniq && out.some((o) => o.sp === d.sp));
+      const Z = this.about(i).biome, l = can.map((d) => [d, power(d) * biomeFactor(Z, d) * (d.sp.includes(R.toxic || R.slow || '?') ? 1.4 : 1) * (R.immune && d.sp.includes(R.immune) ? 1 - .7 / d.sp.length : 1)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]), out = [], free = (d) => !out.includes(d) && !(R.uniq && out.some((o) => o.sp === d.sp)) && !(legend(d) && out.some(legend));
       for (const e of ruleEls(R)) if (!out.some((d) => d.sp.includes(e))) { const d = l.find((x) => free(x) && x.sp.includes(e)); if (d) out.push(d); }
       for (const d of l) if (out.length < max && free(d)) out.push(d); this.tt[i] = out.slice(0, max).map((d) => d.id);
     }
@@ -390,7 +404,7 @@ export class UI {
   autoTrial(i) { delete this.tt[i]; this.draw(); }
   pickTrial(i, id) {
     id = +id; const S = this.S, R = this.rule(i), d = this.D(id), l = this.trialTeam(i).map((x) => x.id), max = Math.min(G.teamSize(S), R.size || 9); if (G.guards(S).has(id)) return this.no('Ce dragon garde un perchoir.');
-    if (l.includes(id)) l.splice(l.indexOf(id), 1); else if (l.length >= max) return this.no('Escouade complète : retire un dragon d\'abord.'); else if (R.uniq && l.some((x) => this.D(x).sp === d.sp)) return this.no('Cette espèce est déjà dans l\'escouade.'); else l.push(id); this.tt[i] = l; this.draw();
+    if (l.includes(id)) l.splice(l.indexOf(id), 1); else if (l.length >= max) return this.no('Escouade complète : retire un dragon d\'abord.'); else if (R.uniq && l.some((x) => this.D(x).sp === d.sp)) return this.no('Cette espèce est déjà dans l\'escouade.'); else if (legend(d) && l.some((x) => legend(this.D(x)))) return this.no('Une seule légende par escouade.'); else l.push(id); this.tt[i] = l; this.draw();
   }
   goTrial(i) { const t = this.trialTeam(i), why = ruleBlock(this.rule(i), t); if (why) return this.no(why); const T = this.about(i); this.close(); if (T.camp) this.app.startRaid(T.L, t); else this.app.startTrial(T.day ? i : +i, t); }
   trials() { $('#overlay').hidden = true; this.open('trials'); }
@@ -458,8 +472,8 @@ export class UI {
   duel() { const d = decodeDuel($('#p-code').value); if (!d) return this.no('Ce code est incomplet ou invalide.'); this.app.duel(d); }
   waiting(t) { const o = $('#overlay'); o.hidden = false; this.skippable = false; o.innerHTML = `<div class="in"><h2>${t}</h2></div>`; }
   /** Escouade la plus forte pour le biome affiché, reliques et éveils compris. */
-  best(biome) { const S = this.S, g = G.guards(S); S.team = S.dragons.filter((d) => !g.has(d.id)).sort((a, b) => power(b) * biomeFactor(biome, b) - power(a) * biomeFactor(biome, a)).slice(0, G.teamSize(S)).map((d) => d.id); this.app.save(); this.draw(); }
-  pickTeam(id) { const S = this.S; id = +id; if (G.guards(S).has(id)) return this.no('Ce dragon garde un perchoir.'); if (S.team.includes(id)) { if (S.team.length === 1) return this.no('Garde au moins un dragon.'); S.team = S.team.filter((x) => x !== id); } else if (S.team.length >= G.teamSize(S)) return this.no('Escouade complète : retire un dragon d\'abord.'); else S.team.push(id); this.draw(); }
+  best(biome) { const S = this.S, g = G.guards(S); S.team = oneLegend(S.dragons.filter((d) => !g.has(d.id)).sort((a, b) => power(b) * biomeFactor(biome, b) - power(a) * biomeFactor(biome, a))).slice(0, G.teamSize(S)).map((d) => d.id); this.app.save(); this.draw(); }
+  pickTeam(id) { const S = this.S; id = +id; if (G.guards(S).has(id)) return this.no('Ce dragon garde un perchoir.'); if (S.team.includes(id)) { if (S.team.length === 1) return this.no('Garde au moins un dragon.'); S.team = S.team.filter((x) => x !== id); } else if (S.team.length >= G.teamSize(S)) return this.no('Escouade complète : retire un dragon d\'abord.'); else if (legend(this.D(id)) && S.team.some((x) => legend(this.D(x)))) return this.no('Une seule légende par escouade.'); else S.team.push(id); this.draw(); }
   raid(i) { const t = this.team(); if (!t.length) return this.no('Aucun dragon disponible.'); this.close(); this.app.startRaid(+i, t); }
   defend() { this.close(); this.app.startDefense(); }
 
@@ -473,7 +487,7 @@ export class UI {
     this.pair = this.pair.filter((e) => us.has(e));
     if (full) {
       el.innerHTML = `<div class="bt"><div class="chipbar num"><span>${I.time}<span id="b-t"></span></span><span id="b-p"></span><span id="b-s"></span></div><div class="row"><button class="btn alt" data-act="speed" id="b-x">×${this.app.speed}</button><button class="btn alt" data-act="quit">${B.script ? 'Fermer' : B.player === 'att' ? 'Finir' : 'Abandonner'}</button></div></div>
-      <div class="bb"><div class="mixbar"><p id="b-m"></p><div class="gauge"><i id="b-g"></i></div><div class="els">${ELS.map((e) => `<button data-act="el:${e}" data-e="${e}" style="background:${ELEMENTS[e].c}" aria-label="${ELEMENTS[e].name}">${SVG(ICONS[e])}</button>`).join('')}</div></div>${B.player === 'att' ? `<div class="army">${B.army.map((a, i) => `<button data-act="unit:${i}" data-u="${i}">${dr(a.d.sp, 62, 44, { pearl: a.d.pearl })}niv. ${a.d.lv}<span class="hpb"><i></i></span></button>`).join('')}</div>` : ''}</div>`;
+      <div class="bb"><div class="mixbar"><p id="b-m"></p><div class="gauge"><i id="b-g"></i></div><div class="els n${this.known().length}">${ELS.filter((e) => this.known().includes(e) || B.living(B.player).some((x) => x.els.includes(e))).map((e) => `<button data-act="el:${e}" data-e="${e}" style="background:${ELEMENTS[e].c}" aria-label="${ELEMENTS[e].name}">${SVG(ICONS[e])}</button>`).join('')}</div></div>${B.player === 'att' ? `<div class="army">${B.army.map((a, i) => `<button data-act="unit:${i}" data-u="${i}">${dr(a.d.sp, 62, 44, { pearl: a.d.pearl })}niv. ${a.d.lv}<span class="hpb"><i></i></span></button>`).join('')}</div>` : ''}</div>`;
       this.paint(el);
     }
     const set = (id, v, html) => { const x = $(id); if (x && x.dataset.v !== v) { x.dataset.v = v; if (html) x.innerHTML = v; else x.textContent = v; } };
@@ -497,7 +511,7 @@ export class UI {
   toFusion() { $('#overlay').hidden = true; this.open('fusion'); }
   welcome() {
     const o = $('#overlay'); o.hidden = false; this.skippable = true;
-    o.innerHTML = `<div class="in">${dr(PRISM, Math.min(400, innerWidth - 40), 270, { live: 1 })}<h2 style="font-size:52px">Mélandrake</h2><p>Six essences dorment dans la caldeira. Mélange tes dragons pour créer 42 espèces, bâtis ton refuge, puis utilise les mêmes mélanges au combat.</p><button class="btn big" data-act="begin">Allumer le creuset</button></div>`; this.paint(o);
+    o.innerHTML = `<div class="in">${dr(PRISM, Math.min(400, innerWidth - 40), 270, { live: 1 })}<h2 style="font-size:52px">Mélandrake</h2><p>Six essences dorment dans la caldeira. Mélange tes dragons pour créer ${SPECIES_IDS.length} espèces, bâtis ton refuge, puis utilise les mêmes mélanges au combat.</p><button class="btn big" data-act="begin">Allumer le creuset</button></div>`; this.paint(o);
   }
   begin() { const [a, b] = this.S.dragons; $('#overlay').hidden = true; this.mix = { a: a.id, b: b.id, el: null, n: 0 }; this.open('fusion'); }
 }

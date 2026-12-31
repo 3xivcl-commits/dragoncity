@@ -1,5 +1,5 @@
 // Progression, économie et sauvegarde. Aucune dépendance au DOM ; les temps sont en millisecondes.
-import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, SPECIES_IDS, allHexes, hexDist, wallMax, okEdge, enclose, raOf } from './data.js';
+import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, SPECIES_IDS, accordOf, legend, allHexes, hexDist, wallMax, okEdge, enclose, raOf } from './data.js';
 import { STAGES, RAIDS, RELICS, FEATS, MAX_RANK, TRIALS, GAMES, GAME_PAID, dayKey, dailyTrial, levelCap, rollMissions, progress } from './content.js';
 import { relicDrop, reward } from './battle.js';
 import { breed, newDragon, dailySpecies } from './fusion.js';
@@ -10,8 +10,8 @@ export const BUILDERS = 2;
 
 export function fresh(now = Date.now(), rnd = Math.random) {
   const s = {
-    v: 1, uid: 1, last: now, eclats: 500, ess: { B: 15, M: 15, S: 0, O: 0, G: 0, R: 0 },
-    pend: { B: 0, M: 0, S: 0, O: 0, G: 0, R: 0 }, buildings: [], dragons: [], eggs: [], found: {},
+    v: 1, uid: 1, last: now, eclats: 500, ess: { B: 15, M: 15, S: 0, O: 0, G: 0, R: 0, L: 0, N: 0 },
+    pend: { B: 0, M: 0, S: 0, O: 0, G: 0, R: 0, L: 0, N: 0 }, buildings: [], dragons: [], eggs: [], found: {},
     stars: STAGES.map(() => 0), rift: 0, held: 0, nextInc: 0, pity: 0, fusions: 0, quest: 0, team: [], daily: '', mute: false,
     trials: TRIALS.map(() => 0), games: {}, stat: {}, feat: {}, relics: [], mis: {}, skin: { th: 'origine', c: 'B', e: 'R', f: 'pointe' },
   };
@@ -169,11 +169,29 @@ export function fuse(s, a, b, catEl = null, catN = 0, now = Date.now(), rnd = Ma
   const known = s.found[child.sp] || s.eggs.some((e) => e.d.sp === child.sp);
   s.dry = child.ra === 3 ? 0 : (s.dry || 0) + 1;
   s.pity = known ? Math.min(12, s.pity + 1) : 0;
+  const ac = accordOf(a.sp, b.sp), tuned = ac && !s.accords?.[ac] ? ac : null; if (tuned) { (s.accords ||= {})[ac] = 1; gain(s, ACCORD_GAIN * SPECIES[ac].tier); }
   s.fusions++; bump(s, 'fuse');
   a.rest = now + restTime(a); b.rest = now + restTime(b);
   const total = incTime(s, child.sp), egg = { id: s.uid++, d: child, until: now + total, total };
   s.eggs.push(egg);
-  return { egg };
+  return { egg, tuned };
+}
+export const ACCORD_GAIN = 250; // éclats offerts par rang, la première fois qu'un accord est trouvé
+// ---------- Paliers du grimoire : [espèces découvertes, récompense] ----------
+export const PAGES = [
+  { n: 6, e: 300 }, { n: 12, e: 700, s: 20 }, { n: 18, e: 1200, egg: 'OG', ra: 2 }, { n: 26, e: 2500, relic: 2 }, { n: 34, e: 5000, egg: 'BOG', ra: 2 },
+  { n: 42, e: 9000, relic: 3 }, { n: 50, e: 16000, egg: 'LN', ra: 3 }, { n: 58, e: 28000, relic: 4 }, { n: 64, e: 60000, egg: 'BMSOGRLN', ra: 3, pearl: true },
+];
+export const discovered = (s) => SPECIES_IDS.filter((i) => s.found[i]).length;
+export const nextPage = (s) => PAGES[s.page || 0] || null;
+/** Ouvre le prochain palier du grimoire s'il est atteint. */
+export function claimPage(s, rnd = Math.random) {
+  const P = nextPage(s); if (!P || discovered(s) < P.n) return { err: 'Il te manque encore des espèces.' };
+  if (P.relic && s.relics.length >= RELIC_MAX) return { err: 'Ton coffret de reliques est plein.' };
+  s.page = (s.page || 0) + 1; const out = { P }; gain(s, P.e, P.s ? Object.fromEntries(ELS.filter((e) => s.dragons.some((d) => d.sp.includes(e))).map((e) => [e, P.s])) : {});
+  if (P.relic) { out.relic = { ...relicDrop(0, rnd), r: P.relic, id: s.uid++ }; s.relics.push(out.relic); }
+  if (P.egg) { s.eggs.push({ id: s.uid++, d: newDragon(P.egg, rnd, { ra: P.ra, ...(P.pearl && { pearl: true }) }), until: Date.now() + 6e3, total: 6e3 }); out.gift = P.egg; }
+  return out;
 }
 export function hatch(s, id, now = Date.now()) {
   const i = s.eggs.findIndex((e) => e.id === id);
@@ -292,9 +310,10 @@ export function endGame(s, k, score, d = null) {
   gain(s, out.e, out.ess); return out;
 }
 export function setGuard(s, b, id) {
+  const d = id && s.dragons.find((x) => x.id === id); if (d && legend(d) && s.buildings.some((x) => x !== b && x.guard && x.guard !== id && legend(s.dragons.find((y) => y.id === x.guard) || { sp: 'B' }))) return { err: 'Une seule légende sur tes perchoirs.' };
   s.buildings.forEach((x) => { if (x.guard === id) delete x.guard; });
   if (id) b.guard = id; else delete b.guard;
-  s.team = s.team.filter((x) => x !== id);
+  s.team = s.team.filter((x) => x !== id); return {};
 }
 export const homeBase = (s) => s.buildings.filter(built).map((b) => ({ type: b.type, lv: b.lv, q: b.q, r: b.r, guard: b.guard ? s.dragons.find((d) => d.id === b.guard) : null })).concat(s.wall && built(s.wall) && s.wall.seg.length ? [{ type: 'rempart', lv: s.wall.lv, seg: s.wall.seg.map((e) => [...e]) }] : []);
 
@@ -340,6 +359,8 @@ export function migrate(s) {
   for (const k of ['feat', 'relics', 'mis', 'skin']) s[k] ||= d[k];
   for (const d of [...s.dragons, ...s.eggs.map((e) => e.d)]) { if (!s.nacre && raOf(d) === 3) d.pearl = true; d.ra = raOf(d); if (!d.pearl) delete d.pearl; } // une version a brièvement retiré la nacre des légendaires : on la leur rend
   s.trials = TRIALS.map((_, i) => s.trials?.[i] || 0); s.games ||= {};
+  for (const e of ['L', 'N']) { s.ess[e] ||= 0; s.pend[e] ||= 0; if (s.stars[STAGES.findIndex((x) => x.gift === e)] && !s.found[e] && !s.eggs.some((x) => x.d.sp === e)) s.eggs.push({ id: s.uid++, d: newDragon(e), until: Date.now() + 6e3, total: 6e3 }); } // raid déjà gagné : l'œuf l'attend
+  let boss = 0; for (const b of s.buildings) { const d = b.guard && s.dragons.find((x) => x.id === b.guard); if (d && legend(d) && boss++) delete b.guard; } // une seule légende de garde
   s.nacre ||= Object.fromEntries(s.dragons.filter((d) => d.pearl).map((d) => [d.sp, 1]));
   return s;
 }

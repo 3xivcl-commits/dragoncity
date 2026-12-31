@@ -21,9 +21,9 @@ export function rigOf(id, v) {
 const FORMS = {
   BM: 'MB', BS: 'SB', BO: 'OB', BG: 'BG', BR: 'BR', MS: 'MS', MO: 'OM', MG: 'GM', MR: 'MR', SO: 'SO', SG: 'SG', SR: 'RS', OG: 'GO', OR: 'OR', GR: 'RG',
   BMS: 'MSB', BMO: 'OMB', BMG: 'MGB', BMR: 'RBM', BSO: 'BSO', BSG: 'SBG', BSR: 'RSB', BOG: 'GOB', BOR: 'BRO', BGR: 'RGB',
-  MSO: 'MOS', MSG: 'SGM', MSR: 'MRS', MOG: 'GMO', MOR: 'OMR', MGR: 'GRM', SOG: 'SOG', SOR: 'OSR', SGR: 'SRG', OGR: 'ROG', BMSOGR: 'BOM',
+  MSO: 'MOS', MSG: 'SGM', MSR: 'MRS', MOG: 'GMO', MOR: 'OMR', MGR: 'GRM', SOG: 'SOG', SOR: 'OSR', SGR: 'SRG', OGR: 'ROG', BMSOGR: 'BOM', L: 'GLL', N: 'ONN', LN: 'OLN',
 };
-const TINT = { B: '#ff4a1c', M: '#12b6cf', S: '#6fc92c', O: '#8a4dff', G: '#a5e4ff', R: '#b57a3c' };
+const TINT = { B: '#ff4a1c', M: '#12b6cf', S: '#6fc92c', O: '#8a4dff', G: '#a5e4ff', R: '#b57a3c', L: '#f4c420', N: '#4a2c9a' };
 const formOf = (id) => FORMS[id] || id;
 export const artOf = (id) => (VUES[id] ? id : formOf(id)[0]);
 const MORPH = (id) => VUES[artOf(id)].m || 'bipede';
@@ -61,12 +61,13 @@ export function view(id, v, pearl = false) {
     for (const g of [y.createLinearGradient(x0 * w, 0, x1 * w, 0), y.createLinearGradient(0, y0 * h, 0, y1 * h)]) { g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); y.fillStyle = g; y.fillRect(0, 0, w, h); }
     y.drawImage(i, 0, 0); x.globalCompositeOperation = 'color'; x.drawImage(tmp, 0, 0); x.globalCompositeOperation = 'source-over';
   };
+  if (id === 'L' || id === 'N') dye(TINT[id], .5, .5001, .5, .5001, .9); // en attendant leurs peintures
   for (const [s, x0, y0] of J.a) dye(TINT[F[1]], .5 + x0, .5 + x0 + s * .12, 1 - y0 + .08, 1 - y0 - .06, .92);
-  if (F[2]) { if (J.q) dye(TINT[F[2]], .36, .2, .5, .64, .9); dye(TINT[F[2]], .5, .5001, .2, .02, .7); }
+  if (F[2] && F.length > 2 && id.length > 1) { if (J.q) dye(TINT[F[2]], .36, .2, .5, .64, .9); dye(TINT[F[2]], .5, .5001, .2, .02, .7); }
   return (sheets[k] = out);
 }
 /** Robe nacrée : le dragon pâlit et prend des reflets rose, or, menthe et lavande qui suivent son relief. */
-const LUSTRE = { B: ['#ff5a78', '#ffb44a'], M: ['#2ae0ee', '#6a9cff'], S: ['#86ee5a', '#ffe85a'], O: ['#a858ff', '#ff62da'], G: ['#6ad4ff', '#c8a4ff'], R: ['#ffae4a', '#ff8296'] };
+const LUSTRE = { B: ['#ff5a78', '#ffb44a'], M: ['#2ae0ee', '#6a9cff'], S: ['#86ee5a', '#ffe85a'], O: ['#a858ff', '#ff62da'], G: ['#6ad4ff', '#c8a4ff'], R: ['#ffae4a', '#ff8296'], L: ['#fff07a', '#ffc87a'], N: ['#8a6aff', '#5a7aff'] };
 function nacre(i, els) {
   const w = i.naturalWidth || i.width, h = i.naturalHeight || i.height, c = cv(w, h), x = c.getContext('2d'), fill = (op, a, s) => { x.globalCompositeOperation = op; x.globalAlpha = a; x.fillStyle = s; x.fillRect(0, 0, w, h); };
   x.drawImage(i, 0, 0); const g = x.createLinearGradient(0, h * .1, w, h * .9); const L = els.slice(0, 3).flatMap((e) => LUSTRE[e]); L.push('#d8c0ff', L[0]); L.forEach((k, n) => g.addColorStop(n / (L.length - 1), k));

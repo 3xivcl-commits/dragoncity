@@ -1,6 +1,7 @@
 // Toutes les données de jeu : essences, réactions, espèces, traits, bâtiments.
 
-export const ELS = ['B', 'M', 'S', 'O', 'G', 'R'];
+export const ELS = ['B', 'M', 'S', 'O', 'G', 'R', 'L', 'N'];
+export const PRIMES = ELS.slice(0, 6); // les six du Mélandrake ; Lumière et Ombre se découvrent plus tard
 
 export const ELEMENTS = {
   B: { name: 'Braise', c: '#f0532a', d: '#a02a14', l: '#ffc04a', hp: .95, dmg: 1.2, spd: 1, rng: 2.3, pref: 'proche' },
@@ -9,6 +10,8 @@ export const ELEMENTS = {
   O: { name: 'Orage', c: '#8a5ae8', d: '#4c2a9c', l: '#dcc8ff', hp: .78, dmg: 1.15, spd: 1.4, rng: 3.2, pref: 'perchoir' },
   G: { name: 'Givre', c: '#6cc4ec', d: '#2f7fb0', l: '#eafaff', hp: .9, dmg: 1, spd: 1, rng: 2.8, pref: 'obelisque' },
   R: { name: 'Roc', c: '#b07a48', d: '#6e4524', l: '#f0cc94', hp: 1.65, dmg: .85, spd: .72, rng: 1.5, pref: 'perchoir' },
+  L: { name: 'Lumière', c: '#e8b010', d: '#a87400', l: '#fff6b8', hp: .95, dmg: .95, spd: 1.1, rng: 3, pref: 'obelisque' },
+  N: { name: 'Ombre', c: '#5a4a9a', d: '#2c2056', l: '#c0a8ff', hp: .82, dmg: 1.25, spd: 1.2, rng: 2, pref: 'proche' },
 };
 
 export const PREFS = { proche: 'le plus proche', perchoir: 'les perchoirs', obelisque: 'les obélisques' };
@@ -31,6 +34,19 @@ export const REACTIONS = {
   OG: { name: 'Grêle', c: '#c9c8ff', r: 2, dmg: 1.3, txt: 'Bombarde toute la zone.' },
   OR: { name: 'Magnétisme', c: '#b06bff', r: 1.6, dmg: 1, crack: 4, txt: 'Arrache les boucliers.' },
   GR: { name: 'Cristal', c: '#8ff0e4', r: 1.6, dmg: .7, vuln: 3, txt: 'Éclats perçants : fragilise.' },
+  BL: { name: 'Zénith', c: '#ffd86a', r: 1.3, dmg: 1.2, burn: .35, txt: 'Un rayon brûlant frappe puis consume.' },
+  BN: { name: 'Cendre', c: '#a89088', r: 1.8, burn: .35, vuln: 2, txt: 'Un nuage qui brûle et fragilise.' },
+  ML: { name: 'Iris', c: '#c8e0ff', r: 2.4, heal: .9, haste: 2, txt: 'Soigne et accélère un peu les alliés.' },
+  MN: { name: 'Abysse', c: '#3a78c8', r: 1.7, dmg: .7, stun: 1.4, txt: 'Attire vers le fond et fige sur place.' },
+  SL: { name: 'Floraison', c: '#ffc0dc', r: 2.2, heal: 1.8, txt: 'Un grand soin pour les alliés proches.' },
+  SN: { name: 'Venin', c: '#a8d83a', r: 1.3, burn: .75, txt: 'Un poison qui ronge longtemps.' },
+  OL: { name: 'Éclair', c: '#fff27a', r: 1.1, dmg: 1.6, stun: .8, txt: 'Frappe fort et éblouit.' },
+  ON: { name: 'Néant', c: '#8a5cff', r: 1.2, dmg: 1.5, crack: 3, txt: 'Dévore la vie et les boucliers.' },
+  GL: { name: 'Halo', c: '#e8fbff', r: 2.4, shield: 1.4, haste: 1.5, txt: 'Protège et accélère un peu les alliés.' },
+  GN: { name: 'Blizzard', c: '#9ab8dc', r: 1.9, dmg: .5, stun: 1.4, txt: 'Aveugle et fige une large zone.' },
+  RL: { name: 'Diamant', c: '#a8f4ff', r: 1.8, shield: 2.3, txt: 'La carapace la plus solide.' },
+  RN: { name: 'Séisme', c: '#a08470', r: 2, dmg: .9, crack: 3, txt: 'Secoue la zone et brise les boucliers.' },
+  LN: { name: 'Éclipse', c: '#c8a0ff', r: 1.8, dmg: 1.1, vuln: 3, txt: 'Le ciel s\'éteint : frappe et fragilise.' },
 };
 
 // Une fusion, un élément. Un alliage porte l'élément né de ses deux essences ; une trinité y ajoute une essence pure ; le Mélandrake, le Prisme.
@@ -51,11 +67,30 @@ export const FUSED = {
   OG: { name: REACTIONS.OG.name, c: '#6a64c4', i: 'M7 13a5 5 0 0 1-.5-10A6 6 0 0 1 18 4a4.600 4.600 0 0 1-1 9zM4 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM10 20.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z' },
   OR: { name: REACTIONS.OR.name, c: '#7434b4', i: 'M2 2h7v10a3 3 0 0 0 6 0V2h7v10a10 10 0 0 1-20 0zM2 5.500v2.500h7V5.500zM15 5.500v2.500h7V5.500z' },
   GR: { name: REACTIONS.GR.name, c: '#1c948c', i: 'M12 0l4.500 6v17h-9V6zM1 12l2.500-3L6 12v11H1zM18 12l2.500-3 2.500 3v11h-5z' },
+  BL: { name: REACTIONS.BL.name, c: '#d07a08', i: 'M3 17a9 9 0 0 1 18 0zM1 19h22v2.500H1zM1.2 14.6L-2.8 12.4L-2.3 11.0L2.2 11.8zM4.5 8.8L2.5 4.7L3.7 3.9L6.9 7.1zM10.5 6.0L11.2 1.5L12.7 1.5L13.5 6.0zM17.1 7.1L20.3 3.9L21.5 4.7L19.5 8.8zM21.8 11.8L26.3 11.0L26.8 12.4L22.8 14.6z' },
+  BN: { name: REACTIONS.BN.name, c: '#6a4038', i: 'M12 0c1 5 8 8 8 15a8 8 0 0 1-16 0c0-4 3-6 3-9 2 1 3 2 4 4 1-3 2-6 1-10zM12 12c-1 3-3 3.500-3 6a3 3 0 0 0 6 0c0-2.500-2-3-3-6z' },
+  ML: { name: REACTIONS.ML.name, c: '#3c86d8', i: 'M1 19a11 11 0 0 1 22 0h-3.500a7.500 7.500 0 0 0-15 0zM6.500 19a5.500 5.500 0 0 1 11 0H14a2 2 0 0 0-4 0z' },
+  MN: { name: REACTIONS.MN.name, c: '#123c74', i: 'M1 12a11 11 0 1 0 22 0a11 11 0 1 0 -22 0zM4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0zM12 5.500c2.500 3.500 4 5 4 7.500a4 4 0 0 1-8 0c0-2.500 1.500-4 4-7.500z' },
+  SL: { name: REACTIONS.SL.name, c: '#c8508c', i: 'M12 14C5 13 4 7 5 1.500l4 3L12 0l3 4.500 4-3C20 7 19 13 12 14zM11 14h2v4c2-3 4-3.500 7-3.500 0 4-3 6-7 6V24h-2v-3.500c-4 0-7-2-7-6 3 0 5 .5 7 3.500z' },
+  SN: { name: REACTIONS.SN.name, c: '#5a7a12', i: 'M3 1h18v4H3zM4 5h6c0 6-1 9-3 13-2-4-3-7-3-13zM14 5h6c0 6-1 9-3 13-2-4-3-7-3-13zM12 16c1.500 2.500 2.500 3.500 2.500 5a2.500 2.500 0 0 1-5 0c0-1.500 1-2.500 2.500-5z' },
+  OL: { name: REACTIONS.OL.name, c: '#b08a00', i: 'M0.5 12a11.5 11.5 0 1 0 23 0a11.5 11.5 0 1 0 -23 0zM3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0zM13.500 4L7 13h4l-1.500 7L17 10.500h-4z' },
+  ON: { name: REACTIONS.ON.name, c: '#3a1c74', i: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0zM12 1a11 11 0 0 1 11 11h-3a8 8 0 0 0-8-8zM12 23A11 11 0 0 1 1 12h3a8 8 0 0 0 8 8z' },
+  GL: { name: REACTIONS.GL.name, c: '#4aa0c8', i: 'M1 12a11 11 0 1 0 22 0a11 11 0 1 0 -22 0zM3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0zM12.0 4.5L13.6 10.4L19.5 12.0L13.6 13.6L12.0 19.5L10.4 13.6L4.5 12.0L10.4 10.4z' },
+  GN: { name: REACTIONS.GN.name, c: '#44607e', i: 'M1 5h13a2.500 2.500 0 1 0-2.500-2.500H9A5 5 0 1 1 14 7.700H1zM1 10.500h18a4.300 4.300 0 1 1-4.300 4.300h2.600A1.700 1.700 0 1 0 19 13.200H1zM3.2 18.5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0zM9.2 20.5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0z' },
+  RL: { name: REACTIONS.RL.name, c: '#2a9ab0', i: 'M6 3h12l5 7-11 12L1 10zM8.500 10h7L12 17.500zM7.500 5.500L5 8.500h4zM16.500 5.500L15 8.500h4z' },
+  RN: { name: REACTIONS.RN.name, c: '#54443c', i: 'M1 6h11l-3 5 4 3-4 4 2 4H1zM15 6h8v16h-9l-2-4 4-4-4-3z' },
+  LN: { name: REACTIONS.LN.name, c: '#4a3a8a', i: 'M20.5 10.7L23.8 11.3L23.8 12.7L20.5 13.3zM19.6 15.9L21.9 18.4L21.2 19.5L18.1 18.0zM15.9 19.7L16.3 23.0L15.0 23.4L13.4 20.5zM10.6 20.5L9.0 23.4L7.7 23.0L8.1 19.7zM5.9 18.0L2.8 19.5L2.1 18.4L4.4 15.9zM3.5 13.3L0.2 12.7L0.2 11.4L3.5 10.7zM4.4 8.1L2.1 5.6L2.8 4.5L5.9 6.0zM8.1 4.3L7.7 1.0L9.0 0.6L10.6 3.5zM13.4 3.5L15.0 0.6L16.3 1.0L15.9 4.3zM18.1 6.0L21.2 4.5L21.9 5.6L19.6 8.1zM4.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0zM14 6.500a5.500 5.500 0 1 0 3.500 8A6 6 0 0 1 14 6.500z' },
+  X: { name: 'Origine', c: '#1c1440', i: 'M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24zM12 3a4.500 4.500 0 0 1 0 9 4.500 4.500 0 0 0 0 9A9 9 0 0 1 12 3zM12 6a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zM12 15a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z' },
   P: { name: 'Prisme', c: '#5a4a8a', i: 'M12 1l11 20H1zM12 9l-5 9h10z' },
 };
-const TRIO = { BMS: 'BM', BMO: 'MO', BMG: 'BM', BMR: 'BR', BSO: 'SO', BSG: 'BS', BSR: 'BS', BOG: 'BO', BOR: 'BR', BGR: 'BG', MSO: 'MS', MSG: 'SG', MSR: 'MR', MOG: 'MG', MOR: 'OR', MGR: 'MR', SOG: 'SG', SOR: 'SR', SGR: 'GR', OGR: 'OG' };
+const TRIO = { BMS: 'BM', BMO: 'MO', BMG: 'BM', BMR: 'BR', BSO: 'SO', BSG: 'BS', BSR: 'BS', BOG: 'BO', BOR: 'BR', BGR: 'BG', MSO: 'MS', MSG: 'SG', MSR: 'MR', MOG: 'MG', MOR: 'OR', MGR: 'MR', SOG: 'SG', SOR: 'SR', SGR: 'GR', OGR: 'OG', BLN: 'LN', MLN: 'LN', SLN: 'LN', OLN: 'LN', GLN: 'LN', RLN: 'LN' };
 /** Éléments à montrer pour une espèce : ['B'], ['BM'], ['BM', 'S'] ou ['P']. */
-export const elemsOf = (id) => { const L = id.length; if (L === 1 || L === 2) return [id]; if (L > 3) return ['P']; const k = TRIO[id]; return [k, [...id].find((e) => !k.includes(e))]; };
+export const elemsOf = (id) => { const L = id.length; if (L === 1 || L === 2) return [id]; if (L > 3) return [L > 6 ? 'X' : 'P']; const k = TRIO[id]; return [k, [...id].find((e) => !k.includes(e))]; };
+/** Accords secrets : pour chaque trinité, un couple d'alliages précis qui résonne et l'attire. Le premier porte son élément de fusion, l'autre se cherche. */
+export const ACCORDS = Object.fromEntries(Object.entries(TRIO).map(([id, k], n) => { const l = [id[0] + id[1], id[0] + id[2], id[1] + id[2]].filter((x) => x !== k); return [id, [k, l[(n * 7 + 3) % 5 % 2]]]; }));
+Object.assign(ACCORDS, { BMSOGR: ['BOR', 'MSG'], BMSOGRLN: ['BMSOGR', 'LN'] });
+/** Espèce attirée par ce couple, ou null. */
+export const accordOf = (a, b) => Object.keys(ACCORDS).find((id) => { const [x, y] = ACCORDS[id]; return (a === x && b === y) || (a === y && b === x); }) || null;
 export const elName = (k) => (ELEMENTS[k] || FUSED[k]).name;
 
 const sp = (name, txt) => ({ name, txt });
@@ -66,6 +101,8 @@ const RAW = {
   O: sp('Crépitin', 'On sent le métal dans l\'air avant de le voir.'),
   G: sp('Givrelame', 'Ses pas ne laissent que du verre.'),
   R: sp('Basaltin', 'Les anciens l\'ont longtemps pris pour une colline.'),
+  L: sp('Auréon', 'Il fait jour là où il se pose.'),
+  N: sp('Ténébril', 'On ne le voit qu\'en fermant les yeux.'),
   BM: sp('Geysaure', 'Sa peau fendue crache la vapeur des profondeurs.'),
   BS: sp('Branderonce', 'Il traverse les incendies pour y semer.'),
   BO: sp('Fulgurion', 'Là où il passe, le sable devient verre.'),
@@ -81,6 +118,19 @@ const RAW = {
   OG: sp('Grêlonde', 'Il chasse au centre des tempêtes de neige.'),
   OR: sp('Aimantaure', 'Les boussoles et les lames se tournent vers lui.'),
   GR: sp('Quartzile', 'Ses cristaux chantent avant l\'attaque.'),
+  BL: sp('Solarion', 'Midi le suit partout.'),
+  BN: sp('Cendrombre', 'Il reste quand le feu est parti.'),
+  ML: sp('Irisaile', 'La pluie s\'arrête pour le regarder.'),
+  MN: sp('Abyssaure', 'Aucune sonde n\'a touché le fond de ses yeux.'),
+  SL: sp('Florilys', 'Les prairies s\'ouvrent sous ses pas.'),
+  SN: sp('Venimorne', 'Même les ronces évitent son sentier.'),
+  OL: sp('Luminerre', 'On le voit, puis on l\'entend.'),
+  ON: sp('Néantyx', 'Le tonnerre entre en lui et n\'en ressort pas.'),
+  GL: sp('Halogivre', 'Trois soleils se lèvent quand il passe.'),
+  GN: sp('Blizzombre', 'La neige tombe noire autour de lui.'),
+  RL: sp('Diamantin', 'Il a mis mille ans à polir une écaille.'),
+  RN: sp('Séismaure', 'La terre recule quand il avance.'),
+  LN: sp('Éclipsion', 'Les oiseaux se taisent en plein midi.'),
   BMS: sp('Infusaure', 'Il garde les sources chaudes où viennent mourir les bêtes.'),
   BMO: sp('Cyclonard', 'Une tempête entière tient sous ses ailes.'),
   BMG: sp('Brumalion', 'On ne trouve que la brume, puis plus rien.'),
@@ -101,7 +151,14 @@ const RAW = {
   SOR: sp('Racinfoudre', 'Un éclair pétrifié qui a pris racine.'),
   SGR: sp('Pétrifleur', 'Des fleurs de pierre poussent où tombe son souffle.'),
   OGR: sp('Stalactonne', 'La montagne se décroche quand il s\'éveille.'),
+  BLN: sp('Coronarque', 'Un anneau de feu brûle autour du vide.'),
+  MLN: sp('Marélune', 'Les marées lui obéissent, pas à la lune.'),
+  SLN: sp('Crépusylve', 'Ses fleurs ne s\'ouvrent qu\'entre chien et loup.'),
+  OLN: sp('Stellorage', 'Chaque étoile filante est une de ses écailles.'),
+  GLN: sp('Polarys', 'Il garde la nuit de six mois.'),
+  RLN: sp('Sélénithe', 'Un morceau de lune, tombé vivant.'),
   BMSOGR: sp('Mélandrake', 'Le premier dragon portait les six essences. Elles se souviennent.'),
+  BMSOGRLN: sp('Aurombre', 'Avant la première essence, il y avait lui.'),
 };
 
 export const SPECIES = {};
@@ -110,9 +167,12 @@ for (const [id, s] of Object.entries(RAW)) {
   SPECIES[id] = { ...s, id, els, tier: els.length > 3 ? 4 : els.length };
 }
 export const SPECIES_IDS = Object.keys(SPECIES);
-export const PRISM = 'BMSOGR';
-export const TIERS = ['', 'Pur', 'Alliage', 'Trinité', 'Prisme'];
-export const TIER_POWER = [0, 1, 1.35, 1.8, 2.8];
+export const PRISM = 'BMSOGR', ORIGIN = 'BMSOGRLN'; // l'Aurombre, espèce secrète : le Mélandrake uni à l'Éclipse
+export const TIERS = ['', 'Pur', 'Alliage', 'Trinité', 'Légende'];
+export const TIER_POWER = [0, 1, 1.35, 1.8, 2.4];
+/** Une seule légende (Mélandrake ou Aurombre) par escouade et sur les perchoirs : elle mène les autres, elle ne les remplace pas. */
+export const legend = (d) => SPECIES[d.sp].tier === 4;
+export const oneLegend = (l) => { let n = 0; return l.filter((d) => !legend(d) || !n++); };
 
 export const key = (els) => ELS.filter((e) => els.includes(e)).join('');
 export const reactionsOf = (id) => {
@@ -148,7 +208,7 @@ export const BUILDINGS = {
   coffre: { name: 'Grande jarre', txt: 'Augmente la réserve d\'éclats et d\'essences.', cost: 130, time: 8, hp: 550, max: [1, 2, 2, 3, 3, 4, 4, 5, 5, 6] },
   perchoir: { name: 'Perchoir', txt: 'Défense : installe un dragon gardien, il se bat avec ses propres essences et réactions.', cost: 200, time: 12, hp: 700, max: [1, 2, 3, 4, 5, 7, 7, 8, 8, 9] },
   obelisque: { name: 'Obélisque', txt: 'Protège les bâtiments voisins : ils subissent moitié moins de dégâts tant qu\'il tient.', cost: 240, time: 14, hp: 420, max: [0, 1, 2, 3, 4, 5, 5, 6, 6, 7] },
-  rempart: { name: 'Remparts', txt: 'Des murs hérissés de cornes, posés sur les bords des cases. Les assaillants doivent les contourner ou les abattre ; les essences de Roc y font double dégâts.', cost: 260, time: 14, hp: 400, max: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+  rempart: { name: 'Remparts', txt: 'Des murs hérissés de cornes, posés sur les bords des cases. Les assaillants doivent les contourner ou les abattre ; les essences de Roc y font double dégâts.', cost: 260, time: 14, hp: 600, max: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
 };
 export const GRID_R = 4;
 

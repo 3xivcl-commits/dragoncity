@@ -1,10 +1,12 @@
 // Mini-jeux : la logique est pure et rejouable, le dessin et les gestes sont à part.
-import { ELS, ELEMENTS, SPECIES, REACTIONS, rngFrom } from './data.js';
+import { ELS, PRIMES, ELEMENTS, SPECIES, REACTIONS, rngFrom } from './data.js';
 import { GAMES } from './content.js';
 import { view, viewOf, boxOf, pic } from './dragons.js';
 import { icon, INK } from './art.js';
 
 /** Ce que rapporte une essence qui est la sienne : plus un dragon est pur, plus il y est sensible. */
+/** Essences en jeu : les six premières, et celles du dragon choisi. */
+const pool = (sp) => ELS.filter((e) => PRIMES.includes(e) || SPECIES[sp].els.includes(e));
 export const own = (sp, e) => (SPECIES[sp].els.includes(e) ? 1 + 1 / SPECIES[sp].els.length : 1);
 
 /** La Course des vents. Monde de 100 de haut ; le dragon avance tout seul, chaque battement le fait monter. */
@@ -13,7 +15,7 @@ export class Vol {
   get speed() { return 31 + this.t * .5; }
   tap() { if (!this.over) { this.v = 47; this.ev.push('flap'); } }
   #gate() {
-    const gap = 38 - Math.min(13, this.n * .55), last = this.gates.at(-1)?.c ?? 55, c = Math.max(12 + gap / 2, Math.min(90 - gap / 2, last + (this.rnd() - .5) * 60)), e = ELS[Math.floor(this.rnd() * 6)], x = this.next;
+    const gap = 38 - Math.min(13, this.n * .55), last = this.gates.at(-1)?.c ?? 55, c = Math.max(12 + gap / 2, Math.min(90 - gap / 2, last + (this.rnd() - .5) * 60)), e = pool(this.sp)[Math.floor(this.rnd() * pool(this.sp).length)], x = this.next;
     this.gates.push({ x, c, gap, w: 9 }); const two = this.rnd() < .5; for (let i = 0; i < 3; i++) this.gems.push({ x: x + 14 + i * 7, y: Math.max(10, Math.min(90, c + (two ? Math.sin(i * 1.6) * 9 : 0))), e }); this.next += 46 + Math.min(8, this.n * .4); this.n++;
   }
   step(dt) {
@@ -30,11 +32,11 @@ export class Vol {
 /** Le Festin des essences. Largeur 100, hauteur 150 ; il faut les deux essences de la réaction affichée, dans n'importe quel ordre. */
 export class Festin {
   constructor(sp, seed = 1) { Object.assign(this, { sp, rnd: rngFrom(seed), t: 0, x: 50, to: 50, life: 3, safe: 0, score: 0, done: 0, items: [], ev: [], over: false, wait: .6, end: 50, have: '' }); this.#ask(); }
-  #ask() { const l = Object.keys(REACTIONS).filter((k) => k !== this.ask); this.ask = l[Math.floor(this.rnd() * l.length)]; this.have = ''; }
+  #ask() { const l = Object.keys(REACTIONS).filter((k) => k !== this.ask && [...k].every((e) => pool(this.sp).includes(e))); this.ask = l[Math.floor(this.rnd() * l.length)]; this.have = ''; }
   step(dt) {
     if (this.over) return; this.t += dt; if (this.safe > 0) this.safe -= dt; const d = this.to - this.x; this.x += Math.sign(d) * Math.min(Math.abs(d), 190 * dt); this.wait -= dt;
     if (this.wait <= 0) {
-      const need = [...this.ask].filter((e) => e !== this.have), good = this.rnd() < .55, e = good ? need[Math.floor(this.rnd() * need.length)] : ELS[Math.floor(this.rnd() * 6)];
+      const need = [...this.ask].filter((e) => e !== this.have), good = this.rnd() < .55, e = good ? need[Math.floor(this.rnd() * need.length)] : pool(this.sp)[Math.floor(this.rnd() * pool(this.sp).length)];
       this.items.push({ x: 9 + this.rnd() * 82, y: 160, e, v: 40 + this.t * .7 + this.rnd() * 10 }); this.wait = Math.max(.5, .92 - this.t * .009);
     }
     for (const o of this.items) {
@@ -53,7 +55,7 @@ export const memScore = (miss, t) => Math.max(10, Math.round(118 - Math.max(0, m
 export const medal = (kind, score) => { const g = GAMES[kind].gold; return score >= g ? 3 : score >= g * .6 ? 2 : score >= g * .25 ? 1 : 0; };
 
 // ---------- Dessin ----------
-const PANO = { B: 'cendre', R: 'cendre', G: 'glacier', O: 'foudre', M: 'prairie', S: 'prairie' }, LINE = { cendre: .115, glacier: .24, foudre: .3, prairie: .27 };
+const PANO = { B: 'cendre', R: 'cendre', G: 'glacier', O: 'foudre', M: 'prairie', S: 'prairie', L: 'prairie', N: 'foudre' }, LINE = { cendre: .115, glacier: .24, foudre: .3, prairie: .27 };
 export const backdrop = (kind, sp) => PANO[SPECIES[sp].els[0]];
 function pano(x, W, H, name, shift) {
   x.fillStyle = { cendre: '#f0a07c', glacier: '#8cc4e4', foudre: '#1d1440', prairie: '#6cc6ea' }[name]; x.fillRect(0, 0, W, H); const i = pic('h_' + name); if (!i) return;

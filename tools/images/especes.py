@@ -1,4 +1,4 @@
-"""Peint les 42 dragons, chacun avec sa morphologie (M_ et F_), sans armure ni objet : une vue de face trois quarts, puis quatre autres angles tirés de la première.
+"""Peint les 64 dragons, chacun avec sa morphologie (M_ et F_), sans armure ni objet : une vue de face trois quarts, puis quatre autres angles tirés de la première.
 
   CF_ACCOUNT_ID=... python3 especes.py peindre DOSSIER [ESPECES] [VUES séparées par des virgules] [GRAINE]   reprend où il s'est arrêté, s'arrête au quota
   python-avec-rembg especes.py decouper DOSSIER [ESPECES]     découpe, écrit img/d_*.webp et js/vues.js (espèces complètes seulement)
@@ -66,6 +66,28 @@ F_ = {
  'SOR': ('long', "Petrified lightning dragon: long body of sandy bark and twisted roots, branching lightning-shaped horns, yellow glowing cracks, green leaves along the spine, tail splitting in fine roots at the very end."),
  'SGR': ('drake', "Stone flower dragon: noble lion-like statue body of pale grey marble, carved stone flowers and mint green ivy along the back, medium wings like marble petals, calm face, tail ending in a stone lily."),
  'OGR': ('wyverne', "Stalactite bat wyvern: small round dark slate body with huge bat ears, gigantic bat wings with hanging pale blue stalactites, violet glowing eyes and crystals, very short tail."),
+ 'L': ('ailserpent', "Dawn dragon of light: slim ivory and warm gold scales, big radiant white and gold feathered wings, small sun-ray crest behind the head, soft golden eyes, long ribbon tail."),
+ 'N': ('wyverne', "Shadow wyvern: deep violet-black velvet skin fading to dark purple at the wing tips, thin crescent-shaped horns, pale lavender glowing eyes, huge ragged cape-like wings, long thin tail like smoke."),
+ 'BL': ('drake', "Noon sun lion dragon: golden orange lion-like body, a round mane of sun flames all around the head, short wings of golden light, tail ending in a small sun ball."),
+ 'BN': ('bipede', "Ash dragon: burnt charcoal grey cracked skin, faint red embers inside the cracks, ash flakes, tattered grey wings, hollow glowing red eyes, long thin tail crumbling to ash at the tip."),
+ 'ML': ('long', "Rainbow dragon: pearl white body with iridescent pastel rainbow scales along the back, fins like water droplets, long flowing fins in rainbow colors, very long ribbon tail."),
+ 'MN': ('serpent', "Deep sea abyss serpent dragon: ink blue-black body, huge jaw with long thin teeth, blue glowing dots along the sides, one glowing lure growing on the forehead, transparent dark fins, eel tail."),
+ 'SL': ('drake', "Spring bloom dragon: pale pink and fresh green deer-like body, collar of big pink petals around the neck, butterfly-like petal wings, slender legs, tail ending in a pink blossom."),
+ 'SN': ('serpent', "Venom swamp serpent dragon: dark green and purple cobra body with a wide cobra hood patterned with glowing poison green marks, long fangs, thorny back, rattle-like tail tip."),
+ 'OL': ('wyverne', "Lightning flash wyvern: bright white and electric yellow slim falcon-like body, sharp long blade-shaped shining wings, zigzag crest, very short forked tail."),
+ 'ON': ('bipede', "Void dragon: matte black body with a swirling purple galaxy glowing inside the belly, violet cracks, jagged small wings, four curved horns, heavy tail breaking into floating dark shards attached by purple light."),
+ 'GL': ('drake', "Ice halo dragon: snow white arctic fox-like body with pale gold and ice blue shimmer, frosty feather wings, thin ring-shaped antlers of clear ice, long fluffy white tail."),
+ 'GN': ('lourd', "Black blizzard bear dragon: massive bear-like body with dark slate blue shaggy fur covered in snow, pale ice claws and small ice horns, cold white eyes, short tail."),
+ 'RL': ('lourd', "Diamond dragon: broad ankylosaurus-like body covered with faceted sparkling clear diamond plates on white stone skin, golden light between the plates, tail ending in a big diamond club."),
+ 'RN': ('lourd', "Earthquake mole dragon: huge dark brown and black rock body, enormous digging front claws, tiny violet eyes, deep glowing violet cracks across the back, thick short tail."),
+ 'LN': ('wyverne', "Eclipse wyvern: black body with a thin burning golden outline on every scale edge, wings dark as night with a glowing golden corona rim, one golden eye and one violet eye, long elegant tail."),
+ 'BLN': ('drake', "Solar corona dragon: black panther-like body, mane and wing edges of thin red and gold solar flames, dark wings, glowing orange eyes, long tail with a ring of fire at the tip."),
+ 'MLN': ('long', "Moon tide dragon: silver and deep blue body, crescent-shaped silver fins, white wave-like mane, glowing pale belly, extremely long flowing fin tail."),
+ 'SLN': ('ailserpent', "Twilight forest serpent dragon: dusk violet and dark green body, moonflowers glowing pale white along the back, moth-like wings in violet and gold, leafy tail tip."),
+ 'OLN': ('wyverne', "Meteor storm star wyvern: dark indigo body full of tiny golden stars, wings like a night sky with yellow lightning veins, comet-like long glowing tail."),
+ 'GLN': ('lourd', "Polar night dragon: big white and midnight blue polar bear and walrus body, starry dark blue back, small aurora glow on the spine, ice tusks, short tail."),
+ 'RLN': ('bipede', "Moonstone dragon: pale grey cratered moon rock skin, milky glowing opal stones on the back and shoulders, small stone wings, calm silver eyes, heavy round tail tip."),
+ 'BMSOGRLN': ('ailserpent', "Primordial cosmic dragon: colossal serpent body, one half luminous white gold and the other half deep black violet, meeting in a swirling pattern of tiny colored stars, four majestic wings, crown of natural horns, endless coiling tail."),
  'BMSOGR': ('drake', "Legendary first dragon: majestic ivory white body, six natural horns, scales shimmering from red to blue, green, violet, ice blue and amber, gigantic iridescent rainbow gradient wings, long flowing mane, extremely long majestic tail curling around."),
 }
 E = {d: M_[m][0] + '. ' + t for d, (m, t) in F_.items()}

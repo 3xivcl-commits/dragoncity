@@ -1,5 +1,5 @@
 // Contenu de longue durée : biomes, campagne, boss, reliques, éveil, missions, exploits, apparences.
-import { ELS, ELEMENTS, SPECIES, REACTIONS, PRISM, rngFrom } from './data.js';
+import { ELS, PRIMES, ELEMENTS, SPECIES, REACTIONS, PRISM, legend, rngFrom } from './data.js';
 
 // Chaque essence est avantagée dans un biome et affaiblie dans un autre.
 export const BIOMES = {
@@ -17,7 +17,7 @@ export const BIOMES = {
     raids: 'Poterne|Cour des forges|Galerie des œufs|Mine profonde|Salle des sceaux|Bibliothèque aveugle|Rempart double|Seuil des six|Trône des cendres|Cœur du monde' },
 };
 export const BIOME_IDS = Object.keys(BIOMES);
-const GIFTS = { 0: 'S', 1: 'O', 3: 'G', 5: 'R' };
+const GIFTS = { 0: 'S', 1: 'O', 3: 'G', 5: 'R', 12: 'L', 22: 'N' };
 // Raids uniques de la campagne : numéro du raid (0 = premier) et règle. Voir TRIALS pour le sens de chaque clé.
 const UNIQUE = {
   2: { captive: 'MS' }, 4: { toxic: 'S' }, 6: { size: 3 }, 7: { loot: 1, time: 50 }, 8: { spawn: 14 }, 9: { immune: 'B', prism: 1 },
@@ -25,7 +25,7 @@ const UNIQUE = {
   21: { tier: 2 }, 23: { toxic: 'S', regen: 1 }, 24: { captive: 'SG' }, 26: { ban: ['O'], spawn: 14 }, 28: { seal: { coeur: ['SR', 5] } }, 29: { regen: 1, prism: 1 },
   31: { storm: 1 }, 33: { immune: 'O' }, 34: { loot: 1, storm: 1, time: 50 }, 36: { captive: 'BOG' }, 38: { spawn: 12, time: 80 }, 39: { storm: 1, prism: 1 },
   41: { slow: 'B' }, 43: { captive: 'MGR' }, 44: { seal: { coeur: ['BG', 5] } }, 46: { uniq: 1 }, 48: { all: 'B' }, 49: { slow: 'B', prism: 1 },
-  51: { spawn: 12, immune: 'R' }, 52: { captive: 'SOG' }, 54: { seal: { coeur: ['GR', 5], obelisque: ['BO', 1] } }, 56: { size: 5, time: 75 }, 57: { need: ELS }, 58: { storm: 1, regen: 1 }, 59: { seal: { boss: ['OG', 4] }, prism: 1 },
+  51: { spawn: 12, immune: 'R' }, 52: { captive: 'SOG' }, 54: { seal: { coeur: ['GR', 5], obelisque: ['BO', 1] } }, 56: { size: 5, time: 75 }, 57: { need: PRIMES }, 58: { storm: 1, regen: 1 }, 59: { seal: { boss: ['OG', 4] }, prism: 1 },
 };
 export const STAGES = BIOME_IDS.flatMap((biome, c) => BIOMES[biome].raids.split('|').map((name, i) => ({ name, biome, gift: GIFTS[c * 10 + i], rule: UNIQUE[c * 10 + i] || null, boss: i === 9 ? BIOMES[biome].boss : null })));
 export const RAIDS = STAGES.length;
@@ -62,7 +62,9 @@ export const TRIALS = [
   { name: 'Le Casse', L: 22, biome: 'recif', rule: { loot: 1, time: 40, tier: 2 } },
   { name: 'La Ruche', L: 35, biome: 'foret', rule: { spawn: 9 } },
   { name: 'Nuit polaire', L: 46, biome: 'glacier', rule: { slow: 'B', storm: 1 } },
-  { name: 'Le Conseil des six', L: 58, biome: 'citadelle', rule: { need: ELS, tier: 2 } },
+  { name: 'Le Conseil des six', L: 58, biome: 'citadelle', rule: { need: PRIMES, tier: 2 } },
+  { name: 'Les Ténèbres', L: 26, biome: 'glacier', rule: { toxic: 'L' } },
+  { name: 'Le Sceau d\'éclipse', L: 40, biome: 'foudre', rule: { seal: { coeur: ['LN', 4] } } },
 ];
 /** Ordre d'affichage : de la plus facile à la plus dure. */
 export const TRIAL_ORDER = TRIALS.map((_, i) => i).sort((a, b) => TRIALS[a].L - TRIALS[b].L);
@@ -76,17 +78,18 @@ export function ruleOk(R, d) {
 export function ruleBlock(R, team) {
   if (!team.length) return 'Choisis au moins un dragon.'; if (team.some((d) => !ruleOk(R, d))) return 'Un dragon ne respecte pas la règle.';
   if (R.size && team.length > R.size) return `${R.size} dragons au plus.`; if (R.uniq && new Set(team.map((d) => d.sp)).size < team.length) return 'Pas deux fois la même espèce.';
+  if (team.filter(legend).length > 1) return 'Une seule légende par escouade.';
   const no = ruleEls(R).filter((e) => !team.some((d) => SPECIES[d.sp].els.includes(e))); return no.length ? `Il te manque : ${no.map((e) => ELEMENTS[e].name).join(', ')}.` : null;
 }
 const WHERE = { coeur: 'le Cœur', boss: 'le boss', obelisque: 'les obélisques', perchoir: 'les perchoirs' };
 export const ruleText = (R) => [
   ...Object.entries(R.seal || {}).map(([t, [k, m]]) => `Un sceau protège ${WHERE[t]} : seul ${REACTIONS[k].name} (${[...k].map((e) => ELEMENTS[e].name).join(' + ')}) le brise${m > 1 ? `, ${m} fois. Ta résonance compte triple` : ''}.`),
   R.captive && `Un ${SPECIES[R.captive].name} est prisonnier d'un nid ennemi : détruis ce nid et il se battra pour toi.`, R.loot && 'Objectif pillage : toutes les jarres, blindées, doivent tomber. Tes dragons foncent dessus, à toi de les faire tenir.',
-  R.spawn && `Les nids ennemis lâchent des dragons toutes les ${R.spawn} secondes : fais-les taire vite.`, R.toxic && `L'air est toxique : seuls les dragons qui portent ${ELEMENTS[R.toxic].name} y résistent.`,
+  R.spawn && `Les nids ennemis lâchent des dragons toutes les ${R.spawn} secondes : fais-les taire vite.`, R.toxic && `${R.toxic === 'L' ? 'Les ténèbres dévorent la vie' : 'L\'air est toxique'} : seuls les dragons qui portent ${ELEMENTS[R.toxic].name} y résistent.`,
   R.slow && `${R.slow === 'M' ? 'L\'eau monte' : 'Le froid mord'} : sans ${ELEMENTS[R.slow].name}, un dragon avance deux fois moins vite.`, R.immune && `Les tirs ${R.immune === 'O' ? 'd\'' : 'de '}${ELEMENTS[R.immune].name} ne font aucun dégât.`, R.need && 'Ton escouade doit réunir les six essences.',
   R.all && `Tous tes dragons doivent porter ${ELEMENTS[R.all].name}.`, R.ban && `${R.ban.map((e) => ELEMENTS[e].name).join(' et ')} : interdits.`,
   R.tier === 1 && 'Seulement des dragons purs, à une essence.', R.tier === 2 && 'Pas plus de deux essences par dragon.', R.size && `${R.size} dragons, pas un de plus.`, R.uniq && 'Chaque dragon doit être d\'une espèce différente.',
-  R.time && `${R.time} secondes au lieu de 100.`, R.regen && 'Les bâtiments repoussent tout seuls, sauf quand ils brûlent : pense à Brasier et à Magma.', R.storm && 'La foudre s\'abat sur les dragons groupés : lâche-les espacés.', !R.tier && !R.prism && 'Le Mélandrake reste au nid.',
+  R.time && `${R.time} secondes au lieu de 100.`, R.regen && 'Les bâtiments repoussent tout seuls, sauf quand ils brûlent : pense à Brasier et à Magma.', R.storm && 'La foudre s\'abat sur les dragons groupés : lâche-les espacés.', !R.tier && !R.prism && 'Les légendes restent au nid.',
 ].filter(Boolean);
 /** Épreuve du jour : une règle que le joueur peut remplir, à sa hauteur. */
 export function dailyTrial(s, now = new Date()) {

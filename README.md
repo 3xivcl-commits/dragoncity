@@ -14,7 +14,7 @@ Aucune dépendance ni étape de build : modules ES, Canvas 2D, Web Audio.
 
 ## La fusion, au centre de tout
 
-- 6 essences (Braise, Marée, Sylve, Orage, Givre, Roc), 42 espèces : 6 purs, 15 alliages, 20 trinités et le Mélandrake, qui demande les six.
+- 8 essences (Braise, Marée, Sylve, Orage, Givre, Roc, puis Lumière et Ombre), 64 espèces : 8 purs, 28 alliages, 26 trinités et le Mélandrake, qui demande les six premières, plus une espèce secrète. 28 accords secrets et des paliers de grimoire récompensent la découverte.
 - Le creuset affiche les chances réelles. On les oriente avec un catalyseur ; « l'instinct » favorise l'inédit après des fusions sans découverte.
 - Les petits héritent des gènes et du trait des parents, avec mutations.
 - Chaque dragon naît **commun, rare ou légendaire** (80 / 17 / 3 % au départ). La rareté fixe son attaque maximale : +20 % pour un rare, +45 % pour un légendaire au niveau 25. Parents rares, creuset et malchance passée améliorent les chances ; l'éveil garde la meilleure rareté des deux.
