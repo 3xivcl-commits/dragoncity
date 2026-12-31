@@ -309,10 +309,12 @@ export function endGame(s, k, score, d = null) {
   out.e = Math.round(rw.e * (.1 + .7 * q)); for (const e of d ? SPECIES[d.sp].els : ELS.filter((x) => s.dragons.some((y) => y.sp.includes(x)))) out.ess[e] = Math.max(1, Math.round((4 + rw.s * q) * (d ? 2 / SPECIES[d.sp].els.length : .35)));
   gain(s, out.e, out.ess); return out;
 }
+/** Essences que le joueur connaît : celles des dragons qu'il a déjà fait éclore. Les autres restent une surprise. */
+export const knownEls = (s) => ELS.filter((e) => SPECIES_IDS.some((i) => s.found[i] && i.includes(e)));
 /** Un raid mené à son terme peut faire surgir un imprévu avant le suivant. */
 export function rollEvent(s, rnd = Math.random) {
   const v = s.evt ||= { n: 0 }; if (v.k || wins(s) < 3) return; v.n++;
-  if (rnd() < EVENT_ODDS[Math.min(v.n, EVENT_ODDS.length - 1)]) { const l = Object.keys(EVENTS).filter((k) => k !== v.last); v.k = v.last = l[Math.floor(rnd() * l.length)]; v.n = 0; }
+  if (rnd() < EVENT_ODDS[Math.min(v.n, EVENT_ODDS.length - 1)]) { const l = Object.keys(EVENTS).filter((k) => k !== v.last && (k !== 'enigme' || knownEls(s).length > 3)); v.k = v.last = l[Math.floor(rnd() * l.length)]; v.n = 0; }
 }
 /** Fin d'un imprévu : il ne revient pas, et ne coûte jamais rien. */
 export function endEvent(s, k, score, level) {

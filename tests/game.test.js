@@ -261,7 +261,7 @@ test('forteresses : chaque base est posable, complète et variée', () => {
 });
 
 test('imprévus : jamais plus de quatre raids sans, jamais deux fois le même, payés une seule fois', async () => {
-  const { EVENTS, eventMedal, EDGE } = await import('../js/content.js'), G2 = await import('../js/state.js'), S = G2.fresh(), rnd = rngFrom(4); S.stars.fill(1, 0, 5); let gap = 0, last = null, seen = new Set(), n = 0;
+  const { EVENTS, eventMedal, EDGE } = await import('../js/content.js'), G2 = await import('../js/state.js'), S = G2.fresh(), rnd = rngFrom(4); S.stars.fill(1, 0, 5); S.found.SO = 1; let gap = 0, last = null, seen = new Set(), n = 0;
   for (let i = 0; i < 400; i++) { G2.rollEvent(S, rnd); gap++; if (!S.evt.k) { assert.ok(gap < 4); continue; } const k = S.evt.k; assert.notEqual(k, last); last = k; seen.add(k); gap = 0; n++; S.eclats = 0; const e0 = 0, r = G2.endEvent(S, k, 1e3, 10); assert.equal(r.c, 3); assert.ok(S.eclats > e0); assert.equal(G2.endEvent(S, k, 1e3, 10).e, 0); }
   assert.equal(seen.size, 4); assert.ok(n > 110 && n < 170, n); assert.equal(eventMedal('enigme', 0), 0); assert.deepEqual(EDGE, [1, 1, .97, .94]); assert.equal(Object.keys(EVENTS).length, 4);
 });
@@ -269,4 +269,9 @@ test('rangs : le don d\'un pur ne se cumule pas et touche ses porteurs, les simp
   const { boost, GIFT_PUR } = await import('../js/data.js'), { maxRank } = await import('../js/content.js'), D = (sp) => ({ sp }), t = D('BMS');
   assert.equal(boost([t, D('B'), D('B'), D('G')], t).hp, 1 + GIFT_PUR); assert.ok(Math.abs(boost([t, D('B'), D('M'), D('S')], t).dmg - 1 - 3 * GIFT_PUR) < 1e-9);
   assert.equal(boost([t, D('B')], D('B')).hp, 1); assert.deepEqual(['B', 'BM', 'BMS', 'BMSOGR'].map((s) => maxRank(D(s))), [5, 4, 3, 3]);
+});
+
+test('essences : cachées jusqu\'au premier dragon éclos, même avec du stock', async () => {
+  const S = G.fresh(); assert.deepEqual(G.knownEls(S), ['B', 'M']); S.ess.L = 9; S.eggs.push({ d: mk('S') }); assert.deepEqual(G.knownEls(S), ['B', 'M']); S.found.SO = 1; assert.deepEqual(G.knownEls(S), ['B', 'M', 'S', 'O']);
+  const { guide } = await import('../js/guide.js'), h = guide((e) => e, ['B', 'M']).find((x) => x.id === 'essences').h; assert.ok(!/Lumière|Givre|Sylve/.test(h));
 });
