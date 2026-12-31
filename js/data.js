@@ -19,19 +19,44 @@ export const REACTIONS = {
   BM: { name: 'Vapeur', c: '#ffd9cf', r: 1.6, dmg: .8, stun: 1.2, txt: 'Aveugle et ébouillante une zone.' },
   BS: { name: 'Brasier', c: '#ff7a1f', r: 1.5, burn: .55, txt: 'Un incendie qui ronge la zone.' },
   BO: { name: 'Plasma', c: '#ff4fa0', r: .9, dmg: 2.6, txt: 'Énorme décharge très concentrée.' },
-  BG: { name: 'Choc thermique', c: '#ff9db0', r: 1.4, dmg: .5, vuln: 4, txt: 'Fragilise : +40 % de dégâts subis.' },
+  BG: { name: 'Trempe', c: '#ff9db0', r: 1.4, dmg: .5, vuln: 4, txt: 'Fragilise : +40 % de dégâts subis.' },
   BR: { name: 'Magma', c: '#ff5a1f', r: 1.5, burn: .4, crack: 3, txt: 'Brûle et fissure les boucliers.' },
-  MS: { name: 'Sève vive', c: '#5fe0a0', r: 2.6, heal: 1.5, txt: 'Soigne les alliés proches.' },
+  MS: { name: 'Sève', c: '#5fe0a0', r: 2.6, heal: 1.5, txt: 'Soigne les alliés proches.' },
   MO: { name: 'Électrolyse', c: '#59d8ff', r: 2.6, dmg: .95, txt: 'Arc électrique sur une large zone.' },
   MG: { name: 'Banquise', c: '#bdf0ff', r: 1.3, dmg: .3, stun: 2.2, txt: 'Fige sur place.' },
   MR: { name: 'Limon', c: '#b98d5a', r: 1.9, dmg: .6, stun: .8, crack: 2, txt: 'Englue et recouvre les boucliers.' },
-  SO: { name: 'Pollen vif', c: '#f2ee5a', r: 2.6, haste: 4, txt: 'Accélère les alliés de 50 %.' },
+  SO: { name: 'Pollen', c: '#f2ee5a', r: 2.6, haste: 4, txt: 'Accélère les alliés de 50 %.' },
   SG: { name: 'Rosée', c: '#d2ffe8', r: 2.4, heal: .8, shield: .8, txt: 'Soigne et protège un peu.' },
   SR: { name: 'Ambre', c: '#ffb52e', r: 2.2, shield: 1.9, txt: 'Enrobe les alliés d\'une carapace.' },
   OG: { name: 'Grêle', c: '#c9c8ff', r: 2, dmg: 1.3, txt: 'Bombarde toute la zone.' },
   OR: { name: 'Magnétisme', c: '#b06bff', r: 1.6, dmg: 1, crack: 4, txt: 'Arrache les boucliers.' },
   GR: { name: 'Cristal', c: '#8ff0e4', r: 1.6, dmg: .7, vuln: 3, txt: 'Éclats perçants : fragilise.' },
 };
+
+// Une fusion, un élément. Un alliage porte l'élément né de ses deux essences ; une trinité y ajoute une essence pure ; le Mélandrake, le Prisme.
+// c : fond de la pastille, i : dessin. Le nom est celui de la réaction que ces deux essences déclenchent.
+export const FUSED = {
+  BM: { name: REACTIONS.BM.name, c: '#b0503c', i: 'M8 14a4 4 0 0 1-.5-8A5.500 5.500 0 0 1 18 6.500 3.800 3.800 0 0 1 17 14zM6 16h2.500v6H6zM10.800 16h2.500v7h-2.500zM15.500 16H18v6h-2.500z' },
+  BS: { name: REACTIONS.BS.name, c: '#c2500c', i: 'M12 0c1 4 5 5.500 5 10a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1-3-1-5.500 1-8.500zM2 16.500l20 3.500v3L2 19.500zM22 16v3l-6 .3-5-.9z' },
+  BO: { name: REACTIONS.BO.name, c: '#c8207c', i: 'M12.0 0.5L14.0 7.2L20.1 3.9L16.8 10.0L23.5 12.0L16.8 14.0L20.1 20.1L14.0 16.8L12.0 23.5L10.0 16.8L3.9 20.1L7.2 14.0L0.5 12.0L7.2 10.0L3.9 3.9L10.0 7.2z' },
+  BG: { name: REACTIONS.BG.name, c: '#9c3c68', i: 'M11 1v22C4.500 21 2 16 4 11c1-2.500 2 0 3 0 0-4 1.500-7 4-10zM13 2l6 5-6 3.500zM13 12l8-1.500L20 16l-7 1.500zM13 19l5-.5-5 4.500z' },
+  BR: { name: REACTIONS.BR.name, c: '#a8280c', i: 'M9 9h6l8 13H1zM11 1h2v6.500h-2zM5.500 3.500l2-1.200L10 7.500H8zM18.500 3.500l-2-1.200L14 7.500h2z' },
+  MS: { name: REACTIONS.MS.name, c: '#1c8a5c', i: 'M12 0c4 6 8 9 8 14.500A8 8 0 0 1 11 22v-5c-4 0-5-3-5-6 3 0 5 1 5.800 3 .7-3 2.400-4.500 5.200-4.700-.2 3.700-1.500 5.700-4 6.200V22a8 8 0 0 1-9-7.500C4 9 8 6 12 0z' },
+  MO: { name: REACTIONS.MO.name, c: '#0e7cb4', i: 'M2 13c3-3 5 3 8 0s5 3 8 0l4 0v4c-3 3-5-3-8 0s-5-3-8 0l-4 0zM13 0L6 8h4l-2 4 9-7h-5zM4.4 21a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0zM10.4 21a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0zM16.4 21a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0z' },
+  MG: { name: REACTIONS.MG.name, c: '#3a86b4', i: 'M12 1l7 11H4zM1 14h22l-6 9H8z' },
+  MR: { name: REACTIONS.MR.name, c: '#86603a', i: 'M1 7c4-4 7-4 11-1s7 3 11 0v5c-4 3-7 3-11 0S5 8 1 12zM1 15c4-4 7-4 11-1s7 3 11 0v5c-4 3-7 3-11 0s-7-3-11 1z' },
+  SO: { name: REACTIONS.SO.name, c: '#a08c08', i: 'M15.4 12a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM11.9 18.0622a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM4.9 18.0622a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM1.4 12a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM4.9 5.93782a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM11.9 5.93782a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM9.4 12a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0z' },
+  SG: { name: REACTIONS.SG.name, c: '#3f9c80', i: 'M3 21C1 11 9 8 22 9c0 9-8 15-15 12.500L4.500 23zM14 0c2 2.800 3 3.700 3 5a3 3 0 0 1-6 0c0-1.300 1-2.200 3-5z' },
+  SR: { name: REACTIONS.SR.name, c: '#c27a08', i: 'M12 1l9.500 5.500v11L12 23l-9.500-5.500v-11zM12 6c-5 4-5 8 0 12 5-4 5-8 0-12z' },
+  OG: { name: REACTIONS.OG.name, c: '#6a64c4', i: 'M7 13a5 5 0 0 1-.5-10A6 6 0 0 1 18 4a4.600 4.600 0 0 1-1 9zM4 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM10 20.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z' },
+  OR: { name: REACTIONS.OR.name, c: '#7434b4', i: 'M2 2h7v10a3 3 0 0 0 6 0V2h7v10a10 10 0 0 1-20 0zM2 5.500v2.500h7V5.500zM15 5.500v2.500h7V5.500z' },
+  GR: { name: REACTIONS.GR.name, c: '#1c948c', i: 'M12 0l4.500 6v17h-9V6zM1 12l2.500-3L6 12v11H1zM18 12l2.500-3 2.500 3v11h-5z' },
+  P: { name: 'Prisme', c: '#5a4a8a', i: 'M12 1l11 20H1zM12 9l-5 9h10z' },
+};
+const TRIO = { BMS: 'BM', BMO: 'MO', BMG: 'BM', BMR: 'BR', BSO: 'SO', BSG: 'BS', BSR: 'BS', BOG: 'BO', BOR: 'BR', BGR: 'BG', MSO: 'MS', MSG: 'SG', MSR: 'MR', MOG: 'MG', MOR: 'OR', MGR: 'MR', SOG: 'SG', SOR: 'SR', SGR: 'GR', OGR: 'OG' };
+/** Éléments à montrer pour une espèce : ['B'], ['BM'], ['BM', 'S'] ou ['P']. */
+export const elemsOf = (id) => { const L = id.length; if (L === 1 || L === 2) return [id]; if (L > 3) return ['P']; const k = TRIO[id]; return [k, [...id].find((e) => !k.includes(e))]; };
+export const elName = (k) => (ELEMENTS[k] || FUSED[k]).name;
 
 const sp = (name, txt) => ({ name, txt });
 const RAW = {
