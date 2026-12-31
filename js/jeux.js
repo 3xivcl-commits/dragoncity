@@ -81,8 +81,8 @@ const text = (x, s, X, Y, z, c = '#fff', al = 'center') => { x.font = `400 ${z}p
 const heart = (x, X, Y, s, on) => { x.save(); x.translate(X, Y); x.scale(s, s); x.beginPath(); x.moveTo(0, .9); x.bezierCurveTo(-1.6, -.2, -.9, -1.2, 0, -.4); x.bezierCurveTo(.9, -1.2, 1.6, -.2, 0, .9); x.fillStyle = on ? '#ff4a3a' : 'rgba(0,0,0,.35)'; x.fill(); x.lineWidth = .18; x.strokeStyle = '#fff'; x.stroke(); x.restore(); };
 
 /** Joue une partie dans `root`, plein écran. Appelle `end(score)` une fois ; renvoie de quoi l'arrêter. */
-export function run(kind, d, root, { sfx, end, calm }) {
-  const c = document.createElement('canvas'); c.className = 'jeu'; c.setAttribute('aria-label', GAMES[kind].name); root.append(c); const x = c.getContext('2d'), g = new (kind === 'vol' ? Vol : Festin)(d.sp, Math.floor(Math.random() * 1e9)), pop = [], name = backdrop(kind, d.sp);
+export function run(kind, d, root, { sfx, end, calm, time }) {
+  const c = document.createElement('canvas'); c.className = 'jeu'; c.setAttribute('aria-label', GAMES[kind].name); root.append(c); const x = c.getContext('2d'), g = new (kind === 'vol' ? Vol : Festin)(d.sp, Math.floor(Math.random() * 1e9)), pop = [], name = backdrop(kind, d.sp); if (time) g.end = time;
   let W, H, last = 0, alive = true, flap = 0, go = false, shake = 0, stop = 0; const size = () => { const r = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * r; c.height = H * r; x.setTransform(r, 0, 0, r, 0, 0); }; size();
   const put = (e) => { if (kind === 'festin') { const w = Math.min(W, H * .75); g.to = Math.max(8, Math.min(92, (e.clientX - (W - w) / 2) / w * 100)); } };
   const down = (e) => { e.preventDefault(); go = true; if (kind === 'vol') g.tap(); put(e); }, moveTo = (e) => { if (e.buttons || e.pointerType !== 'mouse' || go) put(e); }, keyd = (e) => { if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); go = true; if (kind === 'vol' && !e.repeat) g.tap(); } if (kind === 'festin' && /ArrowLeft|ArrowRight/.test(e.code)) { go = true; g.to = Math.max(8, Math.min(92, g.to + (e.code === 'ArrowLeft' ? -12 : 12))); } };

@@ -1,4 +1,4 @@
-"""Peint les 64 dragons, chacun avec sa morphologie (M_ et F_), sans armure ni objet : une vue de face trois quarts, puis quatre autres angles tirés de la première.
+"""Peint les 67 dragons, chacun avec sa morphologie (M_ et F_), sans armure ni objet : une vue de face trois quarts, puis quatre autres angles tirés de la première.
 
   CF_ACCOUNT_ID=... python3 especes.py peindre DOSSIER [ESPECES] [VUES séparées par des virgules] [GRAINE]   reprend où il s'est arrêté, s'arrête au quota
   python-avec-rembg especes.py decouper DOSSIER [ESPECES]     découpe, écrit img/d_*.webp et js/vues.js (espèces complètes seulement)
@@ -88,6 +88,9 @@ F_ = {
  'GLN': ('lourd', "Polar night dragon: big white and midnight blue polar bear and walrus body, starry dark blue back, small aurora glow on the spine, ice tusks, short tail."),
  'RLN': ('bipede', "Moonstone dragon: pale grey cratered moon rock skin, milky glowing opal stones on the back and shoulders, small stone wings, calm silver eyes, heavy round tail tip."),
  'BMSOGRLN': ('ailserpent', "Primordial cosmic dragon: colossal serpent body, one half luminous white gold and the other half deep black violet, meeting in a swirling pattern of tiny colored stars, four majestic wings, crown of natural horns, endless coiling tail."),
+ 'MSORLN': ('lourd', "Legendary world dragon: colossal ancient body like a living landscape, stone shoulders with moss and small waterfalls flowing along the flanks, violet lightning veins, deep night blue belly with golden light glowing between the scales, broad leaf-like wings, very long heavy tail."),
+ 'BSGRLN': ('long', "Legendary dragon of the seasons: very long elegant eastern body whose colors pass from spring green to summer gold, autumn red orange and winter ice white towards the tail, antler-like natural horns, mane of leaves and frost, four clawed legs."),
+ 'BMOGLN': ('ailserpent', "Legendary sky dragon: slender serpentine body in deep dawn blue fading to pink orange sunrise, cloud-like mane, scales sprinkled with tiny stars, small lightning glints, two immense feathered wings shaped like clouds, long ribbon tail."),
  'BMSOGR': ('drake', "Legendary first dragon: majestic ivory white body, six natural horns, scales shimmering from red to blue, green, violet, ice blue and amber, gigantic iridescent rainbow gradient wings, long flowing mane, extremely long majestic tail curling around."),
 }
 E = {d: M_[m][0] + '. ' + t for d, (m, t) in F_.items()}

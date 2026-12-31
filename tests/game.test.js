@@ -14,10 +14,10 @@ import { play, squad, trialSquad, ruleSquad } from '../tools/tune.mjs';
 const T0 = 1e12;
 const mk = (sp, lv = 1) => ({ sp, lv, g: [2, 2, 2], trait: 'infatigable', pearl: false });
 
-test('64 espèces, 28 réactions, noms uniques', () => {
-  assert.equal(SPECIES_IDS.length, 64);
+test('67 espèces, 28 réactions, noms uniques', () => {
+  assert.equal(SPECIES_IDS.length, 67);
   assert.equal(Object.keys(REACTIONS).length, 28);
-  assert.equal(new Set(SPECIES_IDS.map((i) => SPECIES[i].name)).size, 64);
+  assert.equal(new Set(SPECIES_IDS.map((i) => SPECIES[i].name)).size, 67);
   for (const id of SPECIES_IDS) for (const r of reactionsOf(id)) assert.ok(REACTIONS[r], r);
 });
 
@@ -32,7 +32,7 @@ test('les chances somment à 1 et restent dans les essences des parents', () => 
 test('tout le grimoire est atteignable depuis les huit purs', () => {
   const have = new Set(ELS); let n = 0;
   while (n !== have.size) { n = have.size; for (const a of [...have]) for (const b of [...have]) for (const o of odds(a, b)) have.add(o.id); }
-  assert.equal(have.size, 64);
+  assert.equal(have.size, 67);
 });
 
 test('le prisme exige les six essences ; le catalyseur oriente', () => {
@@ -43,9 +43,9 @@ test('le prisme exige les six essences ; le catalyseur oriente', () => {
 });
 
 test('accords secrets : un couple unique, valable et plus favorable pour chacun', () => {
-  const seen = new Set(); assert.equal(Object.keys(ACCORDS).length, 28);
+  const seen = new Set(); assert.equal(Object.keys(ACCORDS).length, 31);
   for (const [id, [a, b]] of Object.entries(ACCORDS)) { seen.add([a, b].sort().join()); assert.equal(accordOf(b, a), id); const p = odds(a, b).find((o) => o.id === id).p; assert.ok(p > (SPECIES[id].tier === 4 ? .15 : .55), id + ' ' + p); }
-  assert.equal(seen.size, 28); assert.ok(rarity(mk('BMSOGR'), mk('LN'))[2] > rarity(mk('BMSOGR'), mk('L'))[2]);
+  assert.equal(seen.size, 31); assert.ok(rarity(mk('BMSOGR'), mk('LN'))[2] > rarity(mk('BMSOGR'), mk('L'))[2]);
 });
 test('une seule légende par escouade et de garde', () => {
   const P = mk('BMSOGR', 5), X = mk('BMSOGRLN', 5), B = mk('B', 5); assert.equal(oneLegend([P, B, X, B]).length, 3); assert.ok(cleanArmy([P, B], 5)); assert.equal(cleanArmy([P, X], 5), null);
@@ -182,7 +182,7 @@ test('remparts : on ne lâche pas de dragon dans une enceinte fermée', () => {
 test('raretés : elles fixent l\'attaque maximale, l\'espèce seule ne suffit pas', () => {
   const at = (sp, ra) => maxAtk({ ...mk(sp), ra }); for (const sp of SPECIES_IDS) assert.ok(at(sp, 1) < at(sp, 2) && at(sp, 2) < at(sp, 3));
   const mean = (t, ra) => { const l = SPECIES_IDS.filter((s) => SPECIES[s].tier === t); return l.reduce((p, s) => p + at(s, ra), 0) / l.length; };
-  assert.ok(mean(2, 3) > mean(3, 1), 'un alliage légendaire dépasse une trinité commune'); assert.ok(at(PRISM, 3) > Math.max(...SPECIES_IDS.filter((s) => SPECIES[s].tier < 4).map((s) => at(s, 3))));
+  assert.ok(mean(2, 3) > mean(3, 1), 'un alliage légendaire dépasse une trinité commune'); assert.ok(mean(4, 3) > mean(3, 3)); for (const t of [1, 2]) assert.ok(Math.abs(mean(t, 3) / mean(3, 3) - 1) < .3, `rang ${t} dépassé ou trop fort : ${mean(t, 3) / mean(3, 3)}`);
   assert.equal(stats({ ...mk('B', 9), ra: 3 }).hp, stats(mk('B', 9)).hp, 'la vie ne change pas');
   const D = (ra) => ({ ...mk('B'), ra }), p = (a, b, o) => rarity(D(a), D(b), o); for (const o of [{}, { lab: 10, dry: 99 }]) for (const a of [1, 2, 3]) for (const b of [1, 2, 3]) { const x = p(a, b, o); assert.ok(Math.abs(x[0] + x[1] + x[2] - 1) < 1e-9 && x.every((v) => v > 0)); }
   assert.ok(p(3, 3)[2] > p(1, 3)[2] && p(1, 3)[2] > p(1, 1)[2] && p(1, 1, { dry: 30 })[2] > p(1, 1)[2]);
@@ -258,4 +258,15 @@ test('forteresses : chaque base est posable, complète et variée', () => {
     if (W) { assert.ok(W.seg.every(okEdge)); assert.equal(new Set(W.seg.map(String)).size, W.seg.length); } assert.deepEqual(b, enemyBase(L));
   }
   assert.equal(seen.size, Object.keys(PLANS).length);
+});
+
+test('imprévus : jamais plus de quatre raids sans, jamais deux fois le même, payés une seule fois', async () => {
+  const { EVENTS, eventMedal, EDGE } = await import('../js/content.js'), G2 = await import('../js/state.js'), S = G2.fresh(), rnd = rngFrom(4); S.stars.fill(1, 0, 5); let gap = 0, last = null, seen = new Set(), n = 0;
+  for (let i = 0; i < 400; i++) { G2.rollEvent(S, rnd); gap++; if (!S.evt.k) { assert.ok(gap < 4); continue; } const k = S.evt.k; assert.notEqual(k, last); last = k; seen.add(k); gap = 0; n++; S.eclats = 0; const e0 = 0, r = G2.endEvent(S, k, 1e3, 10); assert.equal(r.c, 3); assert.ok(S.eclats > e0); assert.equal(G2.endEvent(S, k, 1e3, 10).e, 0); }
+  assert.equal(seen.size, 4); assert.ok(n > 110 && n < 170, n); assert.equal(eventMedal('enigme', 0), 0); assert.deepEqual(EDGE, [1, 1, .97, .94]); assert.equal(Object.keys(EVENTS).length, 4);
+});
+test('rangs : le don d\'un pur ne se cumule pas et touche ses porteurs, les simples s\'éveillent plus', async () => {
+  const { boost, GIFT_PUR } = await import('../js/data.js'), { maxRank } = await import('../js/content.js'), D = (sp) => ({ sp }), t = D('BMS');
+  assert.equal(boost([t, D('B'), D('B'), D('G')], t).hp, 1 + GIFT_PUR); assert.ok(Math.abs(boost([t, D('B'), D('M'), D('S')], t).dmg - 1 - 3 * GIFT_PUR) < 1e-9);
+  assert.equal(boost([t, D('B')], D('B')).hp, 1); assert.deepEqual(['B', 'BM', 'BMS', 'BMSOGR'].map((s) => maxRank(D(s))), [5, 4, 3, 3]);
 });

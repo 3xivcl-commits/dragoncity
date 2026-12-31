@@ -1,5 +1,5 @@
 // Simulation des raids et des incursions, sans rendu. Les événements visuels sortent par `events`.
-import { BUILDINGS, REACTIONS, SPECIES, SPECIES_IDS, PRIMES, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine } from './data.js';
+import { BUILDINGS, REACTIONS, SPECIES, SPECIES_IDS, PRIMES, LEADS, boost, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine } from './data.js';
 import { build, planOf, planFor } from './plans.js';
 import { stats, newDragon } from './fusion.js';
 import { STAGES, RAIDS, TRIALS, biomeOf, biomeFactor, RELIC_IDS } from './content.js';
@@ -24,7 +24,7 @@ const cuts = (w, ax, ay, bx, by) => side(ax, ay, bx, by, w.x1, w.y1) * side(ax, 
 export class Battle {
   /** base : bâtiments ; army : dragons ; player : 'att' ou 'def' */
   constructor({ base, army, player = 'att', seed = 1, waves = false, script = null, endTick = Infinity, biome = null, skin = null, force = 1, rule = null, lv = 1 }) {
-    this.t = 0; this.rule = rule; this.lv = lv; this.force = force; this.swarm = 5; this.nth = 0; this.limit = rule?.time || DURATION; this.bolt = 6; this.over = false; this.events = []; this.player = player; this.gauge = 40; this.reactions = 0;
+    this.t = 0; this.rule = rule; this.lv = lv; this.force = force; this.swarm = 5; this.nth = 0; this.limit = rule?.time || DURATION; this.bolt = 6; this.over = false; this.events = []; this.player = player; this.gauge = 40; this.swell = 1 + (LEADS[army.find((d) => SPECIES[d.sp].tier === 4)?.sp]?.gauge || 0); this.reactions = 0;
     this.tick = 0; this.log = []; this.script = script; this.cursor = 0; this.endTick = endTick;
     this.biome = biome; this.skin = skin; this.casts = 0;
     this.rnd = rngFrom(seed); this.ents = []; this.n = 0;
@@ -72,7 +72,8 @@ export class Battle {
     return true;
   }
   #dragon(d, side, x, y, k = 1) {
-    const s = stats(d), e = this.#ent(side, { x, y }, s.hp * k);
+    const s = stats(d); if (side === 'att' && this.army.length) { const b = boost(this.army.map((a) => a.d), d); s.hp *= b.hp; s.dmg *= b.dmg; s.react *= b.react; }
+    const e = this.#ent(side, { x, y }, s.hp * k);
     s.dmg *= biomeFactor(this.biome, d) * k;
     Object.assign(e, { d, els: SPECIES[d.sp].els, dmg: s.dmg, rng: s.rng, spd: s.spd, pref: s.pref, react: s.react, dir: x > 0 ? -1 : 1, leech: s.leech, rate: s.rate });
     e.shield = s.hp * s.guardShield; return e;
@@ -118,7 +119,7 @@ export class Battle {
     }
     if (this.up && src.side === 'att') for (const w of this.walls) if (w.hp > 0 && dist(w, { x, y }) <= r + .3) this.#hurt(w, ((R.dmg || 0) + (R.burn || 0) * 2 + (R.crack ? .8 : 0)) * P);
     this.reactions++;
-    if (src.side === this.player && area === 1) this.gauge = Math.min(GAUGE, this.gauge + 3.5);
+    if (src.side === this.player && area === 1) this.gauge = Math.min(GAUGE, this.gauge + 3.5 * this.swell);
     this.events.push({ k: 'react', id, x, y, r, big: area > 1 });
   }
   #target(e) {

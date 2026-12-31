@@ -1,7 +1,7 @@
 // Le cœur du jeu : ce que donne le mélange de deux dragons. Fonctions pures.
-import { RELIC_V } from './content.js';
+import { RELIC_V, maxRank } from './content.js';
 import { SPECIES_K } from './balance.js';
-import { ELS, SPECIES, SPECIES_IDS, TRAITS, TIER_POWER, ELEMENTS, RARE, raOf, key, accordOf } from './data.js';
+import { ELS, SPECIES, SPECIES_IDS, TRAITS, TIER_POWER, ELEMENTS, RARE, raOf, key, accordOf, MASTER } from './data.js';
 
 // Part de chaque complexité (1, 2, 3 essences, prisme) selon le nombre d'essences réunies.
 export const SIZE_SHARE = {
@@ -11,8 +11,8 @@ export const SIZE_SHARE = {
   4: { 2: .42, 3: .58 },
   5: { 2: .28, 3: .72 },
   6: { 2: .2, 3: .68, 4: .12 },
-  7: { 2: .2, 3: .68, 4: .12 },
-  8: { 2: .2, 3: .68, 4: .12 },
+  7: { 2: .18, 3: .66, 4: .16 },
+  8: { 2: .15, 3: .55, 4: .3 },
 };
 
 export const ACCORD_K = 3; // un accord secret triple les chances de son espèce
@@ -90,16 +90,16 @@ export function stats(d) {
   const pref = best.length > 1 && best[0][1] === best[1][1] ? 'proche' : best[0][0];
   return {
     hp: Math.round(320 * avg('hp') * m * (1 + .05 * d.g[0]) * (d.trait === 'cuirasse' ? 1.2 : 1) * (1 + R('ecaille', 1.2))),
-    dmg: Math.round(24 * avg('dmg') * m * (1 + RARE[raOf(d)].atk * (.5 + .5 * (d.lv - 1) / 24)) * (1 + .05 * d.g[1]) * (d.trait === 'feroce' ? 1.15 : 1) * (1 + R('croc') + R('manteau', .6))),
+    dmg: Math.round(24 * avg('dmg') * m * (1 + RARE[raOf(d)].atk * Math.min(1, .5 + .5 * (d.lv - 1) / 24)) * (1 + .05 * d.g[1]) * (d.trait === 'feroce' ? 1.15 : 1) * (1 + R('croc') + R('manteau', .6))),
     spd: 2.1 * avg('spd') * (1 + .04 * d.g[2]) * (d.trait === 'veloce' ? 1.25 : 1),
     rng: avg('rng') * (d.trait === 'perçant' ? 1.25 : 1) * (1 + R('oeil')),
-    react: (d.trait === 'alchimiste' ? 1.3 : 1) * (1 + R('prisme', 1.5)),
+    react: (s.tier === 2 ? MASTER : 1) * (d.trait === 'alchimiste' ? 1.3 : 1) * (1 + R('prisme', 1.5)),
     leech: (d.trait === 'vorace' ? .15 : 0) + R('calice', .8), guardShield: (d.trait === 'tenace' ? .25 : 0) + R('egide', 1.5), rate: 1 + R('hate', .9),
     pref,
   };
 }
-/** Attaque au bout de sa vie (niveau 25, trois éveils), sans relique : c'est la rareté qui la décide. */
-export const maxAtk = (d, ra = raOf(d)) => stats({ ...d, ra, lv: 25, rk: 3, relic: null }).dmg;
+/** Attaque au bout de sa vie (dernier niveau, tous ses éveils), sans relique : c'est la rareté qui la décide. */
+export const maxAtk = (d, ra = raOf(d)) => stats({ ...d, ra, lv: 10 + 5 * maxRank(d), rk: maxRank(d), relic: null }).dmg;
 export const power = (d) => { const s = stats(d); return Math.round(Math.sqrt(s.hp * s.dmg * s.rate) * (.8 + s.spd / 10) / 2); };
 
 /** Mélange du jour : le même pour tout le monde à une date donnée. */

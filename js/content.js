@@ -104,6 +104,16 @@ export const GAMES = {
   festin: { name: 'Le Festin des essences', gold: 14, txt: 'Fais glisser ton dragon et n\'attrape que les deux essences de la réaction demandée.', dragon: 1 },
   memoire: { name: 'La Mémoire du nid', gold: 100, txt: 'Retrouve les huit couples de dragons cachés, avec le moins d\'erreurs possible.' },
 };
+/** Imprévus : un mini-jeu éclair qui surgit en route vers un raid. `t` : scores pour le bronze, l'argent et l'or. */
+export const EVENTS = {
+  vol: { name: 'Orage sur la route', time: 25, t: [15, 35, 55], d: 1, txt: 'Un canyon barre le chemin. Traverse-le en vol et ramasse les essences.' },
+  festin: { name: 'Pluie d\'essences', time: 25, t: [2, 4, 6], d: 1, txt: 'Une jarre géante vient d\'éclater. Attrape les essences demandées avant qu\'elles touchent le sol.' },
+  memoire: { name: 'Le nid abandonné', pairs: 4, t: [1, 4, 7], txt: 'Des œufs cachés dans l\'ombre. Retrouve les quatre couples avec peu d\'erreurs.' },
+  enigme: { name: 'Le vieux gardien', time: 30, ask: 6, t: [3, 4, 5], txt: 'Un très vieux dragon te barre la route et te pose six questions sur les fusions.' },
+};
+export const EVENT_ODDS = [0, .1, .25, .4, 1]; // chance après 1, 2, 3 puis 4 raids terminés sans imprévu
+export const EDGE = [1, 1, .97, .94], EVENT_PAY = [0, .1, .2, .35]; // force des ennemis et part du butin du raid, selon la médaille
+export const eventMedal = (k, score) => EVENTS[k].t.filter((x) => score >= x).length;
 export const GAME_PAID = 3; // parties récompensées par jour et par jeu
 
 // ---------- Reliques : une par dragon, quatre raretés ----------
@@ -121,7 +131,9 @@ export const RELICS = {
   hate: { name: 'Plume de hâte', txt: (r) => `Attaque ${pc(r, .9)} plus vite` },
 };
 export const RELIC_IDS = Object.keys(RELICS);
-export const MAX_RANK = 3;
+// Les rangs simples s'éveillent plus souvent, leurs jumeaux étant plus faciles à trouver : au bout du compte, un pur vaut une trinité.
+const RANKS = [0, 5, 4, 3, 3];
+export const MAX_RANK = 5, maxRank = (d) => RANKS[SPECIES[d.sp].tier];
 export const levelCap = (d) => 10 + 5 * (d.rk || 0);
 
 // ---------- Missions et exploits, fondés sur des compteurs cumulés ----------

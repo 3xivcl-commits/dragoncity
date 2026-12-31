@@ -1,6 +1,6 @@
 // Progression, économie et sauvegarde. Aucune dépendance au DOM ; les temps sont en millisecondes.
 import { ELS, BUILDINGS, SPECIES, PRISM, MAX_LV, SPECIES_IDS, accordOf, legend, allHexes, hexDist, wallMax, okEdge, enclose, raOf } from './data.js';
-import { STAGES, RAIDS, RELICS, FEATS, MAX_RANK, TRIALS, GAMES, GAME_PAID, dayKey, dailyTrial, levelCap, rollMissions, progress } from './content.js';
+import { STAGES, RAIDS, RELICS, FEATS, maxRank, TRIALS, GAMES, GAME_PAID, EVENTS, EVENT_ODDS, EVENT_PAY, eventMedal, dayKey, dailyTrial, levelCap, rollMissions, progress } from './content.js';
 import { relicDrop, reward } from './battle.js';
 import { breed, newDragon, dailySpecies } from './fusion.js';
 
@@ -56,7 +56,7 @@ export const essRate = (d) => 1.6 * (d.trait === 'prospecteur' ? 2 : 1) * (1 + .
 export const incTime = (s, sp) => [0, 8, 20, 50, 150][SPECIES[sp].tier] * 1e3 * (1 - .1 * (lvOf(s, 'couvoir') - 1));
 export const restTime = (d) => [0, 10, 25, 45, 90][SPECIES[d.sp].tier] * 1e3 * (d.trait === 'infatigable' ? .5 : 1);
 export const fuseCost = (a, b) => 30 * (SPECIES[a.sp].tier + SPECIES[b.sp].tier);
-export const feedCost = (d) => ({ e: Math.round(60 * SPECIES[d.sp].tier * 1.45 ** (Math.min(d.lv, 10) - 1) * 1.2 ** Math.max(0, d.lv - 10)), s: Math.round((3 + 3 * d.lv) / Math.min(3, SPECIES[d.sp].els.length)) + 1 });
+export const feedCost = (d) => ({ e: Math.round(60 * SPECIES[d.sp].tier * 1.45 ** (Math.min(d.lv, 10) - 1) * [0, 1.14, 1.17, 1.2, 1.2][SPECIES[d.sp].tier] ** Math.max(0, d.lv - 10)), s: Math.round((3 + 3 * d.lv) / Math.min(3, SPECIES[d.sp].els.length)) + 1 });
 export const upCost = (type, lv) => Math.round(BUILDINGS[type].cost * 2.1 ** lv / 10) * 10;
 export const upTime = (type, lv) => BUILDINGS[type].time * 1e3 * 2 ** lv;
 export const maxCount = (s, type) => BUILDINGS[type].max[lvOf(s, 'coeur') - 1];
@@ -180,7 +180,7 @@ export const ACCORD_GAIN = 250; // éclats offerts par rang, la première fois q
 // ---------- Paliers du grimoire : [espèces découvertes, récompense] ----------
 export const PAGES = [
   { n: 6, e: 300 }, { n: 12, e: 700, s: 20 }, { n: 18, e: 1200, egg: 'OG', ra: 2 }, { n: 26, e: 2500, relic: 2 }, { n: 34, e: 5000, egg: 'BOG', ra: 2 },
-  { n: 42, e: 9000, relic: 3 }, { n: 50, e: 16000, egg: 'LN', ra: 3 }, { n: 58, e: 28000, relic: 4 }, { n: 64, e: 60000, egg: 'BMSOGRLN', ra: 3, pearl: true },
+  { n: 42, e: 9000, relic: 3 }, { n: 50, e: 16000, egg: 'LN', ra: 3 }, { n: 58, e: 28000, relic: 4 }, { n: 67, e: 60000, egg: 'BMSOGRLN', ra: 3, pearl: true },
 ];
 export const discovered = (s) => SPECIES_IDS.filter((i) => s.found[i]).length;
 export const nextPage = (s) => PAGES[s.page || 0] || null;
@@ -204,19 +204,19 @@ export function hatch(s, id, now = Date.now()) {
 }
 export function feed(s, d) {
   const c = feedCost(d), els = SPECIES[d.sp].els;
-  if (d.lv >= levelCap(d)) return { err: (d.rk || 0) < MAX_RANK ? 'Niveau maximal : éveille ce dragon pour aller plus loin.' : 'Niveau maximal atteint.' };
+  if (d.lv >= levelCap(d)) return { err: (d.rk || 0) < maxRank(d) ? 'Niveau maximal : éveille ce dragon pour aller plus loin.' : 'Niveau maximal atteint.' };
   if (s.eclats < c.e) return { err: 'Pas assez d\'éclats.' };
   if (els.some((e) => s.ess[e] < c.s)) return { err: 'Pas assez d\'essences.' };
   s.eclats -= c.e; els.forEach((e) => { s.ess[e] -= c.s; }); d.lv++; bump(s, 'feed');
   return {};
 }
 // ---------- Éveil : un jumeau de la même espèce se fond dans le dragon ----------
-export const wakeCost = (d) => ({ e: 2500 * 4 ** (d.rk || 0), s: 30 + 25 * (d.rk || 0) });
+export const wakeCost = (d) => ({ e: Math.round(2500 * [0, .35, .6, 1, 1.5][SPECIES[d.sp].tier] * 4 ** (d.rk || 0)), s: 30 + 25 * (d.rk || 0) });
 /** Jumeau sacrifié : le plus faible, jamais un gardien ni un membre de l'escouade. */
 export const twin = (s, d) => { const g = guards(s); return s.dragons.filter((x) => x !== d && x.sp === d.sp && !x.fav && !g.has(x.id) && !s.team.includes(x.id)).sort((a, b) => !!a.pearl - !!b.pearl || (a.rk || 0) - (b.rk || 0) || a.lv - b.lv || raOf(a) - raOf(b))[0]; };
 export function wakeBlock(s, d) {
   const c = wakeCost(d);
-  if ((d.rk || 0) >= MAX_RANK) return 'Éveil complet.';
+  if ((d.rk || 0) >= maxRank(d)) return 'Éveil complet.';
   if (d.lv < levelCap(d)) return `Atteins d'abord le niveau ${levelCap(d)}.`;
   if (!twin(s, d)) return 'Il te faut un jumeau de la même espèce, hors escouade, hors perchoir et sans cadenas.';
   if (s.eclats < c.e) return 'Pas assez d\'éclats.';
@@ -308,6 +308,17 @@ export function endGame(s, k, score, d = null) {
   o.best = Math.max(o.best, Math.round(score)); if (o.day !== dayKey()) { o.day = dayKey(); o.n = 0; } if (!left || q < .05) return out; o.n++; bump(s, 'game');
   out.e = Math.round(rw.e * (.1 + .7 * q)); for (const e of d ? SPECIES[d.sp].els : ELS.filter((x) => s.dragons.some((y) => y.sp.includes(x)))) out.ess[e] = Math.max(1, Math.round((4 + rw.s * q) * (d ? 2 / SPECIES[d.sp].els.length : .35)));
   gain(s, out.e, out.ess); return out;
+}
+/** Un raid mené à son terme peut faire surgir un imprévu avant le suivant. */
+export function rollEvent(s, rnd = Math.random) {
+  const v = s.evt ||= { n: 0 }; if (v.k || wins(s) < 3) return; v.n++;
+  if (rnd() < EVENT_ODDS[Math.min(v.n, EVENT_ODDS.length - 1)]) { const l = Object.keys(EVENTS).filter((k) => k !== v.last); v.k = v.last = l[Math.floor(rnd() * l.length)]; v.n = 0; }
+}
+/** Fin d'un imprévu : il ne revient pas, et ne coûte jamais rien. */
+export function endEvent(s, k, score, level) {
+  if (s.evt?.k !== k) return { c: 0, e: 0, ess: {} }; s.evt.k = null; const c = eventMedal(k, score), rw = reward(level), ess = {};
+  if (c > 1) for (const e of ELS.filter((x) => s.dragons.some((y) => y.sp.includes(x)))) ess[e] = Math.max(1, Math.round(rw.s * .12 * (c - 1)));
+  const e = Math.round(rw.e * EVENT_PAY[c]); gain(s, e, ess); return { c, e, ess };
 }
 export function setGuard(s, b, id) {
   const d = id && s.dragons.find((x) => x.id === id); if (d && legend(d) && s.buildings.some((x) => x !== b && x.guard && x.guard !== id && legend(s.dragons.find((y) => y.id === x.guard) || { sp: 'B' }))) return { err: 'Une seule légende sur tes perchoirs.' };

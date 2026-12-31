@@ -14,7 +14,7 @@ Aucune dépendance ni étape de build : modules ES, Canvas 2D, Web Audio.
 
 ## La fusion, au centre de tout
 
-- 8 essences (Braise, Marée, Sylve, Orage, Givre, Roc, puis Lumière et Ombre), 64 espèces : 8 purs, 28 alliages, 26 trinités et le Mélandrake, qui demande les six premières, plus une espèce secrète. 28 accords secrets et des paliers de grimoire récompensent la découverte.
+- 8 essences (Braise, Marée, Sylve, Orage, Givre, Roc, puis Lumière et Ombre), 67 espèces : 8 purs, 28 alliages, 26 trinités et 4 prismes de six essences, dont le Mélandrake, plus une espèce secrète. 28 accords secrets et des paliers de grimoire récompensent la découverte.
 - Le creuset affiche les chances réelles. On les oriente avec un catalyseur ; « l'instinct » favorise l'inédit après des fusions sans découverte.
 - Les petits héritent des gènes et du trait des parents, avec mutations.
 - Chaque dragon naît **commun, rare ou légendaire** (80 / 17 / 3 % au départ). La rareté fixe son attaque maximale : +20 % pour un rare, +45 % pour un légendaire au niveau 25. Parents rares, creuset et malchance passée améliorent les chances ; l'éveil garde la meilleure rareté des deux.
@@ -22,7 +22,7 @@ Aucune dépendance ni étape de build : modules ES, Canvas 2D, Web Audio.
 - **Raids uniques** : 37 des 60 raids de la campagne ont leur règle (sauvetage, pillage, renforts, sceaux, air toxique, froid, tempête…). Règles dans `UNIQUE` (`js/content.js`), réglage par `node tools/tune.mjs`.
 - **Guide** (`js/guide.js`) : toutes les règles du jeu, cherchables, dans l'onglet Guide du grimoire. Les conseils à l'écran ne s'affichent qu'une fois. À mettre à jour avec chaque règle.
 - **Épreuves** : 18 raids à règle spéciale et une épreuve du jour (essences obligatoires ou interdites, sceaux à briser par une réaction, temps court…), sans le Mélandrake. Réglage : `node tools/tune.mjs epreuves`.
-- **Mini-jeux** (`js/jeux.js`) : course, festin et mémoire, trois parties récompensées par jour et par jeu.
+- **Mini-jeux** (`js/jeux.js`) : course, festin et mémoire, trois parties récompensées par jour et par jeu. Quatre **imprévus** éclair surgissent aussi en route vers les raids (`EVENTS`).
 - Recherche, filtres, piles et tri des doublons dans toutes les listes de dragons.
 - Chaque paire d'essences est aussi une **réaction de combat** : apprendre à fusionner, c'est apprendre à attaquer.
 - Les dragons servent aussi de gardiens : la tour prend leurs essences et leurs réactions.

@@ -80,15 +80,18 @@ export const FUSED = {
   RL: { name: REACTIONS.RL.name, c: '#2a9ab0', i: 'M6 3h12l5 7-11 12L1 10zM8.500 10h7L12 17.500zM7.500 5.500L5 8.500h4zM16.500 5.500L15 8.500h4z' },
   RN: { name: REACTIONS.RN.name, c: '#54443c', i: 'M1 6h11l-3 5 4 3-4 4 2 4H1zM15 6h8v16h-9l-2-4 4-4-4-3z' },
   LN: { name: REACTIONS.LN.name, c: '#4a3a8a', i: 'M20.5 10.7L23.8 11.3L23.8 12.7L20.5 13.3zM19.6 15.9L21.9 18.4L21.2 19.5L18.1 18.0zM15.9 19.7L16.3 23.0L15.0 23.4L13.4 20.5zM10.6 20.5L9.0 23.4L7.7 23.0L8.1 19.7zM5.9 18.0L2.8 19.5L2.1 18.4L4.4 15.9zM3.5 13.3L0.2 12.7L0.2 11.4L3.5 10.7zM4.4 8.1L2.1 5.6L2.8 4.5L5.9 6.0zM8.1 4.3L7.7 1.0L9.0 0.6L10.6 3.5zM13.4 3.5L15.0 0.6L16.3 1.0L15.9 4.3zM18.1 6.0L21.2 4.5L21.9 5.6L19.6 8.1zM4.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0zM14 6.500a5.500 5.500 0 1 0 3.500 8A6 6 0 0 1 14 6.500z' },
+  W: { name: 'Monde', c: '#2f7a4a', i: 'M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM4 11l4-6 4 2-1 4-4 1 2 5-2 2zM14 5l4 1 2 5-3 1-3-2zM13 14l5 1-3 5-2-2z' },
+  Y: { name: 'Saisons', c: '#b0503c', i: 'M11 11H1A10 10 0 0 1 11 1zM13 11V1a10 10 0 0 1 10 10zM13 13h10a10 10 0 0 1-10 10zM11 13v10A10 10 0 0 1 1 13zM5 9h4V5a5 5 0 0 0-4 4z' },
+  C: { name: 'Ciel', c: '#2a6ac0', i: 'M7 21a5 5 0 0 1-.5-10A6 6 0 0 1 18 11.500a4.800 4.800 0 0 1-1 9.500zM17 0l1.200 3.300 3.300 1.200-3.300 1.200L17 9l-1.200-3.300-3.300-1.200 3.300-1.200zM6 2l.8 2.200L9 5l-2.200.8L6 8l-.8-2.200L3 5l2.200-.8z' },
   X: { name: 'Origine', c: '#1c1440', i: 'M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24zM12 3a4.500 4.500 0 0 1 0 9 4.500 4.500 0 0 0 0 9A9 9 0 0 1 12 3zM12 6a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zM12 15a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z' },
   P: { name: 'Prisme', c: '#5a4a8a', i: 'M12 1l11 20H1zM12 9l-5 9h10z' },
 };
 const TRIO = { BMS: 'BM', BMO: 'MO', BMG: 'BM', BMR: 'BR', BSO: 'SO', BSG: 'BS', BSR: 'BS', BOG: 'BO', BOR: 'BR', BGR: 'BG', MSO: 'MS', MSG: 'SG', MSR: 'MR', MOG: 'MG', MOR: 'OR', MGR: 'MR', SOG: 'SG', SOR: 'SR', SGR: 'GR', OGR: 'OG', BLN: 'LN', MLN: 'LN', SLN: 'LN', OLN: 'LN', GLN: 'LN', RLN: 'LN' };
 /** Éléments à montrer pour une espèce : ['B'], ['BM'], ['BM', 'S'] ou ['P']. */
-export const elemsOf = (id) => { const L = id.length; if (L === 1 || L === 2) return [id]; if (L > 3) return [L > 6 ? 'X' : 'P']; const k = TRIO[id]; return [k, [...id].find((e) => !k.includes(e))]; };
+export const elemsOf = (id) => { const L = id.length; if (L === 1 || L === 2) return [id]; if (L > 3) return [{ BMSOGR: 'P', MSORLN: 'W', BSGRLN: 'Y', BMOGLN: 'C' }[id] || 'X']; const k = TRIO[id]; return [k, [...id].find((e) => !k.includes(e))]; };
 /** Accords secrets : pour chaque trinité, un couple d'alliages précis qui résonne et l'attire. Le premier porte son élément de fusion, l'autre se cherche. */
 export const ACCORDS = Object.fromEntries(Object.entries(TRIO).map(([id, k], n) => { const l = [id[0] + id[1], id[0] + id[2], id[1] + id[2]].filter((x) => x !== k); return [id, [k, l[(n * 7 + 3) % 5 % 2]]]; }));
-Object.assign(ACCORDS, { BMSOGR: ['BOR', 'MSG'], BMSOGRLN: ['BMSOGR', 'LN'] });
+Object.assign(ACCORDS, { BMSOGR: ['BOR', 'MSG'], MSORLN: ['MLN', 'SOR'], BSGRLN: ['RLN', 'BSG'], BMOGLN: ['OLN', 'BMG'], BMSOGRLN: ['BMSOGR', 'LN'] });
 /** Espèce attirée par ce couple, ou null. */
 export const accordOf = (a, b) => Object.keys(ACCORDS).find((id) => { const [x, y] = ACCORDS[id]; return (a === x && b === y) || (a === y && b === x); }) || null;
 export const elName = (k) => (ELEMENTS[k] || FUSED[k]).name;
@@ -158,6 +161,9 @@ const RAW = {
   GLN: sp('Polarys', 'Il garde la nuit de six mois.'),
   RLN: sp('Sélénithe', 'Un morceau de lune, tombé vivant.'),
   BMSOGR: sp('Mélandrake', 'Le premier dragon portait les six essences. Elles se souviennent.'),
+  MSORLN: sp('Terradrake', 'Ni feu ni glace : tout ce qui pousse, coule et gronde.'),
+  BSGRLN: sp('Solsticiel', 'Une année entière passe quand il bat des ailes.'),
+  BMOGLN: sp('Firmament', 'Aucun sol ne l\'a jamais porté.'),
   BMSOGRLN: sp('Aurombre', 'Avant la première essence, il y avait lui.'),
 };
 
@@ -167,10 +173,24 @@ for (const [id, s] of Object.entries(RAW)) {
   SPECIES[id] = { ...s, id, els, tier: els.length > 3 ? 4 : els.length };
 }
 export const SPECIES_IDS = Object.keys(SPECIES);
-export const PRISM = 'BMSOGR', ORIGIN = 'BMSOGRLN'; // l'Aurombre, espèce secrète : le Mélandrake uni à l'Éclipse
+export const PRISM = 'BMSOGR', ORIGIN = 'BMSOGRLN'; // quatre prismes de six essences, puis l'Aurombre, espèce secrète qui les réunit toutes
 export const TIERS = ['', 'Pur', 'Alliage', 'Trinité', 'Légende'];
-export const TIER_POWER = [0, 1, 1.35, 1.8, 2.4];
-/** Une seule légende (Mélandrake ou Aurombre) par escouade et sur les perchoirs : elle mène les autres, elle ne les remplace pas. */
+export const TIER_POWER = [0, 1.3, 1.55, 1.8, 2.2];
+// À chaque rang son rôle, pour qu'aucun ne devienne inutile.
+export const GIFT_PUR = .15; // un pur renforce la vie et l'attaque des alliés qui portent son essence
+export const MASTER = 1.5; // un alliage maîtrise sa réaction
+/** Don d'une légende à toute l'escouade. */
+export const LEADS = {
+  BMSOGR: { react: .2, txt: 'les réactions de l\'escouade sont 20 % plus fortes' }, MSORLN: { hp: .12, txt: 'l\'escouade gagne 12 % de vie' }, BSGRLN: { dmg: .1, txt: 'l\'escouade gagne 10 % d\'attaque' },
+  BMOGLN: { gauge: .5, txt: 'la jauge de résonance se remplit 50 % plus vite' }, BMSOGRLN: { hp: .06, dmg: .06, react: .06, txt: 'l\'escouade gagne 6 % de vie, d\'attaque et de réaction' },
+};
+/** Ce que l'escouade apporte à l'un de ses dragons : { hp, dmg, react }. */
+export function boost(army, d) {
+  const b = { hp: 1, dmg: 1, react: 1 }, seen = new Set(), L = LEADS[army.find((x) => SPECIES[x.sp].tier === 4)?.sp];
+  for (const x of army) if (x.sp.length === 1 && x.sp !== d.sp && d.sp.includes(x.sp) && !seen.has(x.sp)) { seen.add(x.sp); if (SPECIES[d.sp].tier < 4) { b.hp += GIFT_PUR; b.dmg += GIFT_PUR; } }
+  for (const k in b) b[k] *= 1 + (L?.[k] || 0); return b;
+}
+/** Une seule légende (Mélandrake, autre prisme ou Aurombre) par escouade et sur les perchoirs : elle mène les autres, elle ne les remplace pas. */
 export const legend = (d) => SPECIES[d.sp].tier === 4;
 export const oneLegend = (l) => { let n = 0; return l.filter((d) => !legend(d) || !n++); };
 
