@@ -96,6 +96,8 @@ Object.assign(ACCORDS, { BMSOGR: ['BOR', 'MSG'], MSORLN: ['MLN', 'SOR'], BSGRLN:
 export const accordOf = (a, b) => Object.keys(ACCORDS).find((id) => { const [x, y] = ACCORDS[id]; return (a === x && b === y) || (a === y && b === x); }) || null;
 export const elName = (k) => (ELEMENTS[k] || FUSED[k]).name;
 
+/** Un dragon est bébé jusqu'au niveau 3, adulte à partir du niveau 4 : il peut alors avoir des petits. */
+export const ADULT = 4;
 const sp = (name, txt) => ({ name, txt });
 const RAW = {
   B: sp('Braisillon', 'La cendre se réchauffe là où il a dormi.'),
@@ -229,6 +231,13 @@ export const BUILDINGS = {
   perchoir: { name: 'Perchoir', txt: 'Défense : installe un dragon gardien, il se bat avec ses propres essences et réactions.', cost: 200, time: 12, hp: 700, max: [1, 2, 3, 4, 5, 7, 7, 8, 8, 9] },
   obelisque: { name: 'Obélisque', txt: 'Protège les bâtiments voisins : ils subissent moitié moins de dégâts tant qu\'il tient.', cost: 240, time: 14, hp: 420, max: [0, 1, 2, 3, 4, 5, 5, 6, 6, 7] },
   rempart: { name: 'Remparts', txt: 'Des murs hérissés de cornes, posés sur les bords des cases. Les assaillants doivent les contourner ou les abattre ; les essences de Roc y font double dégâts.', cost: 260, time: 14, hp: 600, max: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+};
+// Obstacles d'un terrain neuf. `el` : l'essence du dragon adulte qui aide, à moitié prix.
+export const OBSTACLES = {
+  ronce: { name: 'Ronces géantes', txt: 'Elles piquent, mais leurs baies sont pleines d\'essence.', cost: 40, time: 6, ess: 6, el: 'B', how: 'les brûle' },
+  souche: { name: 'Vieille souche', txt: 'Ses racines boivent les essences du sol depuis cent ans.', cost: 90, time: 12, ess: 10, el: 'S', how: 'la déracine' },
+  rocher: { name: 'Rochers moussus', txt: 'La pluie y a laissé des essences, bien cachées dessous.', cost: 220, time: 25, ess: 18, el: 'M', how: 'les emporte' },
+  geode: { name: 'Géode endormie', txt: 'Une relique dort à l\'intérieur, prise dans le cristal.', cost: 600, time: 60, ess: 30, el: 'R', how: 'la fend', relic: 1 },
 };
 export const GRID_R = 4;
 

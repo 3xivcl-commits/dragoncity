@@ -1,5 +1,5 @@
 // Boucle de jeu, gestes et passage entre le village et les combats.
-import { ELS, ELEMENTS, SPECIES } from './data.js';
+import { ELS, ELEMENTS, SPECIES, OBSTACLES } from './data.js';
 import { STAGES, RAIDS, TRIALS, EDGE, biomeOf } from './content.js';
 import * as G from './state.js';
 import { newDragon } from './fusion.js';
@@ -167,6 +167,7 @@ function tap(x, y) {
   const on = world.hit(S, x, y); if (!on) return ui.close();
   if (on.w) { sfx('tap'); return ui.open('wall'); }
   if (on.d) { sfx('tap'); const D = world.drakes.get(on.d); if (D) D.pop = 1; return ui.open('dragon', on.d); }
+  if (OBSTACLES[on.b.type]) { sfx('tap'); const H = world.houses.get(on.b.id); if (H) H.pop = 1; return ui.open('obstacle', on.b.id); }
   const hit = on.b; const H = world.houses.get(hit.id); if (H) H.pop = 1; if (hit.type === 'nid') world.glow(hit.id);
   sfx('tap');
   if (hit.type === 'couvoir' && S.eggs.some((e) => e.until <= Date.now())) return ui.open('fusion');
@@ -187,14 +188,14 @@ function frame(ts) {
     if (app.B.over) app.finish();
   } else world.home(app.S, dt, app);
   ui.live(ts / 1e3);
-  if (ts - sec > 1000) { sec = ts; for (const b of G.tick(app.S)) { ui.toast(b.type === 'rempart' ? `Remparts niveau ${b.lv} : ${G.segMax(app.S)} murs à disposer.` : b.type === 'coeur' && b.lv === 2 ? 'Nouveau dans Bâtir : les remparts.' : 'Travaux terminés.'); sfx('build'); if (ui.view) ui.draw(); } ui.second(); if (Math.floor(ts / 1e3) % 5 === 0) app.save(); if (net.token && !app.B && Math.floor(ts / 1e3) % 20 === 0) app.sync().catch(() => {}); }
+  if (ts - sec > 1000) { sec = ts; for (const b of G.tick(app.S)) { ui.toast(b.type === 'obstacle' ? ui.cleared(b) : b.type === 'rempart' ? `Remparts niveau ${b.lv} : ${G.segMax(app.S)} murs à disposer.` : b.type === 'coeur' && b.lv === 2 ? 'Nouveau dans Bâtir : les remparts.' : 'Travaux terminés.'); sfx('build'); if (ui.view) ui.draw(); } ui.second(); if (Math.floor(ts / 1e3) % 5 === 0) app.save(); if (net.token && !app.B && Math.floor(ts / 1e3) % 20 === 0) app.sync().catch(() => {}); }
 }
 addEventListener('visibilitychange', () => { release(); if (document.hidden && app.S) app.save(); });
 
 async function start(data) {
   const kept = G.load() || (data?.S?.v === 1 ? G.migrate(data.S) : null), S = app.S = kept || G.fresh();
   const mine = [...new Set(S.dragons.map((d) => artOf(d.sp)))];
-  await Promise.all([loaded([...new Set(app.S.buildings.map((b) => imageOf(b.type, b.lv, G.shown(app.S, b)))), ...(S.wall ? [`r_${S.wall.lv}`] : []), ...mine.flatMap((d) => viewsOf(d).map((v) => `d_${d}${v}`)), ...ELS.map((e) => `d_${e}d`)]), Promise.race([document.fonts?.load('20px "Lilita One"'), new Promise((r) => { setTimeout(r, 2500); })]).catch(() => {})]);
+  await Promise.all([loaded([...new Set(app.S.buildings.map((b) => imageOf(b.type, b.lv, G.shown(app.S, b)))), ...(S.wall ? [`r_${S.wall.lv}`] : []), ...new Set(S.obst.map((o) => `o_${o.type}`)), ...mine.flatMap((d) => viewsOf(d).map((v) => `d_${d}${v}`)), ...ELS.map((e) => `d_${e}d`)]), Promise.race([document.fonts?.load('20px "Lilita One"'), new Promise((r) => { setTimeout(r, 2500); })]).catch(() => {})]);
   document.getElementById('load')?.remove();
   const before = S.eclats, away = Date.now() - S.last; G.tick(S); setMute(S.mute); world.fit(); ui.hud();
   if (!S.fusions) ui.welcome(); else if (away > 6e4 && before >= 0) ui.toast('Bon retour ! Tes puits et tes nids ont travaillé.');

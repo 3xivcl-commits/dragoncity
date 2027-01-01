@@ -1,5 +1,5 @@
 // Pictogrammes, œufs, bannières et vignettes des bâtiments.
-import { ELEMENTS, SPECIES } from './data.js';
+import { ELEMENTS, SPECIES, OBSTACLES } from './data.js';
 import { pic } from './dragons.js';
 import { ALLURES } from './allures.js';
 
@@ -50,6 +50,7 @@ export const imageOf = (type, lv = 1, fill = 1) => `b_${type}${lookOf(lv)}${type
 export const lookOf = (lv = 1) => Math.max(1, Math.min(10, Math.floor(lv)));
 /** Vignette d'un bâtiment, posée sur (0, 0) et haute d'environ 70 unités. */
 export function drawBuilding(ctx, type, lv = 1, t = 0, fill = 1) {
+  if (OBSTACLES[type]) { const i = pic('o_' + type); if (!i) return; const w = i.naturalWidth, h = i.naturalHeight, k = Math.min(78 / h, 96 / w); ctx.drawImage(i, -w * k / 2, 15 - h * k, w * k, h * k); return; }
   if (type === 'rempart') { // un angle d'enceinte : deux pans de mur et trois piliers
     const i = pic('r_' + lookOf(lv)); if (!i) return; const u = 44, c = i.naturalWidth / 2;
     for (const [f, x, z] of [[3, -.866, -.25], [3, .866, -.25], [2, -.433, 0], [1, .433, 0], [3, 0, .25]]) ctx.drawImage(i, f % 2 * c, (f >> 1) * c, c, c, (x - .8) * u, -10 + (z * .674 - 1.15) * u, 1.6 * u, 1.6 * u); return;

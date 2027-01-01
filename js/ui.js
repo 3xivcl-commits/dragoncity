@@ -1,6 +1,6 @@
 // Interface : HUD, panneaux, HUD de combat, écrans de fusion et de révélation.
 import { STAGES, RAIDS, BIOMES, BIOME_IDS, biomeOf, biomeFactor, RELICS, RARITY, FEATS, THEMES, BANNERS, themeOpen, levelCap, maxRank, missionText, progress, rollMissions, TRIALS, GAMES, EVENTS, ruleOk, ruleBlock, ruleText, ruleEls, TRIAL_ORDER } from './content.js';
-import { ELS, ELEMENTS, SPECIES, SPECIES_IDS, REACTIONS, FUSED, elemsOf, elName, TRAITS, BUILDINGS, MAX_LV, TIERS, PREFS, PRISM, ORIGIN, ACCORDS, accordOf, legend, oneLegend, LEADS, GIFT_PUR, MASTER, RARE, raOf, key, reactionsOf } from './data.js';
+import { ADULT, OBSTACLES, ELS, ELEMENTS, SPECIES, SPECIES_IDS, REACTIONS, FUSED, elemsOf, elName, TRAITS, BUILDINGS, MAX_LV, TIERS, PREFS, PRISM, ORIGIN, ACCORDS, accordOf, legend, oneLegend, LEADS, GIFT_PUR, MASTER, RARE, raOf, key, reactionsOf } from './data.js';
 import * as G from './state.js';
 import { odds, rarity, maxAtk, stats, power, dailySpecies } from './fusion.js';
 import { drawDragon, dragonBox, growth } from './dragons.js';
@@ -82,7 +82,7 @@ export class UI {
   quest() {
     const q = G.claim(this.S);
     if (q) { this.toast(`${q.t} : +${n(q.e)} éclats`); this.app.sound('coin'); this.app.save(); return this.hud(); }
-    const go = G.QUESTS[this.S.quest].go; if (BUILDINGS[go]) { const b = this.S.buildings.find((x) => x.type === go); return this.open('building', b.id); } this.open(go);
+    const go = G.QUESTS[this.S.quest].go; if (go === 'obstacle') { const o = this.S.obst.find((x) => !x.until); return o ? this.open('obstacle', o.id) : this.hud(); } if (BUILDINGS[go]) { const b = this.S.buildings.find((x) => x.type === go); return this.open('building', b.id); } this.open(go);
   }
   mute() { this.S.mute = !this.S.mute; this.app.applyMute(); this.hud(); }
   collect() { this.app.collect(); }
@@ -189,7 +189,7 @@ export class UI {
 
   card(d, o = {}) {
     const rest = d.rest > Date.now();
-    return `<button class="card c${raOf(d)} ${o.on ? 'on' : ''} ${o.off || (o.rest && rest) ? 'off' : ''}" data-act="${o.act}:${o.id ?? d.id}" aria-pressed="${!!o.on}">${dr(d.sp, 88, 62, { pearl: d.pearl })}<em class="ra${raOf(d)}" title="${RARE[raOf(d)].name}">${'◆'.repeat(raOf(d))}${d.pearl ? '<b>✦</b>' : ''}</em><span>${SPECIES[d.sp].name}</span>${nick(d)}${pips(d.sp)}${o.many ? `<b class="x">×${o.many}</b>` : d.fav ? `<b class="fv">${I.lock}</b>` : ''}<small>${o.rest && rest ? `repos <span data-until="${d.rest}">${fmt(d.rest - Date.now())}</span>` : `niv. ${d.lv}, force ${power(d)}`}</small></button>`;
+    return `<button class="card c${raOf(d)} ${o.on ? 'on' : ''} ${o.off || (o.rest && rest) ? 'off' : ''}" data-act="${o.act}:${o.id ?? d.id}" aria-pressed="${!!o.on}">${dr(d.sp, 88, 62, { pearl: d.pearl })}<em class="ra${raOf(d)}" title="${RARE[raOf(d)].name}">${'◆'.repeat(raOf(d))}${d.pearl ? '<b>✦</b>' : ''}</em><span>${SPECIES[d.sp].name}</span>${nick(d)}${pips(d.sp)}${o.many ? `<b class="x">×${o.many}</b>` : d.fav ? `<b class="fv">${I.lock}</b>` : ''}<small>${o.rest && rest ? `repos <span data-until="${d.rest}">${fmt(d.rest - Date.now())}</span>` : o.rest && d.lv < ADULT ? `bébé, niv. ${d.lv} sur ${ADULT}` : `niv. ${d.lv}, force ${power(d)}`}</small></button>`;
   }
   sorted() { return [...this.S.dragons].sort((a, b) => power(b) - power(a)); }
   D(id) { return this.S.dragons.find((d) => d.id === +id); }
@@ -214,7 +214,8 @@ export class UI {
       if (U.length > 1) h += `<div><h3>Catalyseur ${ask('fusion')}</h3>${this.tip('cata', `Verse une essence pour attirer les espèces qui la portent : ${G.CAT_COST} par dose. Touche encore pour ajouter une dose.`)}</div><div class="cats">${[...U].map((e) => `<button class="${m.el === e ? 'on' : ''}" data-act="cat:${e}">${eic(e)}${ELEMENTS[e].name}${m.el === e ? ` ×${m.n}` : ''}</button>`).join('')}</div>`;
       if (S.pity) h += `<p class="muted">Instinct ${S.pity} : après ${S.pity} fusion${S.pity > 1 ? 's' : ''} sans découverte, l'inédit devient plus probable.</p>`;
       const why = G.fuseBlock(S, a, b) || (m.n && S.ess[m.el] < m.n * G.CAT_COST ? `Pas assez d'essence de ${ELEMENTS[m.el].name}.` : '');
-      f = `${why ? `<span class="why">${why}</span>` : ''}<button class="btn red big" data-act="fuse" ${why ? 'disabled' : ''}>Fusionner, ${G.fuseCost(a, b)} ${I.gem}</button>`;
+      const baby = [a, b].find((d) => d.lv < ADULT);
+      f = baby ? `<span class="why">${why}</span><button class="btn big" data-act="open:dragon:${baby.id}">Faire grandir ${SPECIES[baby.sp].name}</button>` : `${why ? `<span class="why">${why}</span>` : ''}<button class="btn red big" data-act="fuse" ${why ? 'disabled' : ''}>Fusionner, ${G.fuseCost(a, b)} ${I.gem}</button>`;
     } else h += `<p class="muted">Réunis deux dragons : leurs essences se combinent et leurs gènes se transmettent. Les parents ne disparaissent pas, ils se reposent. Mélange du jour, deux fois plus probable : <b>${S.found[daily] ? SPECIES[daily].name : 'espèce inconnue'}</b> ${raw(daily)}</p>`;
     h += `<h3>Tes dragons (${S.dragons.length + S.eggs.length} sur ${G.housing(S)} places)</h3>${this.picker((d) => ({ act: 'slot', on: d.id === m.a || d.id === m.b, rest: 1 }))}`;
     return { t: 'Le creuset', b: h, f };
@@ -258,7 +259,7 @@ export class UI {
   v_dragons() { return { t: 'Tes dragons', b: `<p class="muted">${this.S.dragons.length} dragons pour ${G.housing(this.S)} places. Chacun produit les essences qu'il porte.</p>${G.dupes(this.S, 1).length ? '<div><button class="btn alt" data-act="sortDups">Trier les doublons</button></div>' : ''}${this.picker(() => ({ act: 'open:dragon' }))}` }; }
   v_dragon(id) {
     const d = this.D(id); if (!d) return null; const s = SPECIES[d.sp], st = stats(d), c = G.feedCost(d), full = d.lv >= levelCap(d), rk = d.rk || 0, w = G.wakeCost(d), no = G.wakeBlock(this.S, d);
-    return { t: s.name, b: `<div class="hero">${dr(d.sp, 280, 200, { live: 1, lv: d.lv, pearl: d.pearl })}</div>${d.name ? `<p class="big">${nick(d)}</p>` : ''}<p>${s.txt}</p><div class="reacts">${elem(d.sp)}<span class="tag">${TIERS[s.tier]}</span><span class="tag">Niveau ${d.lv} sur ${levelCap(d)}</span>${rk ? `<span class="tag gold">Éveil ${rk}</span>` : ''}${rar(d)}${nac(d)}<span class="tag">Vie ${st.hp}</span><span class="tag">Attaque ${st.dmg}</span></div>
+    return { t: s.name, b: `<div class="hero">${dr(d.sp, 280, 200, { live: 1, lv: d.lv, pearl: d.pearl })}</div>${d.name ? `<p class="big">${nick(d)}</p>` : ''}<p>${s.txt}</p><div class="reacts">${elem(d.sp)}<span class="tag">${TIERS[s.tier]}</span><span class="tag">Niveau ${d.lv} sur ${levelCap(d)}</span>${d.lv < ADULT ? `<span class="tag">Bébé, adulte au niveau ${ADULT}</span>` : ''}${rk ? `<span class="tag gold">Éveil ${rk}</span>` : ''}${rar(d)}${nac(d)}<span class="tag">Vie ${st.hp}</span><span class="tag">Attaque ${st.dmg}</span></div>
       ${made(d.sp)}<h3>Surnom</h3><div class="duo"><input id="d-name" maxlength="14" autocomplete="off" placeholder="Donne-lui un surnom" aria-label="Surnom de ce dragon" value="${esc(d.name || '')}"><button class="btn" data-act="nick:${d.id}">Valider</button></div>
       <h3>Attaque maximale ${ask('rarete')}</h3><div class="rares">${[1, 2, 3].map((k) => `<div class="r${k} ${raOf(d) === k ? 'on' : 'off'}"><b>${'◆'.repeat(k)} ${RARE[k].name}</b><span class="num">${n(maxAtk(d, k))}</span></div>`).join('')}</div>${this.tip('atk', `Au dernier niveau, tous ses éveils faits et sans relique. Pour dépasser le plafond d'un dragon, il faut la même espèce en plus rare.`)}
       <p><b>${TRAITS[d.trait].name}</b> : ${TRAITS[d.trait].txt.toLowerCase()}. En raid, il vise ${PREFS[st.pref]}.</p><h3>Gènes ${ask('genes')}</h3>${genes(d)}
@@ -269,7 +270,7 @@ export class UI {
       f: `<button class="btn big" data-act="feed:${d.id}" ${full ? 'disabled' : ''}>${full ? (rk < maxRank(d) ? 'Niveau maximal : éveille-le' : 'Niveau maximal') : `<span>Nourrir : ${n(c.e)} ${I.gem} et ${c.s} de chaque ${s.tier < 4 ? raw(d.sp) : 'essence'}</span>`}</button>` };
   }
   nick(id) { const v = cleanNick($('#d-name')?.value); if (v === null) return this.no('14 caractères au plus : lettres, chiffres, espaces, tirets.'); const d = this.D(id); if (v) d.name = v; else delete d.name; this.app.save(); document.activeElement?.blur(); this.draw(); this.toast(v ? `Ton ${SPECIES[d.sp].name} s'appelle maintenant ${v}.` : 'Surnom retiré.'); }
-  feed(id) { const r = G.feed(this.S, this.D(id)); if (r.err) return this.no(r.err); this.app.sound('coin'); this.app.save(); this.draw(); this.hud(); }
+  feed(id) { const d = this.D(id), r = G.feed(this.S, d); if (r.err) return this.no(r.err); this.app.sound('coin'); if (d.lv === ADULT) { this.toast(`${d.name || SPECIES[d.sp].name} est adulte : il peut maintenant avoir des petits.`); this.app.sound('hatch'); } this.app.save(); this.draw(); this.hud(); }
   wake(id) {
     const d = this.D(id), t = G.twin(this.S, d);
     if (this.sure !== 'w' + id) { this.sure = 'w' + id; setTimeout(() => { this.sure = null; }, 4500); return this.toast(`Touche encore : ton autre ${SPECIES[d.sp].name}${t ? ` de niveau ${t.lv}` : ''} disparaîtra.`); }
@@ -353,6 +354,13 @@ export class UI {
     return { t: `${B.name}, niveau ${b.lv}`, b: `<div class="hero"><canvas class="dr" data-k="b" data-sp="${b.type}" data-lv="${b.lv}" data-id="${b.id}" data-w="240" data-h="190" data-live="1"></canvas></div><p>${B.txt}</p>${x}${this.looks(b.type, b.lv)}<div class="row"><button class="btn alt" data-act="move:${b.id}">Déplacer</button></div>`,
       f: this.works(b, why, `up:${b.id}`) };
   }
+  v_obstacle(id) {
+    const S = this.S, o = S.obst.find((x) => x.id === +id); if (!o) return null; const O = OBSTACLES[o.type], d = G.helper(S, o), why = G.clearBlock(S, o), known = this.known().includes(O.el);
+    return { t: O.name, b: `<div class="hero"><canvas class="dr" data-k="b" data-sp="${o.type}" data-w="240" data-h="190"></canvas></div><p>${O.txt}</p><div class="reacts"><span class="tag">+${O.ess} essences</span>${O.relic ? '<span class="tag gold">Une relique</span>' : ''}<span class="tag">Une case libre</span></div><p class="muted">${d ? `${d.name ? esc(d.name) : SPECIES[d.sp].name} ${O.how} : moitié prix.` : known ? `Un dragon adulte de ${ELEMENTS[O.el].name} t'aiderait, pour moitié prix.` : 'Un jour, un de tes dragons saura t\'aider.'} Tu recevras l'essence qui te manque le plus.</p>`,
+      f: o.until ? `<span>Travaux : <b data-until="${o.until}">${fmt(o.until - Date.now())}</b></span>` : `${why ? `<span class="why">${why}</span>` : ''}<button class="btn big" data-act="clear:${o.id}" ${why ? 'disabled' : ''}>Dégager : ${n(G.clearCost(S, o))} ${I.gem}, ${fmt(O.time * 1e3)}</button>` };
+  }
+  clear(id) { const r = G.clear(this.S, this.S.obst.find((x) => x.id === +id)); if (r.err) return this.no(r.err); this.app.sound('build'); this.app.save(); this.close(); this.hud(); }
+  cleared(r) { this.hud(); return `Case libre : +${r.n} ${ELEMENTS[r.el].name}${r.relic ? ` et une relique, ${RELICS[r.relic.k].name}` : ''}.`; }
   up(id) { const r = G.upgrade(this.S, this.S.buildings.find((b) => b.id === +id)); if (r.err) return this.no(r.err); this.app.sound('build'); this.app.save(); this.close(); this.hud(); }
   guard(bid, id) { const b = this.S.buildings.find((x) => x.id === +bid); const r = G.setGuard(this.S, b, b.guard === +id ? null : +id); if (r.err) return this.no(r.err); this.app.save(); this.draw(); this.hud(); }
 
@@ -544,7 +552,7 @@ export class UI {
   toFusion() { $('#overlay').hidden = true; this.open('fusion'); }
   welcome() {
     const o = $('#overlay'); o.hidden = false; this.skippable = true;
-    o.innerHTML = `<div class="in">${dr(PRISM, Math.min(400, innerWidth - 40), 270, { live: 1 })}<h2 style="font-size:52px">Mélandrake</h2><p>Six essences dorment dans la caldeira. Mélange tes dragons pour créer ${SPECIES_IDS.length} espèces, bâtis ton refuge, puis utilise les mêmes mélanges au combat.</p><button class="btn big" data-act="begin">Allumer le creuset</button></div>`; this.paint(o);
+    o.innerHTML = `<div class="in">${dr(PRISM, Math.min(400, innerWidth - 40), 270, { live: 1 })}<h2 style="font-size:52px">Mélandrake</h2><p>Six essences dorment dans la caldeira. Mélange tes dragons pour créer ${SPECIES_IDS.length} espèces, bâtis ton refuge, puis utilise les mêmes mélanges au combat. Tes deux premiers dragons sont presque adultes : un bon repas chacun, et ils pourront avoir un petit.</p><button class="btn big" data-act="begin">Allumer le creuset</button></div>`; this.paint(o);
   }
   begin() { const [a, b] = this.S.dragons; $('#overlay').hidden = true; this.mix = { a: a.id, b: b.id, el: null, n: 0 }; this.open('fusion'); }
 }

@@ -69,7 +69,7 @@ export class World {
   edgeAt(sx, sy, max = .45, only = null) { const p = this.toWorld(sx, sy); let best = null, bd = max; for (const o of EDGES) { if (only && !only.has(o.k)) continue; const d = gap(o, p); if (d < bd) { bd = d; best = o.e; } } return best; }
   /** Ce que le doigt touche au village : un bâtiment d'abord, sinon un dragon. */
   hit(S, sx, sy) {
-    for (const b of [...S.buildings].sort((a, c) => c.r - a.r)) {
+    for (const b of [...S.buildings, ...S.obst].sort((a, c) => c.r - a.r)) {
       const p = hexPos(b.q, b.r), u = this.unit(p.x, p.y), [w, mid] = FIT[b.type], [x, y] = this.toScreen(p.x, p.y), lowY = y + Math.min(mid * w, .62) * u, k = b.type === 'nid' ? .6 : 1;
       if (Math.abs(sx - x) < Math.max(22, w * .46 * u) && sy < lowY && sy > y - Math.max(22, topOf(b.type, b.lv) * u * k)) return { b };
     }
@@ -97,8 +97,8 @@ export class World {
     return out;
   }
   #camp(S) { // recalculé seulement quand la base change
-    const sig = S.buildings.map((b) => `${b.id}${b.type}${b.q},${b.r}`).join('|'); if (sig === this.sig && this.homes.size) return; this.sig = sig; this.homes.clear();
-    const taken = new Set(S.buildings.map((b) => b.q + ',' + b.r)), N = S.buildings.filter((b) => b.type === 'nid'); for (const b of N) this.homes.set(b.id, this.#spots(b, taken)); for (const D of this.drakes.values()) { D.spot = null; D.to = null; }
+    const sig = [...S.buildings, ...S.obst].map((b) => `${b.id}${b.type}${b.q},${b.r}`).join('|'); if (sig === this.sig && this.homes.size) return; this.sig = sig; this.homes.clear();
+    const taken = new Set([...S.buildings, ...S.obst].map((b) => b.q + ',' + b.r)), N = S.buildings.filter((b) => b.type === 'nid'); for (const b of N) this.homes.set(b.id, this.#spots(b, taken)); for (const D of this.drakes.values()) { D.spot = null; D.to = null; }
   }
   #roam(D, spots, dt) {
     if (!spots.includes(D.spot)) { const s = spots.filter((x) => !x.by || !this.drakes.has(x.by)); D.spot = s[Math.random() * s.length | 0] || spots[0]; D.spot.by = D.id; if (D.fresh) { D.x = D.spot.x; D.z = D.spot.z; D.y = D.spot.y; D.cap = Math.PI * (.25 + .25 * (Math.random() * 3 | 0)); D.fresh = false; D.wait = 1 + Math.random() * 6; } else this.#go(D, D.spot); }
@@ -125,19 +125,20 @@ export class World {
     this.#camp(S);
     if (this.lit && (this.lit.t -= dt) <= 0) this.lit = null; const zone = this.lit && this.homes.get(this.lit.id), lb = zone && S.buildings.find((b) => b.id === this.lit.id);
     for (const { q, r } of allHexes()) {
-      const m = this.marks.get(q + ',' + r), b = pick && S.buildings.find((o) => o.q === q && o.r === r), on = zone && ((lb?.q === q && lb.r === r) || zone.some((s) => s.q === q && s.r === r)); m.visible = !!(pick || on);
+      const m = this.marks.get(q + ',' + r), b = pick && [...S.buildings, ...S.obst].find((o) => o.q === q && o.r === r), on = zone && ((lb?.q === q && lb.r === r) || zone.some((s) => s.q === q && s.r === r)); m.visible = !!(pick || on);
       if (pick) { m.material.color.set(b ? (b.id === pick.id ? '#ffd23a' : '#e8402a') : '#d8ff7a'); m.material.opacity = b ? .6 : .42 + .1 * Math.sin(this.t * 4); } else if (on) { m.material.color.set('#ffb13a'); m.material.opacity = Math.min(1, this.lit.t) * (.4 + .12 * Math.sin(this.t * 5)); }
     }
     for (const b of S.buildings) {
       const p = hexPos(b.q, b.r), H = this.#house(b.id, b.type, p.x, p.y, b.type === 'coeur' ? `${S.skin.c} ${S.skin.e} ${S.skin.f}` : ''); H.state(b.lv, shown(S, b)); seen.add(b.id); H.draw(this.cam, dt, this.t, { alpha: b.until ? .62 : 1, light: L });
       const g = b.guard && S.dragons.find((d) => d.id === b.guard); if (g) { this.#guard(H, b.id, g, dt, {}); seen.add('g' + b.id); }
     }
+    for (const o of S.obst) { const p = hexPos(o.q, o.r), H = this.#house(o.id, o.type, p.x, p.y, ''); seen.add(o.id); H.draw(this.cam, dt, this.t, { alpha: o.until ? .62 : 1, light: L, shake: o.until && !calm ? Math.sin(this.t * 40) * .015 : 0 }); }
     this.#prune(this.houses, seen);
     let room = 20; for (const N of nests(S)) { const spots = this.homes.get(N.b.id); for (const d of N.list.filter((x) => !x.away).slice(-Math.min(6, spots.length - 1))) { if (room-- <= 0) break; const D = this.#drake(d.id, d.sp, .86); D.id = d.id; D.level(d.lv); D.rare(d.ra); D.shine(d.pearl); seen.add(d.id); D.draw(this.cam, dt, this.t, { ...this.#roam(D, spots, dt), light: L }); } }
     const W = S.wall?.seg || []; if (this.wallOf !== W.join('|')) { this.wallOf = W.join('|'); this.wallSet = new Set(W.map(String)); this.wallL = W.map((e) => EDGE.get(e.join())); } this.walls.draw(this.wallL, S.wall?.lv || 1, L);
     this.#prune(this.drakes, seen); this.#render(); if (murs) this.#edges();
     // Travaux et bulles d'état
-    for (const b of S.buildings) {
+    for (const b of [...S.buildings, ...S.obst]) {
       const p = hexPos(b.q, b.r), z = this.unit(p.x, p.y), [x, y0] = this.toScreen(p.x, p.y), y = y0 - (b.type === 'nid' ? .95 : topOf(b.type, b.lv)) * z;
       if (b.until) { this.#bar(x, y - 12, Math.max(54, z * .9), 1 - (b.until - now) / b.total, '#ffc93a'); this.label(fmt(b.until - now), x, y - 18, '#fff', 14); continue; }
       let el = null, col = '#ffc02e'; if (b.type === 'puits' && b.pend >= 20) el = 'gem'; else if (b.type === 'nid') { const m = Object.entries(S.pend).sort((q, v) => v[1] - q[1])[0]; if (m[1] >= 4) { el = m[0]; col = ELEMENTS[el].c; } } else if (b.type === 'couvoir' && S.eggs.some((e) => e.until <= now)) { el = '!'; col = '#e8402a'; }

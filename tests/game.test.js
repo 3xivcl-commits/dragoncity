@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, ACCORDS, accordOf, oneLegend, BUILDINGS, enclose, hexDist, wallMax, okEdge, edgeOf } from '../js/data.js';
+import { inGrid, SPECIES, SPECIES_IDS, REACTIONS, ELS, PRISM, rngFrom, reactionsOf, ACCORDS, accordOf, oneLegend, BUILDINGS, enclose, hexDist, wallMax, okEdge, edgeOf } from '../js/data.js';
 import { odds, rarity, maxAtk, power, breed, newDragon, union, stats } from '../js/fusion.js';
 import * as G from '../js/state.js';
 import { Battle, enemyBase, incursion, GAUGE, raidSetup, resim, relicDrop, trialSetup } from '../js/battle.js';
@@ -53,7 +53,7 @@ test('une seule légende par escouade et de garde', () => {
   assert.ok(!G.setGuard(s, t, a.id).err); assert.ok(G.setGuard(s, u, b.id).err); assert.equal(u.guard, undefined); assert.ok(!G.setGuard(s, t, b.id).err);
 });
 test('grimoire : accord payé une fois, paliers dans l\'ordre', () => {
-  const s = G.fresh(T0); s.eclats = 5000; s.buildings.find((b) => b.type === 'nid').lv = 5; s.fusions = 1; const [x, y] = ACCORDS.BMS, a = G.addDragon(s, mk(x)).d, b = G.addDragon(s, mk(y)).d;
+  const s = G.fresh(T0); s.eclats = 5000; s.buildings.find((b) => b.type === 'nid').lv = 5; s.fusions = 1; const [x, y] = ACCORDS.BMS, a = G.addDragon(s, mk(x, 4)).d, b = G.addDragon(s, mk(y, 4)).d;
   assert.equal(G.fuse(s, a, b, null, 0, T0).tuned, 'BMS'); s.eggs.length = 0; assert.equal(G.fuse(s, a, b, null, 0, T0 + 1e9).tuned, null);
   assert.ok(G.claimPage(s).err); for (const i of SPECIES_IDS) s.found[i] = 1; for (const P of G.PAGES) { const r = G.claimPage(s); assert.equal(r.P, P); } assert.ok(G.claimPage(s).err); assert.equal(s.eggs.filter((e) => e.d.pearl).length, 1);
 });
@@ -68,6 +68,7 @@ test('gènes bornés', () => {
 
 test('fusion, incubation, éclosion', () => {
   const r = rngFrom(1), s = G.fresh(T0, r), [a, b] = s.dragons;
+  assert.match(G.fuse(s, a, b, 'B', 1, T0, r).err, /bébé/); for (const d of [a, b]) assert.ok(!G.feed(s, d).err); assert.equal(G.QUESTS[0].p(s)[0], 2); s.eclats = 500; s.ess.B = s.ess.M = 15; // un repas chacun suffit
   const { egg } = G.fuse(s, a, b, 'B', 1, T0, r);
   assert.ok(egg); assert.equal(egg.d.sp, 'BM', 'première fusion garantie'); assert.equal(s.ess.B, 9); assert.equal(s.eclats, 440);
   assert.ok(G.fuse(s, a, b, null, 0, T0, r).err);
@@ -82,6 +83,14 @@ test('production hors ligne plafonnée, récolte sans perte', () => {
   assert.equal(s.eclats, G.capE(s)); assert.equal(w.pend, before - 10);
 });
 
+test('terrain neuf : obstacles à dégager, ancienne partie épargnée', () => {
+  const s = G.fresh(T0), cells = [...s.buildings, ...s.obst].map((o) => `${o.q},${o.r}`); assert.equal(new Set(cells).size, cells.length); assert.ok(s.obst.every((o) => inGrid(o.q, o.r)) && s.obst.length === 24);
+  const o = s.obst.find((x) => x.type === 'ronce'), w = s.buildings.find((b) => b.type === 'puits'); s.eclats = 1000; assert.ok(G.build(s, 'nid', o.q, o.r, T0).err && G.move(s, w, o.q, o.r).err);
+  assert.equal(G.clearCost(s, o), 40); s.dragons[0].lv = 4; assert.equal(G.clearCost(s, o), 20, 'un adulte de Braise aide');
+  s.ess.M = 0; assert.ok(!G.clear(s, o, T0).err); assert.equal(G.busy(s), 1); assert.equal(s.eclats, 980); const [d] = G.tick(s, o.until); assert.equal(d.el, 'M'); assert.equal(s.ess.M, 6); assert.equal(s.obst.length, 23); assert.ok(!G.build(s, 'nid', o.q, o.r, T0).err);
+  const g = s.obst.find((x) => x.type === 'geode'); G.clear(s, g, s.last); G.tick(s, g.until); assert.equal(s.relics.length, 1);
+  const old = JSON.parse(JSON.stringify(G.fresh(T0))); delete old.obst; delete old.qv; old.quest = 5; const m = G.migrate(old); assert.equal(m.quest, 6); assert.deepEqual(m.obst, []); assert.equal(G.migrate(m).quest, 6); assert.ok(G.QUESTS[5].p(m)[0] >= 3);
+});
 test('construction et amélioration', () => {
   const s = G.fresh(T0); s.eclats = 1e5;
   const { b } = G.build(s, 'nid', 3, 0, T0); assert.equal(G.housing(s), 6);

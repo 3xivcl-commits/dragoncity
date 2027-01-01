@@ -18,7 +18,9 @@ function texOf(sp, v, pearl) {
 
 // ---------- Bâtiments ----------
 // Largeur, hauteur du centre de l'emprise au sol dans l'image (en largeurs), proportions : ce centre tombe au milieu de la case.
-export const FIT = { ruine: [1.7, .455, 1] }; for (const t in ALLURES) FIT[t] = ALLURES[t].fit;
+// image fixe : ruine et obstacles
+const STILL = { ruine: 'ruine', ronce: 'o_ronce', souche: 'o_souche', rocher: 'o_rocher', geode: 'o_geode' };
+export const FIT = { ruine: [1.7, .455, 1], ronce: [1.327, .276, .804], souche: [1.416, .327, .739], rocher: [1.645, .285, .726], geode: [1.489, .269, .846] }; for (const t in ALLURES) FIT[t] = ALLURES[t].fit;
 /** Hauteur visible d'un bâtiment au-dessus de sa case, selon son allure. */
 export const topOf = (type, lv) => { const [w, mid, ra] = FIT[type]; return (ra * (ALLURES[type]?.top[lookOf(lv) - 1] ?? 1) - mid) * w; };
 // Vie des bâtiments : une petite recette par type, appliquée à l'image (tissu, remous, lueur).
@@ -37,6 +39,7 @@ const FX={
  obelisque:P0+'p.y-=smoothstep(uA.y,uA.y+.03,p.y)*(.012*sin(t*2.)-.004);'+lire+lueur(CYAN,'vec3(.1,.4,.4)','2.')+fin,
  nid:P0+lire+'float m=smoothstep(.12,.0,length((p-uA.xy)*vec2(1.,1.2)));o.rgb+=o.a*m*vec3(.5,.2,.02)*(.6+.4*sin(t*7.+sin(t*11.)));'+fin,
  ruine:P0+lire+lueur(ORANGE,'vec3(.3,.1,.0)','2.')+fin,
+ ronce:P0+'p.x+=sin(p.y*5.+t*1.6)*.008*p.y;'+lire+fin,souche:P0+lire+fin,rocher:P0+lire+fin,geode:P0+lire+lueur(CYAN,'vec3(.1,.3,.35)','1.6')+fin,
 };
 
 const quad = new THREE.PlaneGeometry(1, 1); quad.translate(0, .5, 0);
@@ -50,11 +53,11 @@ const blob = () => { const m = new THREE.Mesh(blobG, mat({ map: blobT })); m.ren
 export class House {
   constructor(scene, type, x, z, phase, flag) {
     Object.assign(this, { scene, type, x, z, pop: 0, lv: 1, parts: [], flag: null, cloth: type === 'perchoir' ? PENNANT : flag, look: '', tier: 0, uA: { value: new THREE.Vector4() } }); const [w, mid] = FIT[type]; this.w = w; this.mid = mid;
-    const M = mat({ map: type === 'ruine' ? texture('ruine') : null });
+    const M = mat({ map: STILL[type] ? texture(STILL[type]) : null });
     M.onBeforeCompile = (h) => { h.uniforms.uT = clock; h.uniforms.uP = { value: phase }; h.uniforms.uA = this.uA; h.fragmentShader = 'uniform float uT,uP;uniform vec4 uA;\n' + h.fragmentShader.replace('#include <map_fragment>', FX[type]); };
     M.customProgramCacheKey = () => type;
     this.m = new THREE.Mesh(quad, M); this.sh = blob(); this.sh.position.set(x + .06, .13, z + .05); this.sh.scale.setScalar(type === 'nid' ? 2.2 : w * 1.1);
-    scene.add(this.m, this.sh); if (type === 'ruine') this.#life(); else this.m.visible = this.sh.visible = false;
+    scene.add(this.m, this.sh); if (STILL[type]) this.#life(); else this.m.visible = this.sh.visible = false;
   }
   /** Niveau et contenu : l'image suit dès qu'elle est chargée, avec un petit rebond quand elle change. */
   state(lv, fill) {
@@ -78,7 +81,7 @@ export class House {
   /** Position dans le monde d'un point de l'image (u, v entre 0 et 1, depuis le bas). */
   at(u, v) { const [w, mid, ra] = FIT[this.type], s = (v * ra - mid) * w; return [this.x + (u - .5) * w, s * cosP + .02, this.z - s * sinP]; }
   draw(cam, dt, t, { shake = 0, flash = 0, alpha = 1, light }) {
-    const [w, mid, ra] = FIT[this.type], b = this.pop > 0 ? Math.sin(this.pop * Math.PI * 3) * this.pop * .1 : 0, k = this.type === 'nid' || this.type === 'ruine' ? 1 : .93 + this.lv * .012, m = this.m;
+    const [w, mid, ra] = FIT[this.type], b = this.pop > 0 ? Math.sin(this.pop * Math.PI * 3) * this.pop * .1 : 0, k = this.type === 'nid' || STILL[this.type] ? 1 : .93 + this.lv * .012, m = this.m;
     this.pop = Math.max(0, this.pop - dt * 2.4); m.scale.set(w * k * (1 - b), w * ra * k * (1 + b), 1);
     m.position.set(this.x + shake, -mid * w * k * cosP, this.z + mid * w * k * sinP); m.quaternion.copy(cam.quaternion);
     m.renderOrder = this.type === 'nid' ? 4 : 10 + this.z; m.material.opacity = alpha; m.material.color.set(light); if (flash > 0) m.material.color.lerp(RED, flash * .55);
@@ -133,11 +136,12 @@ const RECIPES = { // [opaque, nombre, point d'ancrage, réglages]
   obelisque: [[0, 12, 'pied', () => ({ k: 3, up: 1.25, w: .02, life: 3.4, s: .07, c: any(['#6af6ff', '#b8ffff']) })], [0, 2, 'halo', () => ({ k: 6, life: 2.6, up: 0, w: 0, s: .75, c: '#22c8d8' })]],
   perchoir: [[0, 2, 'eclat', () => ({ k: 1, w: .04, life: 3, s: .24, c: '#ffe9a0' })]],
   nid: [[0, 16, 'feu', () => ({ k: 8, up: .52, w: .09, life: .95 + Math.random() * .4, s: .36, c: any(['#ffd23a', '#ffb02a', '#ffe67a']) })], [0, 2, 'feu', () => ({ k: 6, up: 0, w: .02, life: 1, s: 1.5, c: '#c85a10' })], [0, 8, 'feu', () => ({ up: 1.1, w: .12, life: 2.4, s: .05, c: '#ffb84a' })], [1, 4, 'feu', () => ({ k: 2, up: 1.5, w: .06, life: 4.4, s: .4, c: '#8a7a78' })]],
+  geode: [[0, 3, '', () => ({ k: 1, w: .4, life: 2.6, s: .24, c: '#c8f6ff' })]],
   ruine: [[0, 6, '', () => ({ up: .8, w: .35, life: 2.2, s: .06, c: '#ff8a2a' })], [1, 8, '', () => ({ k: 2, up: 1.7, w: .28, life: 3.8, s: .62, c: '#3c343a' })]],
 };
 function emitters(H) {
   const lot = [[], [], []], c = new THREE.Color();
-  for (const [b, n, name, f] of RECIPES[H.type]) for (const [u, v] of H.pts(name)) { const p = H.at(u, v); for (let i = 0; i < n; i++) { const o = { k: 0, ...f() }; c.set(o.c); lot[o.plein ? 2 : b].push([[p[0] + (Math.random() - .5) * 2 * o.w, p[1], p[2] + (Math.random() - .5) * 1.4 * o.w], [o.k, o.up || 0, o.life, o.s], [c.r, c.g, c.b, Math.random()]]); } }
+  for (const [b, n, name, f] of RECIPES[H.type] || []) for (const [u, v] of H.pts(name)) { const p = H.at(u, v); for (let i = 0; i < n; i++) { const o = { k: 0, ...f() }; c.set(o.c); lot[o.plein ? 2 : b].push([[p[0] + (Math.random() - .5) * 2 * o.w, p[1], p[2] + (Math.random() - .5) * 1.4 * o.w], [o.k, o.up || 0, o.life, o.s], [c.r, c.g, c.b, Math.random()]]); } }
   return lot.map((l, b) => { if (!l.length) return null; const m = cloud(l, b === 1, 10 + H.z + (b === 1 ? .06 : .07)); m.userData.plein = b === 2; return m; }).filter(Boolean);
 }
 function cloud(l, solid, order) {
