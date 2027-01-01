@@ -1,7 +1,7 @@
 // Rendu du monde : l'île en relief et les personnages peints dessous, les effets et les étiquettes dessinés par-dessus.
 import * as THREE from './three.module.js';
 import { raOf, allHexes, hexPos, hexDist, REACTIONS, ELEMENTS, SIDES, okEdge, edgeLine } from './data.js';
-import { nests, fillOf, shown } from './state.js';
+import { nests, fillOf, shown, toClaim } from './state.js';
 import { drawBanner, icon, mix } from './art.js';
 import { DECOR } from './themes.js';
 import { makeSea } from './sea.js';
@@ -12,7 +12,7 @@ export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v)), low = (h) => (hexDist(h, { q: 0, r: 0 }) > 3 ? -.12 : 0);
 
 // Lieux posés sur la plage : image, panneau ouvert, place sur un écran haut puis sur un écran large, flottement [hauteur, ampleur, vitesse]
-export const PLACES = [['antre', 'dragons', [-2.9, -8.3], [-8.7, -2.4], [-.24, 0, 0]], ['livre', 'grimoire', [2.9, -8.1], [8.8, -2.6], [.35, .14, 1.5]], ['chantier', 'build', [-2.2, 8.5], [-8.5, 3.7], [-.24, 0, 0]], ['drakkar', 'raid', [2.2, 9.3], [9.4, 4.5], [-.4, .035, 1.3]]];
+export const PLACES = [['antre', 'dragons', [-3.9, -8], [-8.7, -2.6], [-.24, 0, 0]], ['etendard', 'skin', [-1.25, -8.3], [6.6, -5.9], [-.22, 0, 0]], ['coffret', 'relics', [1.15, -8.3], [8.9, 1], [-.24, 0, 0]], ['livre', 'grimoire', [3.9, -7.9], [8.9, -2.6], [.35, .14, 1.5]], ['chantier', 'build', [-2.5, 8.5], [-8.3, 4.2], [-.24, 0, 0]], ['tableau', 'goals', [-.1, 8.3], [-9.2, .9], [-.24, 0, 0]], ['drakkar', 'raid', [2.3, 9.2], [9.3, 4.7], [-.4, .035, 1.3]]];
 
 const EDGES = allHexes(5).flatMap(({ q, r }) => SIDES.map((_, s) => [q, r, s])).filter(okEdge).map((e) => ({ e, k: e.join(), s: e[2], ...edgeLine(e) }));
 const EDGE = new Map(EDGES.map((o) => [o.k, o]));
@@ -137,11 +137,12 @@ export class World {
       const g = b.guard && S.dragons.find((d) => d.id === b.guard); if (g) { this.#guard(H, b.id, g, dt, {}); seen.add('g' + b.id); }
     }
     for (const o of S.obst) { const p = hexPos(o.q, o.r), H = this.#house(o.id, o.type, p.x, p.y, ''); seen.add(o.id); H.draw(this.cam, dt, this.t, { alpha: o.until ? .62 : 1, light: L, shake: o.until && !calm ? Math.sin(this.t * 40) * .015 : 0 }); }
-    const free = !pick && !murs; for (const [t, , a, b, [h, amp, v]] of PLACES) { const [x, z] = this.W < this.H ? a : b, H = this.#house(t, t, x, z, ''), s = calm ? 0 : Math.sin(this.t * v + x); seen.add(t); H.sh.position.y = -.16; H.draw(this.cam, dt, this.t, { light: L, lift: h + s * amp, alpha: free ? 1 : .45 }); }
+    const free = !pick && !murs; for (const [t, , a, b, [h, amp, v]] of PLACES) { const [x, z] = this.W < this.H ? a : b, H = this.#house(t, t, x, z, t === 'etendard' ? `${S.skin.c} ${S.skin.e} ${S.skin.f}` : ''), s = calm ? 0 : Math.sin(this.t * v + x); seen.add(t); H.sh.position.y = -.16; H.draw(this.cam, dt, this.t, { light: L, lift: h + s * amp, alpha: free ? 1 : .45 }); }
     this.#prune(this.houses, seen);
     let room = 20; for (const N of nests(S)) { const spots = this.homes.get(N.b.id); for (const d of N.list.filter((x) => !x.away).slice(-Math.min(6, spots.length - 1))) { if (room-- <= 0) break; const D = this.#drake(d.id, d.sp, .86); D.id = d.id; D.level(d.lv); D.rare(d.ra); D.shine(d.pearl); seen.add(d.id); D.draw(this.cam, dt, this.t, { ...this.#roam(D, spots, dt), light: L }); } }
     const W = S.wall?.seg || []; if (this.wallOf !== W.join('|')) { this.wallOf = W.join('|'); this.wallSet = new Set(W.map(String)); this.wallL = W.map((e) => EDGE.get(e.join())); } this.walls.draw(this.wallL, S.wall?.lv || 1, L);
     this.#prune(this.drakes, seen); this.#render(); if (murs) this.#edges();
+    if (!(this.t < this.dueAt)) { this.dueAt = this.t + 1; this.due = toClaim(S); } const due = free && this.due; if (due) { const [, , a, b] = PLACES.find((o) => o[0] === 'tableau'), [X, Z] = this.W < this.H ? a : b, u = this.unit(X, Z), [x, y] = this.toScreen(X, Z), yy = y - 1.25 * u - (calm ? 0 : Math.abs(Math.sin(this.t * 3)) * 4); ctx.fillStyle = '#e8402a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x + .62 * u, yy, 13, 0, TAU); ctx.fill(); ctx.stroke(); this.label(String(due), x + .62 * u, yy + 6, '#fff', 16); }
     // Travaux et bulles d'état
     for (const b of [...S.buildings, ...S.obst]) {
       const p = hexPos(b.q, b.r), z = this.unit(p.x, p.y), [x, y0] = this.toScreen(p.x, p.y), y = y0 - (b.type === 'nid' ? .95 : topOf(b.type, b.lv)) * z;

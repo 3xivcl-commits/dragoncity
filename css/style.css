@@ -85,7 +85,7 @@ canvas.dr{display:block;margin:auto;max-width:100%}
 #overlay{background:radial-gradient(circle at 50% 38%,rgba(110,214,214,.97),rgba(22,92,106,.98) 72%)}
 body,button,input,textarea,.chipbar{font-variant-numeric:lining-nums tabular-nums}.stage .no,.quest small,.card small{font-variant-numeric:lining-nums}
 
-.tools{display:flex;gap:6px;margin-left:auto}.tools .btn{margin-right:auto}.tools .sq{margin:0;position:relative;border:2px solid #4c280e;box-shadow:0 3px 0 #4c280e,inset 0 2px 0 rgba(255,255,255,.3)}.tools svg.i{width:22px;height:22px}.tag.gold{background:var(--sun);color:#3a2208}
+.tools{display:flex;gap:6px;margin-left:auto}.tools .sq{margin:0;position:relative;border:2px solid #4c280e;box-shadow:0 3px 0 #4c280e,inset 0 2px 0 rgba(255,255,255,.3)}.tools svg.i{width:22px;height:22px}.tag.gold{background:var(--sun);color:#3a2208}
 .stage.goal,.stage.relic:not(:has(.btn)){grid-template-columns:minmax(0,1fr) auto}.stage.relic,.stage.relic:not(:has(.btn)){grid-template-columns:44px minmax(0,1fr) auto}.stage .bar{display:block;height:6px;background:#d2b27c;border-radius:5px;margin-top:6px}.stage .bar i{display:block;height:100%;background:linear-gradient(90deg,#8fd043,#5cb020);border-radius:5px}
 .stage.boss{border-color:#d8451c;background:linear-gradient(90deg,#ffc09a,var(--tint))}
 .relic .no{color:#8d8378}.relic.r2 .no{color:#1f8fc8}.relic.r3 .no{color:#8a4fe0}.relic.r4 .no{color:#e08a00}.relic .no svg.i{width:28px;height:28px}

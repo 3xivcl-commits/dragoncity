@@ -19,8 +19,8 @@ function texOf(sp, v, pearl) {
 // ---------- Bâtiments ----------
 // Largeur, hauteur du centre de l'emprise au sol dans l'image (en largeurs), proportions : ce centre tombe au milieu de la case.
 // image fixe : ruine et obstacles
-const STILL = { ruine: 'ruine', ronce: 'o_ronce', souche: 'o_souche', rocher: 'o_rocher', geode: 'o_geode', livre: 'l_livre', drakkar: 'l_drakkar', antre: 'l_antre', chantier: 'l_chantier' };
-export const FIT = { ruine: [1.7, .455, 1], ronce: [1.327, .276, .804], souche: [1.416, .327, .739], rocher: [1.645, .285, .726], geode: [1.489, .269, .846], livre: [2.952, .089, .62], drakkar: [3.3, .081, .609], antre: [2.95, .242, .872], chantier: [2.6, .197, 1.049] }; for (const t in ALLURES) FIT[t] = ALLURES[t].fit;
+const STILL = { ruine: 'ruine', ronce: 'o_ronce', souche: 'o_souche', rocher: 'o_rocher', geode: 'o_geode', livre: 'l_livre', drakkar: 'l_drakkar', antre: 'l_antre', chantier: 'l_chantier', tableau: 'l_tableau', coffret: 'l_coffret', etendard: 'l_etendard' };
+export const FIT = { ruine: [1.7, .455, 1], ronce: [1.327, .276, .804], souche: [1.416, .327, .739], rocher: [1.645, .285, .726], geode: [1.489, .269, .846], livre: [2.952, .089, .62], drakkar: [3, .081, .609], antre: [2.95, .242, .872], chantier: [2.4, .197, 1.049], tableau: [1.95, .078, .782], coffret: [1.85, .24, 1.02], etendard: [1.1, .284, 1.857] }; for (const t in ALLURES) FIT[t] = ALLURES[t].fit;
 /** Hauteur visible d'un bâtiment au-dessus de sa case, selon son allure. */
 export const topOf = (type, lv) => { const [w, mid, ra] = FIT[type]; return (ra * (ALLURES[type]?.top[lookOf(lv) - 1] ?? 1) - mid) * w; };
 // Vie des bâtiments : une petite recette par type, appliquée à l'image (tissu, remous, lueur).
@@ -39,7 +39,7 @@ const FX={
  obelisque:P0+'p.y-=smoothstep(uA.y,uA.y+.03,p.y)*(.012*sin(t*2.)-.004);'+lire+lueur(CYAN,'vec3(.1,.4,.4)','2.')+fin,
  nid:P0+lire+'float m=smoothstep(.12,.0,length((p-uA.xy)*vec2(1.,1.2)));o.rgb+=o.a*m*vec3(.5,.2,.02)*(.6+.4*sin(t*7.+sin(t*11.)));'+fin,
  ruine:P0+lire+lueur(ORANGE,'vec3(.3,.1,.0)','2.')+fin,
- ronce:P0+'p.x+=sin(p.y*5.+t*1.6)*.008*p.y;'+lire+fin,souche:P0+lire+fin,rocher:P0+lire+fin,livre:P0+'if(abs(p.x-.5)>.28)p.y+=sin(t*5.)*.1*(abs(p.x-.5)-.28);'+lire+fin,drakkar:P0+lire+fin,antre:P0+lire+fin,chantier:P0+lire+fin,geode:P0+lire+lueur(CYAN,'vec3(.1,.3,.35)','1.6')+fin,
+ ronce:P0+'p.x+=sin(p.y*5.+t*1.6)*.008*p.y;'+lire+fin,souche:P0+lire+fin,rocher:P0+lire+fin,livre:P0+'if(abs(p.x-.5)>.28)p.y+=sin(t*5.)*.1*(abs(p.x-.5)-.28);'+lire+fin,drakkar:P0+lire+fin,antre:P0+lire+fin,chantier:P0+lire+fin,tableau:P0+lire+fin,coffret:P0+lire+fin,etendard:P0+lire+fin,geode:P0+lire+lueur(CYAN,'vec3(.1,.3,.35)','1.6')+fin,
 };
 
 const quad = new THREE.PlaneGeometry(1, 1); quad.translate(0, .5, 0);
@@ -72,7 +72,7 @@ export class House {
     for (const p of this.parts) { this.scene.remove(p); p.geometry.dispose(); p.material.dispose(); } this.parts = emitters(this); if (this.parts.length) this.scene.add(...this.parts);
     const a = this.pts(ANCRE[this.type]), [, , ra] = FIT[this.type], ru = a[1] ? a[1][0] - a[0][0] : 1; this.uA.value.set(...a[0], ru, ru * sinP / ra);
     if (this.flag) { this.scene.remove(this.flag); this.flag.geometry.dispose(); this.flag.material.dispose(); this.flag = null; }
-    if (this.cloth) { const p = this.pts('flag')[0]; if (this.type === 'perchoir') this.#pennant(this.cloth, .52, .65, ...p); else this.#pennant(this.cloth, .62, .78, ...p); }
+    if (this.cloth) { const p = this.pts('flag')[0]; if (this.type === 'perchoir') this.#pennant(this.cloth, .52, .65, ...p); else if (this.type === 'etendard') this.#pennant(this.cloth, 1.75, 2.15, .5, .3); else this.#pennant(this.cloth, .62, .78, ...p); }
   }
   #pennant(map, w, h, u, v) {
     const g = new THREE.PlaneGeometry(w, h, 10, 1); g.translate(w * .385, h * .49, 0); const m = new THREE.Mesh(g, mat({ map, side: THREE.DoubleSide }));
