@@ -74,6 +74,13 @@ export function gain(s, e = 0, ess = {}) {
   for (const k in ess) s.ess[k] = Math.max(s.ess[k], Math.min(capS(s), s.ess[k] + ess[k]));
 }
 
+// La nature reprend ses droits : un obstacle toutes les 8 heures, sur une case libre loin des bâtiments, jamais plus de 6 à la fois.
+const GROW = 8 * 3600e3, WILD_MAX = 6, ROOM = 8;
+export function regrow(s, rnd = Math.random) {
+  const free = allHexes().filter((h) => !at(s, h.q, h.r) && !obstAt(s, h.q, h.r)); if (s.obst.length >= WILD_MAX || free.length <= ROOM) return null;
+  const far = (h) => Math.min(...s.buildings.map((b) => hexDist(b, h))), l = free.sort((a, b) => far(b) - far(a)).slice(0, Math.ceil(free.length / 3)), h = l[Math.floor(rnd() * l.length)], x = rnd();
+  const o = { id: s.uid++, type: x < .6 ? 'ronce' : x < .85 ? 'souche' : x < .97 ? 'rocher' : 'geode', q: h.q, r: h.r }; s.obst.push(o); return o;
+}
 /** Avance le temps ; renvoie les bâtiments terminés. */
 export function tick(s, now = Date.now()) {
   const dt = Math.max(0, Math.min(OFFLINE_MAX, now - s.last)) / 60e3, done = [];
@@ -86,6 +93,7 @@ export function tick(s, now = Date.now()) {
     s.obst = s.obst.filter((x) => x !== o); const O = OBSTACLES[o.type], e = knownEls(s).sort((a, b) => s.ess[a] - s.ess[b])[0]; gain(s, 0, { [e]: O.ess }); bump(s, 'clear'); // l'essence qui manque le plus
     done.push({ type: 'obstacle', k: o.type, el: e, n: O.ess, relic: O.relic ? addRelic(s, relicDrop(5, Math.random)) : null });
   }
+  for (s.grow ||= now + GROW; now >= s.grow; s.grow += GROW) if (!regrow(s)) { s.grow = now + GROW; break; }
   const cap = 30 * lvOf(s, 'nid') + 20;
   for (const d of s.dragons) {
     const els = SPECIES[d.sp].els, per = essRate(d) * dt / els.length;
@@ -395,7 +403,7 @@ export function migrate(s) {
   s.stat ||= { fuse: s.fusions, hatch: s.dragons.length - 2, raid: wins(s), star: s.stars.reduce((p, x) => p + x, 0), defend: s.held, boss: s.stars.filter((x, i) => x && STAGES[i].boss).length };
   for (const k of ['feat', 'relics', 'mis', 'skin']) s[k] ||= d[k];
   for (const d of [...s.dragons, ...s.eggs.map((e) => e.d)]) { if (!s.nacre && raOf(d) === 3) d.pearl = true; d.ra = raOf(d); if (!d.pearl) delete d.pearl; } // une version a brièvement retiré la nacre des légendaires : on la leur rend
-  if (!s.qv) { s.qv = 2; s.quest++; } s.obst ||= []; // une quête de plus au début ; un terrain déjà habité reste dégagé
+  if (!s.qv) { s.qv = 2; s.quest++; } s.obst ||= []; s.grow ||= s.last + 3e5; // une quête de plus au début ; un terrain déjà habité commence dégagé
   s.trials = TRIALS.map((_, i) => s.trials?.[i] || 0); s.games ||= {};
   for (const e of ['L', 'N']) { s.ess[e] ||= 0; s.pend[e] ||= 0; if (s.stars[STAGES.findIndex((x) => x.gift === e)] && !s.found[e] && !s.eggs.some((x) => x.d.sp === e)) s.eggs.push({ id: s.uid++, d: newDragon(e), until: Date.now() + 6e3, total: 6e3 }); } // raid déjà gagné : l'œuf l'attend
   let boss = 0; for (const b of s.buildings) { const d = b.guard && s.dragons.find((x) => x.id === b.guard); if (d && legend(d) && boss++) delete b.guard; } // une seule légende de garde

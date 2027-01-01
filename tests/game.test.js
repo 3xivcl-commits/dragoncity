@@ -91,6 +91,12 @@ test('terrain neuf : obstacles à dégager, ancienne partie épargnée', () => {
   const g = s.obst.find((x) => x.type === 'geode'); G.clear(s, g, s.last); G.tick(s, g.until); assert.equal(s.relics.length, 1);
   const old = JSON.parse(JSON.stringify(G.fresh(T0))); delete old.obst; delete old.qv; old.quest = 5; const m = G.migrate(old); assert.equal(m.quest, 6); assert.deepEqual(m.obst, []); assert.equal(G.migrate(m).quest, 6); assert.ok(G.QUESTS[5].p(m)[0] >= 3);
 });
+test('les obstacles repoussent, sans jamais envahir', () => {
+  const H = 3600e3, s = G.fresh(T0); G.tick(s, T0); G.tick(s, T0 + 50 * H); assert.equal(s.obst.length, 24, 'rien tant que le terrain est encombré');
+  s.obst = []; G.tick(s, T0 + 50 * H + 8.1 * H); assert.equal(s.obst.length, 1); G.tick(s, T0 + 5000 * H); assert.equal(s.obst.length, 6);
+  const c = [...s.buildings, ...s.obst].map((o) => `${o.q},${o.r}`); assert.equal(new Set(c).size, c.length);
+  s.obst = []; while (G.freeHex(s) && s.buildings.length < 53) { const h = G.freeHex(s); s.buildings.push({ id: s.uid++, type: 'nid', lv: 1, ...h }); } assert.equal(G.regrow(s), null, 'laisse de la place');
+});
 test('construction et amélioration', () => {
   const s = G.fresh(T0); s.eclats = 1e5;
   const { b } = G.build(s, 'nid', 3, 0, T0); assert.equal(G.housing(s), 6);
