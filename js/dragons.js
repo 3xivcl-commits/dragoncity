@@ -11,7 +11,7 @@ export const JOINTS = {
 // Squelette de chaque morphologie. a : ailes comme ci-dessus ; pas : 2 ou 4 pattes ; onde : le corps ondule ; plane : ne touche jamais le sol.
 const AILES = { d: [[-1, 0, .56, -.02, .62]], f: [[-1, -.12, .52, -.1, .6], [1, .12, .52, .1, .6]], p: [[-1, .05, .58, .08, .6]], q: [[-1, -.06, .54, -.05, .6], [1, .12, .54, .1, .6]], b: [[-1, -.12, .52, -.1, .6], [1, .12, .52, .1, .6]] };
 // De trois quarts, seule l'aile proche bat : celle du fond est derrière la tête. `ancien` : dessins d'avant les morphologies.
-const GENRES = { ancien: { pas: 2 }, bipede: { pas: 2, a: AILES }, wyverne: { pas: 2, a: AILES }, drake: { pas: 4, a: AILES }, lourd: { pas: 4, a: {} }, serpent: { onde: 1, a: {} }, ailserpent: { onde: 1, a: { ...AILES, d: [...AILES.d, [1, .2, .5, .12, .56]] } }, long: { onde: 1, plane: .2, a: {} } };
+const GENRES = { ancien: { pas: 2 }, bipede: { pas: 2, a: AILES }, chauve: { pas: 2, a: AILES }, naga: { onde: 1, a: { ...AILES, d: [...AILES.d, [1, .2, .5, .12, .56]] } }, wyverne: { pas: 2, a: AILES }, drake: { pas: 4, a: AILES }, lourd: { pas: 4, a: {} }, serpent: { onde: 1, a: {} }, ailserpent: { onde: 1, a: { ...AILES, d: [...AILES.d, [1, .2, .5, .12, .56]] } }, long: { onde: 1, plane: .2, a: {} } };
 const rigs = {};
 /** Squelette d'une espèce pour une vue ; VUES[id].j permet de corriger les ailes d'un dragon précis. */
 export function rigOf(id, v) {

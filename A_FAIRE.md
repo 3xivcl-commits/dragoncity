@@ -6,6 +6,14 @@ Trois nuits de quota gratuit environ. Morphologies variées, vues de vol, ni té
 Fait la nuit du 1er janvier : 23 espèces en jeu (8 purs et 15 alliages). `tools/images/encours/` garde les peintures qui servent à la suite (à remettre en PNG).
 Reste : vues de BG (f, vd, vp, vq), BO (q, remplacée par vq), MO (vq), MN (vf), GR (vb), SG (vf, vp, vb), BL (vq, vb) ; les 9 autres vues de ML SL OL GL RL BN SN ON GN RN LN ; 26 trinités ; 5 légendes. L à repeindre sur fond sombre (ailes blanches un peu mangées).
 
+### Choix de l'utilisateur (1er janvier), à suivre avant tout
+Règles générales : plus de silhouette de tyrannosaure, jamais de torse humain ni de tétons, de préférence des bras et des ailes ; il aime moins les serpents et les gros sans ailes.
+- Nouveau gardé tel quel : Braisillon, Feuillard, Givrelame, Geysaure, Obsidrage, Mangrovin, Banquisard.
+- Nouveau à repeindre (erreurs) : Ondelin, Basaltin (+ petites ailes), Auréon (+ bras), Ambregriffe, Irisaile, Halogivre ; Crépitin (allure de l'ancien, avec des bras, petit) ; Éclipsion (+ bras) ; Grêlonde (tête de l'ancien).
+- Ancien gardé, sans le torse humain : Branderonce, Thermidrac, Voltanguille, Limonstre, Rosegel, Aimantaure, Quartzile ; Fulgurion (mélange des deux) ; Pollenclair (ailes du nouveau).
+- À refaire : Ténébril (bras dans les ailes), Solarion, Cendrombre, Abyssaure, Florilys, Venimorne, Luminerre, Néantyx, Blizzombre, Diamantin, Séismaure.
+Peindre d'abord la seule vue de trois quarts de chacun, la faire valider, puis seulement les neuf autres vues.
+
 ## 2. Trois âges par dragon
 Demande : le dragon naît bébé, devient adulte au niveau 4, puis « apex » après le niveau 8, moins mignon et plus dangereux.
 
