@@ -234,10 +234,10 @@ export const BUILDINGS = {
 };
 // Obstacles d'un terrain neuf. `el` : l'essence du dragon adulte qui aide, à moitié prix.
 export const OBSTACLES = {
-  ronce: { name: 'Ronces géantes', txt: 'Elles piquent, mais leurs baies sont pleines d\'essence.', cost: 40, time: 6, ess: 6, el: 'B', how: 'les brûle' },
-  souche: { name: 'Vieille souche', txt: 'Ses racines boivent les essences du sol depuis cent ans.', cost: 90, time: 12, ess: 10, el: 'S', how: 'la déracine' },
-  rocher: { name: 'Rochers moussus', txt: 'La pluie y a laissé des essences, bien cachées dessous.', cost: 220, time: 25, ess: 18, el: 'M', how: 'les emporte' },
-  geode: { name: 'Géode endormie', txt: 'Une relique dort à l\'intérieur, prise dans le cristal.', cost: 600, time: 60, ess: 30, el: 'R', how: 'la fend', relic: 1 },
+  ronce: { name: 'Ronces géantes', txt: 'Elles piquent, mais leurs baies sont pleines d\'essence.', cost: 20, time: 6, ess: 6, el: 'B', how: 'les brûle' },
+  souche: { name: 'Vieille souche', txt: 'Ses racines boivent les essences du sol depuis cent ans.', cost: 40, time: 12, ess: 10, el: 'S', how: 'la déracine' },
+  rocher: { name: 'Rochers moussus', txt: 'La pluie y a laissé des essences, bien cachées dessous.', cost: 90, time: 25, ess: 18, el: 'M', how: 'les emporte' },
+  geode: { name: 'Géode endormie', txt: 'Une relique dort à l\'intérieur, prise dans le cristal.', cost: 250, time: 60, ess: 30, el: 'R', how: 'la fend', relic: 1 },
 };
 export const GRID_R = 4;
 

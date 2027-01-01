@@ -59,12 +59,12 @@ export const essRate = (d) => 1.6 * (d.trait === 'prospecteur' ? 2 : 1) * (1 + .
 export const incTime = (s, sp) => [0, 8, 20, 50, 150][SPECIES[sp].tier] * 1e3 * (1 - .1 * (lvOf(s, 'couvoir') - 1));
 export const restTime = (d) => [0, 10, 25, 45, 90][SPECIES[d.sp].tier] * 1e3 * (d.trait === 'infatigable' ? .5 : 1);
 export const fuseCost = (a, b) => 30 * (SPECIES[a.sp].tier + SPECIES[b.sp].tier);
-export const feedCost = (d) => ({ e: Math.round(60 * SPECIES[d.sp].tier * 1.45 ** (Math.min(d.lv, 10) - 1) * [0, 1.14, 1.17, 1.2, 1.2][SPECIES[d.sp].tier] ** Math.max(0, d.lv - 10)), s: Math.round((3 + 3 * d.lv) / Math.min(3, SPECIES[d.sp].els.length)) + 1 });
+export const feedCost = (d) => ({ e: Math.round((d.lv < ADULT ? 30 : 60) * SPECIES[d.sp].tier * 1.45 ** (Math.min(d.lv, 10) - 1) * [0, 1.14, 1.17, 1.2, 1.2][SPECIES[d.sp].tier] ** Math.max(0, d.lv - 10)), s: Math.round((3 + 3 * d.lv) * (d.lv < ADULT ? .5 : 1) / Math.min(3, SPECIES[d.sp].els.length)) + 1 });
 export const upCost = (type, lv) => Math.round(BUILDINGS[type].cost * 2.1 ** lv / 10) * 10;
 export const upTime = (type, lv) => BUILDINGS[type].time * 1e3 * 2 ** lv;
 export const maxCount = (s, type) => BUILDINGS[type].max[lvOf(s, 'coeur') - 1];
 export const count = (s, type) => s.buildings.filter((b) => b.type === type).length;
-export const busy = (s) => [...s.buildings, ...(s.obst || [])].filter((b) => b.until).length + (s.wall?.until ? 1 : 0);
+export const busy = (s) => s.buildings.filter((b) => b.until).length + (s.wall?.until ? 1 : 0);
 export const guards = (s) => new Set(s.buildings.map((b) => b.guard).filter(Boolean));
 export const obstAt = (s, q, r) => (s.obst || []).find((b) => b.q === q && b.r === r);
 export const at = (s, q, r) => s.buildings.find((b) => b.q === q && b.r === r);
@@ -109,7 +109,7 @@ export const helper = (s, o) => s.dragons.find((d) => d.lv >= ADULT && SPECIES[d
 export const clearCost = (s, o) => OBSTACLES[o.type].cost / (helper(s, o) ? 2 : 1);
 export function clearBlock(s, o) {
   if (o.until) return 'Travaux en cours.';
-  if (busy(s) >= BUILDERS) return 'Tes deux maçons sont déjà occupés.';
+  if (s.obst.some((x) => x.until)) return 'Un seul obstacle à la fois.'; // les maçons, eux, restent libres pour les bâtiments
   return s.eclats < clearCost(s, o) ? 'Pas assez d\'éclats.' : null;
 }
 export function clear(s, o, now = Date.now()) {

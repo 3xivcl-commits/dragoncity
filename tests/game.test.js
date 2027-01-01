@@ -86,8 +86,8 @@ test('production hors ligne plafonnée, récolte sans perte', () => {
 test('terrain neuf : obstacles à dégager, ancienne partie épargnée', () => {
   const s = G.fresh(T0), cells = [...s.buildings, ...s.obst].map((o) => `${o.q},${o.r}`); assert.equal(new Set(cells).size, cells.length); assert.ok(s.obst.every((o) => inGrid(o.q, o.r)) && s.obst.length === 24);
   const o = s.obst.find((x) => x.type === 'ronce'), w = s.buildings.find((b) => b.type === 'puits'); s.eclats = 1000; assert.ok(G.build(s, 'nid', o.q, o.r, T0).err && G.move(s, w, o.q, o.r).err);
-  assert.equal(G.clearCost(s, o), 40); s.dragons[0].lv = 4; assert.equal(G.clearCost(s, o), 20, 'un adulte de Braise aide');
-  s.ess.M = 0; assert.ok(!G.clear(s, o, T0).err); assert.equal(G.busy(s), 1); assert.equal(s.eclats, 980); const [d] = G.tick(s, o.until); assert.equal(d.el, 'M'); assert.equal(s.ess.M, 6); assert.equal(s.obst.length, 23); assert.ok(!G.build(s, 'nid', o.q, o.r, T0).err);
+  assert.equal(G.clearCost(s, o), 20); s.dragons[0].lv = 4; assert.equal(G.clearCost(s, o), 10, 'un adulte de Braise aide');
+  s.ess.M = 0; assert.ok(!G.clear(s, o, T0).err); assert.equal(G.busy(s), 0, 'maçons libres'); assert.ok(G.clear(s, s.obst[1], T0).err, 'un seul à la fois'); assert.equal(s.eclats, 990); const [d] = G.tick(s, o.until); assert.equal(d.el, 'M'); assert.equal(s.ess.M, 6); assert.equal(s.obst.length, 23); assert.ok(!G.build(s, 'nid', o.q, o.r, T0).err);
   const g = s.obst.find((x) => x.type === 'geode'); G.clear(s, g, s.last); G.tick(s, g.until); assert.equal(s.relics.length, 1);
   const old = JSON.parse(JSON.stringify(G.fresh(T0))); delete old.obst; delete old.qv; old.quest = 5; const m = G.migrate(old); assert.equal(m.quest, 6); assert.deepEqual(m.obst, []); assert.equal(G.migrate(m).quest, 6); assert.ok(G.QUESTS[5].p(m)[0] >= 3);
 });
