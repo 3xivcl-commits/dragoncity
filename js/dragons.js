@@ -9,8 +9,9 @@ export const JOINTS = {
   q: { a: [[-1, -.08, .46, -.06, .6], [1, .17, .46, .14, .6]], c: .1, q: 1 }, b: { a: [[-1, -.13, .45, -.1, .62], [1, .13, .45, .1, .62]], c: 0, q: 0 },
 };
 // Squelette de chaque morphologie. a : ailes comme ci-dessus ; pas : 2 ou 4 pattes ; onde : le corps ondule ; plane : ne touche jamais le sol.
-const AILES = { d: [[-1, 0, .56, -.02, .62], [1, .14, .56, .12, .62]], f: [[-1, -.12, .52, -.1, .6], [1, .12, .52, .1, .6]], p: [[-1, .05, .58, .08, .6]], q: [[-1, -.06, .54, -.05, .6], [1, .12, .54, .1, .6]], b: [[-1, -.12, .52, -.1, .6], [1, .12, .52, .1, .6]] };
-const GENRES = { bipede: { pas: 2 }, wyverne: { pas: 2 }, drake: { pas: 4, a: AILES }, lourd: { pas: 4, a: {} }, serpent: { onde: 1, a: {} }, ailserpent: { onde: 1, a: AILES }, long: { onde: 1, plane: .2, a: {} } };
+const AILES = { d: [[-1, 0, .56, -.02, .62]], f: [[-1, -.12, .52, -.1, .6], [1, .12, .52, .1, .6]], p: [[-1, .05, .58, .08, .6]], q: [[-1, -.06, .54, -.05, .6], [1, .12, .54, .1, .6]], b: [[-1, -.12, .52, -.1, .6], [1, .12, .52, .1, .6]] };
+// De trois quarts, seule l'aile proche bat : celle du fond est derrière la tête. `ancien` : dessins d'avant les morphologies.
+const GENRES = { ancien: { pas: 2 }, bipede: { pas: 2, a: AILES }, wyverne: { pas: 2, a: AILES }, drake: { pas: 4, a: AILES }, lourd: { pas: 4, a: {} }, serpent: { onde: 1, a: {} }, ailserpent: { onde: 1, a: { ...AILES, d: [...AILES.d, [1, .2, .5, .12, .56]] } }, long: { onde: 1, plane: .2, a: {} } };
 const rigs = {};
 /** Squelette d'une espèce pour une vue ; VUES[id].j permet de corriger les ailes d'un dragon précis. */
 export function rigOf(id, v) {
@@ -26,7 +27,7 @@ const FORMS = {
 const TINT = { B: '#ff4a1c', M: '#12b6cf', S: '#6fc92c', O: '#8a4dff', G: '#a5e4ff', R: '#b57a3c', L: '#f4c420', N: '#4a2c9a' };
 const formOf = (id) => FORMS[id] || id;
 export const artOf = (id) => (VUES[id] ? id : formOf(id)[0]);
-const MORPH = (id) => VUES[artOf(id)].m || 'bipede';
+const MORPH = (id) => VUES[artOf(id)].m || 'ancien';
 /** Toutes les vues peintes d'un dessin, vol compris. */
 export const viewsOf = (a) => 'd f p q b vd vf vp vq vb'.split(' ').filter((v) => VUES[a][v]);
 /** Vue réellement disponible : « vp » est le profil en vol, remplacé par « p » tant qu'il n'est pas peint. */

@@ -3,6 +3,9 @@
 ## 1. Peindre les 67 dragons (forme adulte)
 Trois nuits de quota gratuit environ. Morphologies variées, vues de vol, ni tétons ni pectoraux, aucune armure ni objet, Braisillon avec une vraie tête de dragon.
 
+Fait la nuit du 1er janvier : 23 espèces en jeu (8 purs et 15 alliages). `tools/images/encours/` garde les peintures qui servent à la suite (à remettre en PNG).
+Reste : vues de BG (f, vd, vp, vq), BO (q, remplacée par vq), MO (vq), MN (vf), GR (vb), SG (vf, vp, vb), BL (vq, vb) ; les 9 autres vues de ML SL OL GL RL BN SN ON GN RN LN ; 26 trinités ; 5 légendes. L à repeindre sur fond sombre (ailes blanches un peu mangées).
+
 ## 2. Trois âges par dragon
 Demande : le dragon naît bébé, devient adulte au niveau 4, puis « apex » après le niveau 8, moins mignon et plus dangereux.
 

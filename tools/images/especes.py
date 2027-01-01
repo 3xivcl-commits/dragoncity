@@ -12,24 +12,24 @@ S = ("Stylized mobile strategy game art, exaggerated proportions, thick rounded 
      "clean readable silhouette, polished casual game quality, original design. One single full body dragon creature, fierce confident dragon face with a long reptile snout, "
      "a wild natural beast with only bare natural scales, skin, horns and claws, nothing worn and nothing held, animal reptile body, the throat, chest and belly are one smooth continuous surface of wide horizontal snake belly scales from neck to tail, flat narrow animal chest without pectoral muscles, without nipples, without abs, body turned only slightly to the right, head turned right, centered with margin, "
      "flat uniform plain %s background, no light rays, no ground, no shadow, no text. "
-     "Complete correct anatomy: exactly one head, %s, only one tail visible to its very tip. The entire body inside the frame with wide empty margin around it. ")
+     "Complete correct anatomy: exactly one head, %s, only one tail visible to its very tip. The dragon is small in the picture, seen from far enough, occupying only the central two thirds: wing tips, horns, tail tip and feet all stay far away from the picture edges. ")
 # Morphologies : (forme décrite au peintre, compte des membres). js/sprites.js anime chaque forme à sa façon.
 M_ = {
- 'bipede': ("Two-legged dragon with the posture and body of a tyrannosaurus rex, back leaning forward, standing on two powerful reptile legs, small arms", "two small reptile arms with claws, two legs with clawed feet, two whole wings both fully visible"),
+ 'bipede': ("Two-legged dragon with the posture and body of a tyrannosaurus rex, back leaning forward, standing on two powerful reptile legs, raptor posture with a horizontal back, two tiny thin dinosaur arms, no muscles", "two small reptile arms with claws, two legs with clawed feet, two whole matching wings spread wide and raised, one on the left side and one on the right side of the picture, both with the same colors"),
  'drake': ("Classic four-legged dragon standing on all four legs, horizontal body, long neck", "four legs with clawed feet all touching the ground, two whole wings on the back both fully visible, no arms"),
- 'lourd': ("Heavy low four-legged wingless dragon standing on all four short thick legs, wide horizontal body close to the ground", "four thick legs with clawed feet all touching the ground, no wings, no arms"),
- 'wyverne': ("Wyvern with only two hind legs, its two huge wings are its only front limbs, wings raised and open, horizontal lean body", "two legs with clawed feet, two whole wings both fully visible, no arms, no front legs"),
+ 'lourd': ("Classic four-legged dragon without wings standing on all four legs like a rhinoceros, low wide horizontal body", "four thick legs with clawed feet all touching the ground, no wings, no arms"),
+ 'wyverne': ("Wyvern built like a giant eagle or a pterosaur: it has only four limbs in total, two bird legs below and two huge wings growing directly from its shoulders in place of arms, smooth empty chest with nothing attached to it, wings raised and open, horizontal lean body balanced on two legs", "two legs with clawed feet, two whole matching wings spread wide and raised, one on the left side and one on the right side of the picture, both with the same colors, the chest is bare and armless, no arms, no hands, no front legs"),
  'serpent': ("Legless serpent dragon like a sea snake, long thick body coiled in one or two loops on the ground, neck raised up high in an S curve", "one long continuous snake body, no legs, no arms, no wings"),
- 'ailserpent': ("Legless winged serpent dragon, long snake body coiled in one loop on the ground, neck raised up, two wings on the back just below the neck", "one long continuous snake body, two whole wings both fully visible, no legs, no arms"),
+ 'ailserpent': ("Winged cobra dragon with a pure snake body, smooth limbless body coiled in one loop on the ground, neck raised up, two wings on the back just below the neck", "one long continuous snake body, two whole matching wings spread wide and raised, one on the left side and one on the right side of the picture, both with the same colors, no legs, no arms, no feet, no claws"),
  'long': ("Long sinuous eastern dragon floating in the air, very long thin body winding in a big S wave, four very small short legs, no wings", "four small clawed legs, no wings, one long continuous body"),
 }
 # espèce : (morphologie, description). Grandes ou petites ailes, queue courte ou très longue : chacun la sienne.
 F_ = {
- 'B': ('bipede', "Lava dragon: deep crimson scales, charcoal black smooth belly plates, glowing yellow lava cracks on the neck and shoulders, true dragon head with a long sharp snout, fangs, spiky jaw and two straight black horns swept back, short flame crest, big red wings, long tail with a flame at the tip."),
+ 'B': ('bipede', "Lava dragon: deep crimson scales, the same rows of narrow charcoal black belly scales going down from the throat to the tail, glowing yellow lava cracks on the neck and shoulders, true dragon head with a long sharp snout, fangs, spiky jaw and two straight black horns swept back, short flame crest, big red wings, long tail with a flame at the tip."),
  'M': ('serpent', "Water serpent dragon: turquoise scales, smooth orange belly, big fan-shaped fin ears, coral pink horns, a tall navy blue sail fin running along the whole back, very long tail ending in a wide fish fin."),
  'S': ('drake', "Forest dragon: green mossy scales, pale green belly, wooden antlers sprouting a few small white flowers, medium wings made of giant leaves, slender deer-like legs, very long vine-like tail with leaves."),
  'O': ('wyverne', "Thunder wyvern: slim midnight blue feathered body, long curved neck, pale blue belly, enormous wings with electric yellow membrane, white glowing eyes, very long thin tail with a yellow lightning-shaped fin."),
- 'G': ('drake', "Ice dragon: elegant wolf-like body with pale blue scales, thick white fur mane on neck and chest, crystal ice spikes along the back, medium pale blue wings, white horns, long pointed tail."),
+ 'G': ('drake', "Ice dragon: elegant horse-like body and slender horse-like legs with pale blue scales, true scaly dragon snout, thick white fur mane on neck and chest, crystal ice spikes along the back, medium pale blue wings, white horns, long pointed tail."),
  'R': ('lourd', "Rock dragon: living hill of brown-grey rough stone skin, boulders grown on the back like a tortoise hump, amber eyes, heavy jaw, stubby legs like pillars, short tail ending in a round stone club."),
  'BM': ('drake', "Geyser dragon: salamander-like low wide body with teal scales cracked with glowing orange lava, blowhole vents along the back, very small orange fin wings, long thick finned tail."),
  'BS': ('serpent', "Burning bramble serpent dragon: body made of dark bark and bramble wood with sharp thorns all along, glowing embers in the cracks, crest of flaming autumn leaves behind the head and along the back, whip tail tip."),
@@ -40,11 +40,11 @@ F_ = {
  'BR': ('drake', "Obsidian dragon: bulky low body with thick glossy black volcanic glass scales and molten orange glow between them, square jaw, short horns, small thick black wings with orange membrane, short heavy spiked tail."),
  'MS': ('lourd', "Mangrove swamp dragon: giant frog-like newt, dark green mossy back with lily pads, smooth brown webbed feet, wide blue-green frog mouth, bulging eyes, long flat tadpole tail."),
  'MO': ('serpent', "Electric eel dragon: very long slender indigo and cyan eel body, rows of glowing yellow light spots, transparent violet fin along the whole back and two small violet fins behind the head, long whiskers."),
- 'MG': ('lourd', "Iceberg walrus dragon: big round deep blue seal-like body, front flippers and back flippers instead of feet, two matching white tusks pointing down, a row of ice spikes along the spine, wide whale fluke tail."),
- 'MR': ('lourd', "River mud dragon: very wide flat crocodile and catfish body, cracked dry brown mud skin, smooth blue belly, long barbels, round river pebbles grown along the back, broad flat beaver tail."),
- 'SO': ('drake', "Pollen dragon: small slender lime green lizard body covered with leaf-shaped scales, enormous butterfly wings yellow and violet much bigger than the body, two flower antennae glowing, yellow pollen fluff around the neck, tail ending in a glowing yellow bud."),
+ 'MG': ('lourd', "Iceberg walrus dragon: big round deep blue seal-like body, true dragon head with a scaly snout, two small matching white fangs pointing down, a row of ice spikes along the spine, wide whale fluke tail."),
+ 'MR': ('lourd', "River mud dragon: very wide flat crocodile and catfish body, cracked dry brown mud skin, smooth blue belly, round river pebbles grown along the back, broad flat beaver tail."),
+ 'SO': ('drake', "Pollen dragon: small slender lime green lizard body covered with leaf-shaped scales, enormous butterfly wings yellow and violet much bigger than the body, two flower antennae glowing, soft yellow fur on the throat, tail ending in a glowing yellow bud."),
  'SG': ('ailserpent', "Frozen rose serpent dragon: long mint green thorny rose-stem body with pale pink frosted roses growing along the back, icy blue petal-shaped wings, rose bud at the tail tip."),
- 'OG': ('drake', "Hail griffin dragon: white and violet feathered body, eagle head with a beak, big snowy owl wings with electric purple tips, icicle crest, lion-like legs with claws, long tail with a fan of feathers."),
+ 'OG': ('drake', "Hail griffin dragon: white and violet feathered body, true dragon head with a feathered crown and a scaly toothed snout without beak, big snowy owl wings with electric purple tips, icicle crest, lion-like legs with claws, long tail with a fan of feathers."),
  'OR': ('lourd', "Bull dragon: massive dark grey stone-skinned buffalo body with huge shoulders, two giant curved bull horns glowing violet at the tips, small violet sparks along the spine, strong legs, long thin tufted tail."),
  'GR': ('lourd', "Quartz crystal dragon: grey stone-skinned lizard with an enormous sail of pink and pale blue quartz crystals growing on its back, crystal nose horn, long tail covered with crystals."),
  'BMS': ('lourd', "Hot spring dragon: round chubby tortoise-like dragon, turquoise and green round wet scales, orange mineral terraces grown as a natural dome on the back with a small steaming pool, ferns, tiny stubby tail."),
@@ -66,17 +66,17 @@ F_ = {
  'SOR': ('long', "Petrified lightning dragon: long body of sandy bark and twisted roots, branching lightning-shaped horns, yellow glowing cracks, green leaves along the spine, tail splitting in fine roots at the very end."),
  'SGR': ('drake', "Stone flower dragon: noble lion-like statue body of pale grey marble, carved stone flowers and mint green ivy along the back, medium wings like marble petals, calm face, tail ending in a stone lily."),
  'OGR': ('wyverne', "Stalactite bat wyvern: small round dark slate body with huge bat ears, gigantic bat wings with hanging pale blue stalactites, violet glowing eyes and crystals, very short tail."),
- 'L': ('ailserpent', "Dawn dragon of light: slim ivory and warm gold scales, big radiant white and gold feathered wings, small sun-ray crest behind the head, soft golden eyes, long ribbon tail."),
- 'N': ('wyverne', "Shadow wyvern: deep violet-black velvet skin fading to dark purple at the wing tips, thin crescent-shaped horns, pale lavender glowing eyes, huge ragged cape-like wings, long thin tail like smoke."),
- 'BL': ('drake', "Noon sun lion dragon: golden orange lion-like body, a round mane of sun flames all around the head, short wings of golden light, tail ending in a small sun ball."),
+ 'L': ('ailserpent', "Dawn dragon of light: slim ivory and warm gold scales, big radiant white and gold feathered wings, small sun-ray crest behind the head, soft golden eyes, long ribbon tail with a plain pointed tip."),
+ 'N': ('wyverne', "Shadow wyvern: deep violet-black velvet skin fading to dark purple at the wing tips, thin crescent-shaped horns, pale lavender glowing eyes, huge ragged cape-like wings, one long thin pointed tail, no smoke."),
+ 'BL': ('drake', "Noon sun lion dragon: golden orange body standing on four strong legs like a lion, a round mane of sun flames all around the head, short wings of golden light, tail ending in a small sun ball."),
  'BN': ('bipede', "Ash dragon: burnt charcoal grey cracked skin, faint red embers inside the cracks, ash flakes, tattered grey wings, hollow glowing red eyes, long thin tail crumbling to ash at the tip."),
  'ML': ('long', "Rainbow dragon: pearl white body with iridescent pastel rainbow scales along the back, fins like water droplets, long flowing fins in rainbow colors, very long ribbon tail."),
- 'MN': ('serpent', "Deep sea abyss serpent dragon: ink blue-black body, huge jaw with long thin teeth, blue glowing dots along the sides, one glowing lure growing on the forehead, transparent dark fins, eel tail."),
+ 'MN': ('serpent', "Deep sea abyss serpent dragon: ink blue-black body, huge jaw with long thin teeth, blue glowing dots along the sides, glowing blue horns, mouth closed, transparent dark fins, eel tail."),
  'SL': ('drake', "Spring bloom dragon: pale pink and fresh green deer-like body, collar of big pink petals around the neck, butterfly-like petal wings, slender legs, tail ending in a pink blossom."),
  'SN': ('serpent', "Venom swamp serpent dragon: dark green and purple cobra body with a wide cobra hood patterned with glowing poison green marks, long fangs, thorny back, rattle-like tail tip."),
- 'OL': ('wyverne', "Lightning flash wyvern: bright white and electric yellow slim falcon-like body, sharp long blade-shaped shining wings, zigzag crest, very short forked tail."),
+ 'OL': ('wyverne', "Lightning flash wyvern: bright white and electric yellow slim feathered bird body standing on two thin legs, folded smooth chest without arms, true dragon head with a scaly toothed snout without beak, sharp long blade-shaped shining wings, zigzag crest, very short forked tail."),
  'ON': ('bipede', "Void dragon: matte black body with a swirling purple galaxy glowing inside the belly, violet cracks, jagged small wings, four curved horns, heavy tail breaking into floating dark shards attached by purple light."),
- 'GL': ('drake', "Ice halo dragon: snow white arctic fox-like body with pale gold and ice blue shimmer, frosty feather wings, thin ring-shaped antlers of clear ice, long fluffy white tail."),
+ 'GL': ('drake', "Ice halo dragon: snow white slender furry body, true dragon head with a scaly snout with pale gold and ice blue shimmer, frosty feather wings, thin ring-shaped antlers of clear ice, long fluffy white tail."),
  'GN': ('lourd', "Black blizzard bear dragon: massive bear-like body with dark slate blue shaggy fur covered in snow, pale ice claws and small ice horns, cold white eyes, short tail."),
  'RL': ('lourd', "Diamond dragon: broad ankylosaurus-like body covered with faceted sparkling clear diamond plates on white stone skin, golden light between the plates, tail ending in a big diamond club."),
  'RN': ('lourd', "Earthquake mole dragon: huge dark brown and black rock body, enormous digging front claws, tiny violet eyes, deep glowing violet cracks across the back, thick short tail."),
@@ -112,17 +112,19 @@ VOL = {
 V['d'] = "same three-quarter front view turned to the right as in the reference image."
 VUES = 'd f p q b vd vf vp vq vb'.split()
 # précisions par espèce quand la vue seule ne suffit pas (l'aile de feu est du côté droit du dragon)
-VX = {('BG', 'f'): "The wing on the left of the image is red flame, the wing on the right of the image is pale blue ice."}
+VX = {('O', 'q'): "The long neck is raised: the back of the horned blue head is clearly visible above the back, between the two wings.",
+ ('BG', 'f'): "The wing on the left of the image is red flame, the wing on the right of the image is pale blue ice."}
+SANS = 'The body is one pure snake tube from neck to tail tip: absolutely no legs, no feet, no thighs, no hips, no arms.'
 POSE = 'The pose also changes: the dragon is now '
 P = ("The exact same dragon creature as in the reference image: same colors, same scales, same horns, same body shape, same proportions, same art style, still a wild bare beast with a smooth belly of horizontal snake scales, no pectoral muscles, no nipples. The camera angle changes: %s "
      "Full body, centered with margin, flat uniform plain %s background, no ground, no shadow, no text, one single dragon. "
      "Complete correct anatomy: exactly one head, %s, only one tail visible to its very tip, the entire body inside the frame with wide empty margin around it. ")
-# Trois âges : bébé (niveaux 1 à 3) et apex (9 et plus) sont peints d'après la vue adulte, sans changer d'espèce.
+# Trois âges : bébé (niveaux 1 à 3) et apex (9 et plus), peints de zéro avec la même description d'espèce : tirés de la vue adulte, ils en gardaient le corps.
 AGES = {
- 'bebe': ("The same dragon species as in the reference image, but as a newborn BABY: irresistibly cute kawaii hatchling, huge round head almost as big as the body, very big round shiny sparkling eyes, chubby cheeks, short rounded snout with a small happy smile, chubby little round body, very short stubby limbs, tiny wings, tiny soft horn buds, short tail, playful innocent pose. Same colors and same element as the reference, much simpler and softer details, no fangs. "),
- 'apex': ("The same dragon species as in the reference image, but evolved into its ultimate APEX form: far more impressive, majestic and dangerous, sleek powerful predator body, longer neck, dynamic menacing low stalking pose, sharp narrow glowing eyes, long elegant swept-back horns, long sharp claws and fangs, much larger dramatic wings, longer tail, jagged spiked silhouette, deeper richer darker colors with strong glowing accents, its element erupting spectacularly from the body along the spine, wings and tail. Awe-inspiring legendary creature, still the same species and same color scheme. "),
+ 'bebe': ("Adorable kawaii newborn BABY dragon hatchling, chibi proportions: huge round head bigger than the body, enormous round shiny sparkling eyes, chubby cheeks, short rounded snout with a small happy smile, tiny chubby round potato body, very short stubby limbs, tiny little wings, tiny soft horn buds, short chubby tail, sitting playful innocent pose, exactly one tail on the left side, soft simple details, no fangs, no big claws. It is the baby of this species: ", 'cute happy baby face, '),
+ 'apex': ("Ultimate APEX form of a dragon, an awe-inspiring legendary boss creature, far more stylish, majestic and dangerous than a normal dragon: sleek lean predator beast body, low stalking pose with a horizontal back, head lowered forward to the right, sharp narrow glowing eyes, long elegant swept-back horns, long sharp claws and fangs, gigantic dramatic wings, long whipping tail, jagged spiked silhouette, deep dark rich colors, the same narrow belly scales from throat to tail, with intense glowing accents, its element erupting spectacularly along the spine, wings and tail. It is the ultimate evolution of this species: ", 'fierce elegant dragon face with a long reptile snout, '),
 }
-fond = lambda d: 'light grey' if 'G' not in d or d == 'BMSOGR' else 'dark green' if 'B' in d else 'dark burgundy red'
+fond = lambda d: 'deep slate blue' if 'L' in d and not set('GN') & set(d) else 'light grey' if 'G' not in d or d == 'BMSOGR' else 'dark green' if 'B' in d else 'dark burgundy red'
 class Quota(Exception): pass
 
 def appel(champs, ref=None):
@@ -151,7 +153,7 @@ def peindre(D, ids, vues, graine):
         if arret or os.path.exists(f): return
         try:
             if v == 'd': img = appel(dict(prompt=E[d] + ' ' + S % (fond(d), M_[MORPHO[d]][1]), width=1024, height=1024, seed=graine))
-            elif os.path.exists(f'{D}/v_{d}_d.png'): img = appel(dict(prompt=P % (V[v[-1]] + (' ' + POSE + VOL[MORPHO[d]] if v[0] == 'v' else ' Same standing pose.') + ' ' + VX.get((d, v[-1]), 'The tail is one continuous piece attached to the body.'), fond(d), M_[MORPHO[d]][1].replace(' all touching the ground', '') if v[0] == 'v' else M_[MORPHO[d]][1]), width=512, height=512, seed=graine), f'{D}/v_{d}_d.png')
+            elif os.path.exists(f'{D}/v_{d}_d.png'): img = appel(dict(prompt=P % (V[v[-1]] + (' ' + POSE + VOL[MORPHO[d]] if v[0] == 'v' else ' Same standing pose.') + ' ' + VX.get((d, v[-1]), SANS if 'serpent' in MORPHO[d] else 'The tail is one continuous piece attached to the body.') + ' Keep the exact same colors as the reference.', fond(d), M_[MORPHO[d]][1].replace(' all touching the ground', '') if v[0] == 'v' else M_[MORPHO[d]][1]), width=512, height=512, seed=graine), f'{D}/v_{d}_d.png')
             else: return
             open(f, 'wb').write(img)
         except Quota as e: arret.append(str(e))
@@ -161,12 +163,12 @@ def peindre(D, ids, vues, graine):
     print('quota épuisé :' if arret else 'terminé', *arret[:1]); print(sum(os.path.exists(f'{D}/v_{d}_{v}.png') for d in ids for v in VUES), 'images sur', len(ids) * 10)
 
 def ages(D, ids, graine=7):
-    """Essai : vue d en bébé et en apex, d'après la vue adulte DOSSIER/v_ESPECE_d.png."""
+    """Vue d en bébé et en apex : DOSSIER/v_ESPECE_bebe.png et v_ESPECE_apex.png."""
     for d in ids:
         for k, t in AGES.items():
             f = f'{D}/v_{d}_{k}.png'
             if os.path.exists(f): continue
-            try: open(f, 'wb').write(appel(dict(prompt=t + S.replace('fierce confident dragon face with a long reptile snout, ', '' if k == 'bebe' else 'fierce dragon face with a long reptile snout, ') % (fond(d), M_[MORPHO[d]][1]), width=1024, height=1024, seed=graine), f'{D}/v_{d}_d.png'))
+            try: open(f, 'wb').write(appel(dict(prompt=t[0] + E[d] + ' ' + S.replace('fierce confident dragon face with a long reptile snout, ', t[1]) % (fond(d), M_[MORPHO[d]][1]), width=1024, height=1024, seed=graine)))
             except Quota as e: return print('quota épuisé', e)
 
 def decouper(D, ids):
@@ -187,7 +189,9 @@ def decouper(D, ids):
                 ii = np.argwhere(ok)[::max(1, T // 128)]; co = np.linalg.lstsq(B_[ii[:, 0], ii[:, 1]], F_[ii[:, 0], ii[:, 1]], rcond=None)[0]; fo = B_ @ co; df = np.abs(F_ - fo).max(-1); ok = ok & (df < 14)
             dd = F_ - fo; chroma = np.abs(dd - dd.mean(-1, keepdims=True)).max(-1) * 1.6; sol = np.clip((yy - .3) / .15, 0, 1); K = nd.gaussian_filter(df * (1 - sol) + chroma * sol, T / 1024); K = np.clip((K - 15) / 22, 0, 1) * 255
             lb, c = nd.label((K > 90) | (a > 140)); gros = np.bincount(lb.ravel()); gros[0] = 0; K[lb != gros.argmax()] = 0; a = np.maximum(a, K)
-            vu = nd.uniform_filter(df, 5) < 7; lb, c = nd.label(vu & (a > 20)); gros = np.bincount(lb.ravel()); jour = nd.binary_dilation((lb > 0) & (gros[lb] > 260 * (T / 1024) ** 2), iterations=1); a[jour] = 0
+            vu = nd.uniform_filter(df, 5) < 7; lb, c = nd.label(vu & (a > 20)); gros = np.bincount(lb.ravel()); jour = nd.binary_dilation((lb > 0) & (gros[lb] > 260 * (T / 1024) ** 2), iterations=1); jour &= not ('L' in n and R[:8].mean() > 150); a[jour] = 0  # ailes blanches sur fond clair : ne rien rouvrir
+            if fo.mean() < 90:  # fond sombre : l'ombre au sol est la couleur du fond, en plus foncé
+                kf = (F_ * fo).sum(-1) / (fo * fo).sum(-1); ombre = (kf > .2) & (kf < .97) & (np.abs(F_ - kf[..., None] * fo).max(-1) < 9) & (yy > .3); a[nd.binary_dilation(nd.binary_opening(ombre, iterations=1), iterations=1)] = 0
             A = np.clip((a - 90) / 130, 0, 1) * 255; hh = nd.binary_fill_holes(A > 90) & (A <= 140); lb, c = nd.label(hh); sz = np.bincount(lb.ravel()); hole = hh & ~jour & (sz[lb] < 900 * (T / 1024) ** 2); A = np.where(hole, 255, A)
             lb, c = nd.label(A > 40); sz = np.bincount(lb.ravel()); sz[0] = 0; A[sz[lb] < sz.max() * .004] = 0
             # l'intérieur du dragon reste plein dès que sa couleur n'est pas celle du fond
