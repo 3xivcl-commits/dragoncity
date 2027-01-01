@@ -19,8 +19,8 @@ function texOf(sp, v, pearl) {
 // ---------- Bâtiments ----------
 // Largeur, hauteur du centre de l'emprise au sol dans l'image (en largeurs), proportions : ce centre tombe au milieu de la case.
 // image fixe : ruine et obstacles
-const STILL = { ruine: 'ruine', ronce: 'o_ronce', souche: 'o_souche', rocher: 'o_rocher', geode: 'o_geode' };
-export const FIT = { ruine: [1.7, .455, 1], ronce: [1.327, .276, .804], souche: [1.416, .327, .739], rocher: [1.645, .285, .726], geode: [1.489, .269, .846] }; for (const t in ALLURES) FIT[t] = ALLURES[t].fit;
+const STILL = { ruine: 'ruine', ronce: 'o_ronce', souche: 'o_souche', rocher: 'o_rocher', geode: 'o_geode', livre: 'l_livre', drakkar: 'l_drakkar', antre: 'l_antre', chantier: 'l_chantier' };
+export const FIT = { ruine: [1.7, .455, 1], ronce: [1.327, .276, .804], souche: [1.416, .327, .739], rocher: [1.645, .285, .726], geode: [1.489, .269, .846], livre: [2.952, .089, .62], drakkar: [3.3, .081, .609], antre: [2.95, .242, .872], chantier: [2.6, .197, 1.049] }; for (const t in ALLURES) FIT[t] = ALLURES[t].fit;
 /** Hauteur visible d'un bâtiment au-dessus de sa case, selon son allure. */
 export const topOf = (type, lv) => { const [w, mid, ra] = FIT[type]; return (ra * (ALLURES[type]?.top[lookOf(lv) - 1] ?? 1) - mid) * w; };
 // Vie des bâtiments : une petite recette par type, appliquée à l'image (tissu, remous, lueur).
@@ -39,7 +39,7 @@ const FX={
  obelisque:P0+'p.y-=smoothstep(uA.y,uA.y+.03,p.y)*(.012*sin(t*2.)-.004);'+lire+lueur(CYAN,'vec3(.1,.4,.4)','2.')+fin,
  nid:P0+lire+'float m=smoothstep(.12,.0,length((p-uA.xy)*vec2(1.,1.2)));o.rgb+=o.a*m*vec3(.5,.2,.02)*(.6+.4*sin(t*7.+sin(t*11.)));'+fin,
  ruine:P0+lire+lueur(ORANGE,'vec3(.3,.1,.0)','2.')+fin,
- ronce:P0+'p.x+=sin(p.y*5.+t*1.6)*.008*p.y;'+lire+fin,souche:P0+lire+fin,rocher:P0+lire+fin,geode:P0+lire+lueur(CYAN,'vec3(.1,.3,.35)','1.6')+fin,
+ ronce:P0+'p.x+=sin(p.y*5.+t*1.6)*.008*p.y;'+lire+fin,souche:P0+lire+fin,rocher:P0+lire+fin,livre:P0+'if(abs(p.x-.5)>.28)p.y+=sin(t*5.)*.1*(abs(p.x-.5)-.28);'+lire+fin,drakkar:P0+lire+fin,antre:P0+lire+fin,chantier:P0+lire+fin,geode:P0+lire+lueur(CYAN,'vec3(.1,.3,.35)','1.6')+fin,
 };
 
 const quad = new THREE.PlaneGeometry(1, 1); quad.translate(0, .5, 0);
@@ -80,10 +80,10 @@ export class House {
   }
   /** Position dans le monde d'un point de l'image (u, v entre 0 et 1, depuis le bas). */
   at(u, v) { const [w, mid, ra] = FIT[this.type], s = (v * ra - mid) * w; return [this.x + (u - .5) * w, s * cosP + .02, this.z - s * sinP]; }
-  draw(cam, dt, t, { shake = 0, flash = 0, alpha = 1, light }) {
+  draw(cam, dt, t, { shake = 0, flash = 0, alpha = 1, lift = 0, light }) {
     const [w, mid, ra] = FIT[this.type], b = this.pop > 0 ? Math.sin(this.pop * Math.PI * 3) * this.pop * .1 : 0, k = this.type === 'nid' || STILL[this.type] ? 1 : .93 + this.lv * .012, m = this.m;
     this.pop = Math.max(0, this.pop - dt * 2.4); m.scale.set(w * k * (1 - b), w * ra * k * (1 + b), 1);
-    m.position.set(this.x + shake, -mid * w * k * cosP, this.z + mid * w * k * sinP); m.quaternion.copy(cam.quaternion);
+    m.position.set(this.x + shake, lift - mid * w * k * cosP, this.z + mid * w * k * sinP); m.quaternion.copy(cam.quaternion);
     m.renderOrder = this.type === 'nid' ? 4 : 10 + this.z; m.material.opacity = alpha; m.material.color.set(light); if (flash > 0) m.material.color.lerp(RED, flash * .55);
     for (const p of this.parts) p.visible = alpha === 1 && (!p.userData.plein || this.full);
     const f = this.flag; if (!f) return; f.quaternion.copy(cam.quaternion); f.renderOrder = m.renderOrder + .05; const P = f.geometry.attributes.position, g = f.userData.g;

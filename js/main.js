@@ -166,11 +166,12 @@ function tap(x, y) {
   }
   const on = world.hit(S, x, y); if (!on) return ui.close();
   if (on.w) { sfx('tap'); return ui.open('wall'); }
+  if (on.l) { sfx('tap'); const H = world.houses.get(on.t); if (H) H.pop = 1; return ui.open(on.l); }
   if (on.d) { sfx('tap'); const D = world.drakes.get(on.d); if (D) D.pop = 1; return ui.open('dragon', on.d); }
   if (OBSTACLES[on.b.type]) { sfx('tap'); const H = world.houses.get(on.b.id); if (H) H.pop = 1; return ui.open('obstacle', on.b.id); }
   const hit = on.b; const H = world.houses.get(hit.id); if (H) H.pop = 1; if (hit.type === 'nid') world.glow(hit.id);
   sfx('tap');
-  if (hit.type === 'couvoir' && S.eggs.some((e) => e.until <= Date.now())) return ui.open('fusion');
+  if ((hit.type === 'creuset' && !hit.until) || hit.type === 'couvoir' && S.eggs.some((e) => e.until <= Date.now())) return ui.open('fusion');
   if ((hit.type === 'puits' && hit.pend >= 20) || (hit.type === 'nid' && ELS.some((e) => S.pend[e] >= 4))) return app.collect();
   ui.open('building', hit.id);
 }
@@ -195,7 +196,7 @@ addEventListener('visibilitychange', () => { release(); if (document.hidden && a
 async function start(data) {
   const kept = G.load() || (data?.S?.v === 1 ? G.migrate(data.S) : null), S = app.S = kept || G.fresh();
   const mine = [...new Set(S.dragons.map((d) => artOf(d.sp)))];
-  await Promise.all([loaded([...new Set(app.S.buildings.map((b) => imageOf(b.type, b.lv, G.shown(app.S, b)))), ...(S.wall ? [`r_${S.wall.lv}`] : []), ...Object.keys(OBSTACLES).map((k) => `o_${k}`), ...mine.flatMap((d) => viewsOf(d).map((v) => `d_${d}${v}`)), ...ELS.map((e) => `d_${e}d`)]), Promise.race([document.fonts?.load('20px "Lilita One"'), new Promise((r) => { setTimeout(r, 2500); })]).catch(() => {})]);
+  await Promise.all([loaded([...new Set(app.S.buildings.map((b) => imageOf(b.type, b.lv, G.shown(app.S, b)))), ...(S.wall ? [`r_${S.wall.lv}`] : []), ...Object.keys(OBSTACLES).map((k) => `o_${k}`), 'l_antre', 'l_livre', 'l_chantier', 'l_drakkar', ...mine.flatMap((d) => viewsOf(d).map((v) => `d_${d}${v}`)), ...ELS.map((e) => `d_${e}d`)]), Promise.race([document.fonts?.load('20px "Lilita One"'), new Promise((r) => { setTimeout(r, 2500); })]).catch(() => {})]);
   document.getElementById('load')?.remove();
   const before = S.eclats, away = Date.now() - S.last; G.tick(S); setMute(S.mute); world.fit(); ui.hud();
   if (!S.fusions) ui.welcome(); else if (away > 6e4 && before >= 0) ui.toast('Bon retour ! Tes puits et tes nids ont travaillé.');

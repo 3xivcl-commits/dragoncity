@@ -11,6 +11,9 @@ const TAU = Math.PI * 2, INK = '#2b1a12', HOVER = .75;
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v)), low = (h) => (hexDist(h, { q: 0, r: 0 }) > 3 ? -.12 : 0);
 
+// Lieux autour de l'île : image, panneau ouvert, nom, place sur un écran haut puis sur un écran large, flottement [hauteur, ampleur, vitesse]
+export const PLACES = [['antre', 'dragons', 'Dragons', [-2.9, -8.5], [-9.6, -2.6], [-.3, 0, 0]], ['livre', 'grimoire', 'Grimoire', [2.9, -8.1], [9.6, -2.8], [.35, .14, 1.5]], ['chantier', 'build', 'Bâtir', [-2.15, 8.7], [-8.9, 4], [-.4, .04, 1.1]], ['drakkar', 'raid', 'Jouer', [2.1, 8.8], [9, 4.2], [-.4, .07, 1.3]]];
+
 const EDGES = allHexes(5).flatMap(({ q, r }) => SIDES.map((_, s) => [q, r, s])).filter(okEdge).map((e) => ({ e, k: e.join(), s: e[2], ...edgeLine(e) }));
 const EDGE = new Map(EDGES.map((o) => [o.k, o]));
 const gap = (o, p) => { const dx = o.x2 - o.x1, dy = o.y2 - o.y1, t = clampN((p.x - o.x1) * dx + (p.y - o.y1) * dy, 0, 1); return Math.hypot(o.x1 + dx * t - p.x, o.y1 + dy * t - p.y); };
@@ -48,10 +51,10 @@ export class World {
     const w0 = this.W; this.W = innerWidth; this.H = innerHeight; const r = this.r = Math.min(2, devicePixelRatio || 1); this.cv.width = this.W * r; this.cv.height = this.H * r;
     this.R.setSize(this.W, this.H, false); this.cam.aspect = this.W / this.H; if (w0 !== this.W) this.fit(this.raid); else { this.#offset(); this.#aim(); }
   }
-  #offset() { const { W, H, raid } = this; this.cam.setViewOffset(W, H, 0, -H * (W < H ? (raid ? -.03 : .02) : raid ? -.105 : .055), W, H); }
+  #offset() { const { W, H, raid } = this; this.cam.setViewOffset(W, H, 0, -H * (W < H ? (raid ? -.03 : 50 / H) : raid ? -.105 : .055), W, H); }
   fit(raid = false) {
     this.raid = raid; const { W, H } = this, tall = W < H; this.#offset();
-    this.far = this.dist = tall ? Math.min(38, (raid ? 16 : 13.4) * H / W) : raid ? 27 : 20.5; this.far *= 1.12; this.tx = 0; this.tz = 0; this.#aim();
+    this.far = this.dist = tall ? Math.min(38, raid ? 16 * H / W : Math.max(29.5, 14 * H / W)) : raid ? 27 : 20.5; this.far *= 1.12; this.tx = 0; this.tz = 0; this.#aim();
   }
   #aim() {
     this.dist = clampN(this.dist, 7, this.far); const b = this.raid ? 9 : 6; this.tx = clampN(this.tx, -b, b); this.tz = clampN(this.tz, this.raid ? -7 : -4, this.raid ? 8 : 5);
@@ -73,6 +76,7 @@ export class World {
       const p = hexPos(b.q, b.r), u = this.unit(p.x, p.y), [w, mid] = FIT[b.type], [x, y] = this.toScreen(p.x, p.y), lowY = y + Math.min(mid * w, .62) * u, k = b.type === 'nid' ? .6 : 1;
       if (Math.abs(sx - x) < Math.max(22, w * .46 * u) && sy < lowY && sy > y - Math.max(22, topOf(b.type, b.lv) * u * k)) return { b };
     }
+    for (const [t, l, , a, b] of PLACES) { const [X, Z] = this.W < this.H ? a : b, u = this.unit(X, Z), [w, mid, ra] = FIT[t], [x, y] = this.toScreen(X, Z); if (Math.abs(sx - x) < Math.max(26, w * .5 * u) && sy < y + Math.max(24, mid * w * u + 24) && sy > y - Math.max(26, (ra - mid) * w * u + 8)) return { l, t }; }
     for (const [id, D] of [...this.drakes].sort((a, c) => c[1].z - a[1].z)) { const u = this.unit(D.x, D.z), [x, y] = this.toScreen(D.x, D.z, D.y); if (typeof id === 'number' && Math.abs(sx - x) < u * .5 && sy < y + u * .15 && sy > y - u) return { d: id }; }
     if (S.wall?.seg.length && this.edgeAt(sx, sy + 8, .3, new Set(S.wall.seg.map(String)))) return { w: true };
     return null;
@@ -133,10 +137,12 @@ export class World {
       const g = b.guard && S.dragons.find((d) => d.id === b.guard); if (g) { this.#guard(H, b.id, g, dt, {}); seen.add('g' + b.id); }
     }
     for (const o of S.obst) { const p = hexPos(o.q, o.r), H = this.#house(o.id, o.type, p.x, p.y, ''); seen.add(o.id); H.draw(this.cam, dt, this.t, { alpha: o.until ? .62 : 1, light: L, shake: o.until && !calm ? Math.sin(this.t * 40) * .015 : 0 }); }
+    const free = !pick && !murs; for (const [t, , , a, b, [h, amp, v]] of PLACES) { const [x, z] = this.W < this.H ? a : b, H = this.#house(t, t, x, z, ''), s = calm ? 0 : Math.sin(this.t * v + x); seen.add(t); H.sh.position.y = -.39; H.draw(this.cam, dt, this.t, { light: L, lift: h + s * amp, alpha: free ? 1 : .45 }); }
     this.#prune(this.houses, seen);
     let room = 20; for (const N of nests(S)) { const spots = this.homes.get(N.b.id); for (const d of N.list.filter((x) => !x.away).slice(-Math.min(6, spots.length - 1))) { if (room-- <= 0) break; const D = this.#drake(d.id, d.sp, .86); D.id = d.id; D.level(d.lv); D.rare(d.ra); D.shine(d.pearl); seen.add(d.id); D.draw(this.cam, dt, this.t, { ...this.#roam(D, spots, dt), light: L }); } }
     const W = S.wall?.seg || []; if (this.wallOf !== W.join('|')) { this.wallOf = W.join('|'); this.wallSet = new Set(W.map(String)); this.wallL = W.map((e) => EDGE.get(e.join())); } this.walls.draw(this.wallL, S.wall?.lv || 1, L);
     this.#prune(this.drakes, seen); this.#render(); if (murs) this.#edges();
+    if (free) { for (const [t, , name, a, b] of PLACES) { const [X, Z] = this.W < this.H ? a : b, [x, y] = this.toScreen(X, Z), [w, mid] = FIT[t]; this.label(name, x, y + Math.max(16, mid * w * this.unit(X, Z) * .9 + 15), '#fff6df', 17); } const c = S.buildings.find((b) => b.type === 'creuset'); if (c && !c.until) { const p = hexPos(c.q, c.r), [x, y] = this.toScreen(p.x, p.y); this.label('Creuset', x, y + .62 * this.unit(p.x, p.y) + 6, '#ffe39a', 17); } }
     // Travaux et bulles d'état
     for (const b of [...S.buildings, ...S.obst]) {
       const p = hexPos(b.q, b.r), z = this.unit(p.x, p.y), [x, y0] = this.toScreen(p.x, p.y), y = y0 - (b.type === 'nid' ? .95 : topOf(b.type, b.lv)) * z;

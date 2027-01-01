@@ -68,14 +68,12 @@ export class UI {
     const pend = ELS.some((e) => S.pend[e] >= 4) || S.buildings.some((b) => b.pend >= 20);
     let h = `<div class="top"><div class="chipbar num${this.known().length > 6 ? ' two' : ''}"><span title="Éclats" style="color:#d9b36a">${I.gem}${n(S.eclats)}</span>${this.known().map((e) => `<span title="${ELEMENTS[e].name}"><span class="el" style="background:${ELEMENTS[e].c};width:21px;height:21px">${SVG(ICONS[e])}</span>${n(S.ess[e])}</span>`).join('')}</div>`;
     if (q) { const [a, b] = q.p(S), ok = a >= b; h += `<button class="quest ${ok ? 'done' : ''}" data-act="quest"><span>${q.t}</span><small>${ok ? `Récupérer ${n(q.e)} éclats` : `${Math.min(a, b)} sur ${b}, récompense ${n(q.e)}`}</small></button>`; }
-    const due = G.toClaim(S); h += `<div class="tools"><button class="sq" data-act="open:goals" aria-label="Missions${due ? `, ${due} à récupérer` : ''}" title="Missions">${I.goals}${due ? `<span class="dot">${due}</span>` : ''}</button><button class="sq" data-act="open:relics" aria-label="Reliques" title="Reliques">${I.relic}</button><button class="sq" data-act="open:skin" aria-label="Apparence" title="Apparence">${I.skin}</button><button class="sq" data-act="mute" aria-label="${S.mute ? 'Activer' : 'Couper'} le son">${S.mute ? I.mute : I.sound}</button></div></div>`;
+    const due = G.toClaim(S); h += `<div class="tools">${pend && !this.app.place ? `<button class="btn" data-act="collect">${I.gem}Récolter</button>` : ''}<button class="sq" data-act="open:goals" aria-label="Missions${due ? `, ${due} à récupérer` : ''}" title="Missions">${I.goals}${due ? `<span class="dot">${due}</span>` : ''}</button><button class="sq" data-act="open:relics" aria-label="Reliques" title="Reliques">${I.relic}</button><button class="sq" data-act="open:skin" aria-label="Apparence" title="Apparence">${I.skin}</button><button class="sq" data-act="mute" aria-label="${S.mute ? 'Activer' : 'Couper'} le son">${S.mute ? I.mute : I.sound}</button></div></div>`;
     if (this.app.place?.wall) h += `<div class="mid murs"><b>Murs : ${S.wall.seg.length} sur ${G.segMax(S)}</b><button class="btn alt" data-act="autoWall">Enceinte auto</button><button class="btn red" data-act="noWall">Tout reprendre</button><button class="btn" data-act="cancelPlace">Terminé</button></div>`;
     else if (this.app.place) h += `<div class="mid"><button class="btn red" data-act="cancelPlace">Annuler le placement</button></div>`;
     else {
-      h += `<div class="mid">${pend ? `<button class="btn" data-act="collect">${I.gem}Tout récolter</button>` : ''}</div><nav class="dock">
-      <button data-act="open:dragons">${I.dragons}Dragons</button><button data-act="open:grimoire">${I.book}Grimoire</button>
-      <button class="main" data-act="open:fusion">${I.fusion}Creuset${ready ? `<span class="dot">${ready}</span>` : ''}</button>
-      <button data-act="open:raid">${I.raid}Jouer</button><button data-act="open:build">${I.build}Bâtir</button></nav>`;
+      // Les lieux dessinés autour de l'île remplacent la barre ; ces boutons ne servent qu'au clavier et aux lecteurs d'écran
+      h += `<nav class="dock"><button data-act="open:dragons">Dragons</button><button data-act="open:grimoire">Grimoire</button><button data-act="open:fusion">Creuset${ready ? `, ${ready} prêt` : ''}</button><button data-act="open:raid">Jouer</button><button data-act="open:build">Bâtir</button></nav>`;
     }
     if (h !== this.rend) { this.rend = h; $('#hud').innerHTML = h; }
   }
@@ -218,6 +216,7 @@ export class UI {
       f = baby ? `<span class="why">${why}</span><button class="btn big" data-act="open:dragon:${baby.id}">Faire grandir ${SPECIES[baby.sp].name}</button>` : `${why ? `<span class="why">${why}</span>` : ''}<button class="btn red big" data-act="fuse" ${why ? 'disabled' : ''}>Fusionner, ${G.fuseCost(a, b)} ${I.gem}</button>`;
     } else h += `<p class="muted">Réunis deux dragons : leurs essences se combinent et leurs gènes se transmettent. Les parents ne disparaissent pas, ils se reposent. Mélange du jour, deux fois plus probable : <b>${S.found[daily] ? SPECIES[daily].name : 'espèce inconnue'}</b> ${raw(daily)}</p>`;
     h += `<h3>Tes dragons (${S.dragons.length + S.eggs.length} sur ${G.housing(S)} places)</h3>${this.picker((d) => ({ act: 'slot', on: d.id === m.a || d.id === m.b, rest: 1 }))}`;
+    const pot = S.buildings.find((x) => x.type === 'creuset'); if (pot) h += `<div class="row"><button class="btn alt" data-act="open:building:${pot.id}">Améliorer ou déplacer le creuset</button></div>`;
     return { t: 'Le creuset', b: h, f };
   }
   slot(id) { const m = this.mix; id = +id; if (m.a === id) m.a = null; else if (m.b === id) m.b = null; else if (!m.a) m.a = id; else m.b = id; this.draw(); if (m.a && m.b) $('#panel .body').scrollTop = 0; }

@@ -15,7 +15,7 @@ Règles générales : plus de silhouette de tyrannosaure, jamais de torse humain
 - À refaire : Ténébril (bras dans les ailes), Solarion, Cendrombre, Abyssaure, Florilys, Venimorne, Luminerre, Néantyx, Blizzombre, Diamantin, Séismaure.
 Peindre d'abord la seule vue de trois quarts de chacun, la faire valider, puis seulement les neuf autres vues.
 
-Déjà en place pour les âges : un dragon est adulte au niveau 4 (`ADULT`, js/data.js) et seuls les adultes ont des petits ; repas à moitié prix avant. Obstacles : un repousse toutes les 8 heures, six au plus.
+Déjà en place pour les âges : un dragon est adulte au niveau 4 (`ADULT`, js/data.js) et seuls les adultes ont des petits ; repas à moitié prix avant. La barre du bas est remplacée par des lieux autour de l'île (`PLACES`, js/world.js ; images `img/l_*.webp`). Obstacles : un repousse toutes les 8 heures, six au plus.
 
 ## 2. Trois âges par dragon
 Demande : le dragon naît bébé, devient adulte au niveau 4, puis « apex » après le niveau 8, moins mignon et plus dangereux.
