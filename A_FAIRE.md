@@ -8,7 +8,8 @@ Reste : vues de BG (f, vd, vp, vq), BO (q, remplacée par vq), MO (vq), MN (vf),
 
 ### Choix de l'utilisateur (1er janvier), à suivre avant tout
 Règles générales : plus de silhouette de tyrannosaure, jamais de torse humain ni de tétons, de préférence des bras et des ailes ; il aime moins les serpents et les gros sans ailes.
-- Nouveau gardé tel quel : Braisillon, Feuillard, Givrelame, Geysaure, Obsidrage, Mangrovin, Banquisard.
+- Nouveau gardé tel quel : Feuillard, Givrelame, Geysaure, Obsidrage, Mangrovin, Banquisard.
+- Braisillon : corps de l'ancien (sans torse humain) avec la tête du nouveau ; bébé et apex à raccorder ensuite.
 - Nouveau à repeindre (erreurs) : Ondelin, Basaltin (+ petites ailes), Auréon (+ bras), Ambregriffe, Irisaile, Halogivre ; Crépitin (allure de l'ancien, avec des bras, petit) ; Éclipsion (+ bras) ; Grêlonde (tête de l'ancien).
 - Ancien gardé, sans le torse humain : Branderonce, Thermidrac, Voltanguille, Limonstre, Rosegel, Aimantaure, Quartzile ; Fulgurion (mélange des deux) ; Pollenclair (ailes du nouveau).
 - À refaire : Ténébril (bras dans les ailes), Solarion, Cendrombre, Abyssaure, Florilys, Venimorne, Luminerre, Néantyx, Blizzombre, Diamantin, Séismaure.

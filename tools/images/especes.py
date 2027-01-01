@@ -1,7 +1,7 @@
 """Peint les 67 dragons, chacun avec sa morphologie (M_ et F_), sans armure ni objet : une vue de face trois quarts, puis quatre autres angles tirés de la première.
 
   CF_ACCOUNT_ID=... python3 especes.py peindre DOSSIER [ESPECES] [VUES séparées par des virgules] [GRAINE]   reprend où il s'est arrêté, s'arrête au quota
-  CF_ACCOUNT_ID=... python3 especes.py retoucher SOURCE DOSSIER ESPECES [GRAINE]   repart d'un ancien dessin sans le torse humain
+  CF_ACCOUNT_ID=... python3 especes.py retoucher SOURCE DOSSIER ESPECES [GRAINE] [DOSSIER DES TÊTES]   repart d'un ancien dessin sans le torse humain
   python-avec-rembg especes.py decouper DOSSIER [ESPECES]     découpe, écrit img/d_*.webp et js/vues.js (espèces complètes seulement)
   python3 especes.py planche DOSSIER                          planche de contrôle DOSSIER/planche_*.png
 Le jeton d'API n'est jamais ici : le réseau de l'environnement l'ajoute aux requêtes.
@@ -137,9 +137,9 @@ def appel(champs, ref=None):
     url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CF_ACCOUNT_ID']}/ai/run/@cf/black-forest-labs/flux-2-klein-4b"
     B = uuid.uuid4().hex; body = b''
     for k, v in champs.items(): body += f'--{B}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
-    if ref:
-        b = io.BytesIO(); Image.open(ref).convert('RGB').resize((512, 512), Image.LANCZOS).save(b, 'PNG')
-        body += f'--{B}\r\nContent-Disposition: form-data; name="input_image_0"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + b.getvalue() + b'\r\n'
+    for i, r_ in enumerate(ref if isinstance(ref, list) else [ref] if ref else []):
+        b = io.BytesIO(); Image.open(r_).convert('RGB').resize((512, 512), Image.LANCZOS).save(b, 'PNG')
+        body += f'--{B}\r\nContent-Disposition: form-data; name="input_image_{i}"; filename="a{i}.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + b.getvalue() + b'\r\n'
     body += f'--{B}--\r\n'.encode(); err = ''
     for i in range(3):
         try:
@@ -169,19 +169,20 @@ def peindre(D, ids, vues, graine):
     print('quota épuisé :' if arret else 'terminé', *arret[:1]); print(sum(os.path.exists(f'{D}/v_{d}_{v}.png') for d in ids for v in VUES), 'images sur', len(ids) * 10)
 
 # L'utilisateur préfère l'ancien dessin de ces espèces : on part de lui en remplaçant seulement le torse humain. OG : le nouveau corps avec la tête de l'ancien.
-GARDE = {'BS': '', 'BG': '', 'MO': '', 'MR': '', 'SG': '', 'OR': '', 'GR': '', 'BO': 'The body is slimmer, the wings are longer, blazing orange and yellow.', 'SO': 'The wings are bigger butterfly wings, bright yellow with wide violet edges.',
- 'OG': 'The head becomes the head of a noble griffin: white feathers, a short curved orange eagle beak, fierce golden eyes, ice crystal crest.'}
+TETE = ' The head is replaced by the head of the dragon in the second image: same snout, same horns, same crest, same eyes, well attached to the neck. Everything below the neck comes from the first image.'
+GARDE = {'B': 'Big red wings, lava cracks and flame at the tail tip stay.' + TETE, 'BS': '', 'BG': '', 'MO': '', 'MR': '', 'SG': '', 'OR': '', 'GR': '', 'BO': 'The body is slimmer, the wings are longer, blazing orange and yellow.', 'SO': 'The wings are bigger butterfly wings, bright yellow with wide violet edges.',
+ 'OG': 'The head is a noble griffin head with white feathers, a short curved orange eagle beak, fierce golden eyes and an ice crystal crest.' + TETE}
 GP = ("Edit this picture. Keep the same dragon: same colors, same wings, same horns, same tail, same standing pose, same art style. %s "
       "Its torso is redesigned as an animal reptile belly: smooth pear-shaped rounded body, narrow sloping shoulders, one single column of wide horizontal snake belly scales running without interruption from the throat to the tail. "
       "No pectoral muscles, no nipples, no abs, no navel, no human chest, slim reptile arms without biceps. Nothing worn, nothing held. "
       "Complete correct anatomy: exactly one head, %s, one tail visible to its very tip. Entire dragon inside the frame with wide margin, flat uniform plain %s background, no shadow, no text.")
 
-def retoucher(SRC, D, ids, graine=7):
-    """Vue d tirée d'un dessin choisi : SRC/v_ESPECE_d.png devient D/v_ESPECE_d.png."""
+def retoucher(SRC, D, ids, graine=7, TET=None):
+    """Vue d tirée d'un dessin choisi : SRC/v_ESPECE_d.png devient D/v_ESPECE_d.png. TET : dossier du dessin qui prête sa tête (B, OG)."""
     def un(d):
         f = f'{D}/v_{d}_d.png'
         if os.path.exists(f): return
-        try: open(f + '.t', 'wb').write(appel(dict(prompt=GP % (GARDE[d], M_[MORPHO[d]][1], fond(d)), width=1024, height=1024, seed=graine), f'{SRC}/v_{d}_d.png')); os.replace(f + '.t', f)
+        try: open(f + '.t', 'wb').write(appel(dict(prompt=GP % (GARDE[d], M_[MORPHO[d]][1], fond(d)), width=1024, height=1024, seed=graine), [f'{SRC}/v_{d}_d.png'] + ([f'{TET}/v_{d}_d.png'] if TET else []))); os.replace(f + '.t', f)
         except Exception as e: print(d, e)
     os.makedirs(D, exist_ok=True)
     with F.ThreadPoolExecutor(6) as x: list(x.map(un, ids))
@@ -248,6 +249,6 @@ if __name__ == '__main__':
     a = sys.argv; ids = a[3].split(',') if len(a) > 3 and a[3] != '-' and a[1] != 'retoucher' else list(E)
     if a[1] == 'peindre': peindre(a[2], ids, a[4].split(',') if len(a) > 4 else VUES, int(a[5]) if len(a) > 5 else 6)
     elif a[1] == 'decouper': decouper(a[2], ids)
-    elif a[1] == 'retoucher': retoucher(a[2], a[3], a[4].split(','), int(a[5]) if len(a) > 5 else 7)
+    elif a[1] == 'retoucher': retoucher(a[2], a[3], a[4].split(','), int(a[5]) if len(a) > 5 else 7, a[6] if len(a) > 6 else None)
     elif a[1] == 'ages': ages(a[2], ids, int(a[4]) if len(a) > 4 else 7)
     else: planche(a[2])
