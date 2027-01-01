@@ -182,7 +182,7 @@ export function move(s, b, q, r) {
 export function fuseBlock(s, a, b, now = Date.now()) {
   if (!a || !b) return 'Choisis deux dragons.';
   if (a.id === b.id) return 'Il faut deux dragons différents.';
-  const p = [a, b].find((d) => d.lv < ADULT); if (p) return `${SPECIES[p.sp].name} est encore un bébé : il pourra fusionner au niveau ${ADULT}.`;
+  const p = [a, b].filter((d) => d.lv < ADULT).map((d) => SPECIES[d.sp].name); if (p.length) return `Les deux parents doivent être adultes, niveau ${ADULT}. Encore bébé${p[1] ? 's' : ''} : ${p.join(' et ')}.`;
   if (a.rest > now || b.rest > now) return 'Un des parents se repose encore.';
   if (s.eggs.length >= slots(s)) return 'Le couvoir est plein.';
   if (s.dragons.length + s.eggs.length >= housing(s)) return 'Tes nids sont pleins : libère un dragon ou agrandis un nid.';
