@@ -117,6 +117,11 @@ POSE = 'The pose also changes: the dragon is now '
 P = ("The exact same dragon creature as in the reference image: same colors, same scales, same horns, same body shape, same proportions, same art style, still a wild bare beast with a smooth belly of horizontal snake scales, no pectoral muscles, no nipples. The camera angle changes: %s "
      "Full body, centered with margin, flat uniform plain %s background, no ground, no shadow, no text, one single dragon. "
      "Complete correct anatomy: exactly one head, %s, only one tail visible to its very tip, the entire body inside the frame with wide empty margin around it. ")
+# Trois âges : bébé (niveaux 1 à 3) et apex (9 et plus) sont peints d'après la vue adulte, sans changer d'espèce.
+AGES = {
+ 'bebe': ("The same dragon species as in the reference image, but as a newborn BABY: irresistibly cute kawaii hatchling, huge round head almost as big as the body, very big round shiny sparkling eyes, chubby cheeks, short rounded snout with a small happy smile, chubby little round body, very short stubby limbs, tiny wings, tiny soft horn buds, short tail, playful innocent pose. Same colors and same element as the reference, much simpler and softer details, no fangs. "),
+ 'apex': ("The same dragon species as in the reference image, but evolved into its ultimate APEX form: far more impressive, majestic and dangerous, sleek powerful predator body, longer neck, dynamic menacing low stalking pose, sharp narrow glowing eyes, long elegant swept-back horns, long sharp claws and fangs, much larger dramatic wings, longer tail, jagged spiked silhouette, deeper richer darker colors with strong glowing accents, its element erupting spectacularly from the body along the spine, wings and tail. Awe-inspiring legendary creature, still the same species and same color scheme. "),
+}
 fond = lambda d: 'light grey' if 'G' not in d or d == 'BMSOGR' else 'dark green' if 'B' in d else 'dark burgundy red'
 class Quota(Exception): pass
 
@@ -154,6 +159,15 @@ def peindre(D, ids, vues, graine):
     for lot in ([(d, 'd') for d in ids if 'd' in vues], [(d, v) for d in ids for v in vues if v != 'd']):
         with F.ThreadPoolExecutor(6) as x: list(x.map(un, lot))
     print('quota épuisé :' if arret else 'terminé', *arret[:1]); print(sum(os.path.exists(f'{D}/v_{d}_{v}.png') for d in ids for v in VUES), 'images sur', len(ids) * 10)
+
+def ages(D, ids, graine=7):
+    """Essai : vue d en bébé et en apex, d'après la vue adulte DOSSIER/v_ESPECE_d.png."""
+    for d in ids:
+        for k, t in AGES.items():
+            f = f'{D}/v_{d}_{k}.png'
+            if os.path.exists(f): continue
+            try: open(f, 'wb').write(appel(dict(prompt=t + S.replace('fierce confident dragon face with a long reptile snout, ', '' if k == 'bebe' else 'fierce dragon face with a long reptile snout, ') % (fond(d), M_[MORPHO[d]][1]), width=1024, height=1024, seed=graine), f'{D}/v_{d}_d.png'))
+            except Quota as e: return print('quota épuisé', e)
 
 def decouper(D, ids):
     import numpy as np, scipy.ndimage as nd
@@ -206,4 +220,5 @@ if __name__ == '__main__':
     a = sys.argv; ids = a[3].split(',') if len(a) > 3 and a[3] != '-' else list(E)
     if a[1] == 'peindre': peindre(a[2], ids, a[4].split(',') if len(a) > 4 else VUES, int(a[5]) if len(a) > 5 else 6)
     elif a[1] == 'decouper': decouper(a[2], ids)
+    elif a[1] == 'ages': ages(a[2], ids, int(a[4]) if len(a) > 4 else 7)
     else: planche(a[2])
