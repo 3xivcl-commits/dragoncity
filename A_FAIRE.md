@@ -45,3 +45,10 @@ Dessins (trois quarts) dans `tools/images/encours` ; `_A` et `_B` quand il y a d
 - Méthode qui marche pour les anciens : coller un ventre à plaques (`tools/images/ventre.py`), puis retouche légère « Retouch this picture lightly. Keep everything exactly as it is » en nommant les traits à garder. Ne jamais nommer ce qu'on ne veut pas voir.
 - À ne pas utiliser tel quel : la commande `retoucher` avec la consigne `GP` actuelle (elle efface roses, braises, couleurs).
 - Après validation : les 9 autres vues, puis bébés et apex.
+
+### Choix de l'utilisateur sur la nuit 2
+- Je garde : Branderonce, Florilys, Venimorne, Luminerre, Néantyx, Séismaure ; version A : Pollenclair, Crépitin, Éclipsion, Cendrombre ; version B : Fulgurion.
+- Gardés mais à corriger : Limonstre (bout de la queue), Rosegel, Aimantaure, Quartzile (bas du corps), Grêlonde (rien), Ondelin A, Auréon, Abyssaure (queue), Basaltin A, Ambregriffe, Halogivre, Diamantin (deuxième aile), Blizzombre (erreur de génération).
+- À refaire : Braisillon et son apex (pas de tête de T. rex, tête plus dragon), Thermidrac (reprendre le tout premier dessin), Voltanguille (garder l'ancien), Irisaile (proche de la première version, sans erreur), Ténébril, Solarion.
+- Remarque de l'utilisateur : les 4 pattes et les semi-serpents sortent mal. Cause : profil (aile cachée) et anneau fermé. Solution : pose de trois quarts face avec deux ailes ouvertes ; corps en S ouvert, une seule queue.
+- Nuit 3 prête : `tools/images/nuit3/nuit3.py DOSSIER` (retouche, pose, refaire, puis apex). Thermidrac (`src/BG`) et Voltanguille (`src/MO`) : premier dessin repris tel quel. Page de choix : `tools/images/page`.
