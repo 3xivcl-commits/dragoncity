@@ -38,3 +38,10 @@ Seulement après validation de tous les dessins, avec l'accord de l'utilisateur 
 
 ## Plus tard
 Arène en ligne à héberger, saisons, clans, panoramas du récif, de la forêt et de la citadelle.
+
+## Nuit 2 : 30 dragons repeints, en attente de validation
+
+Dessins (trois quarts) dans `tools/images/encours` ; `_A` et `_B` quand il y a deux versions, `B_apex` = essai d'apex. L'utilisateur choisit sur la page de choix.
+- Méthode qui marche pour les anciens : coller un ventre à plaques (`tools/images/ventre.py`), puis retouche légère « Retouch this picture lightly. Keep everything exactly as it is » en nommant les traits à garder. Ne jamais nommer ce qu'on ne veut pas voir.
+- À ne pas utiliser tel quel : la commande `retoucher` avec la consigne `GP` actuelle (elle efface roses, braises, couleurs).
+- Après validation : les 9 autres vues, puis bébés et apex.
