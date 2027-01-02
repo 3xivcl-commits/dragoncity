@@ -1,6 +1,6 @@
 // Validation des données venues d'autres joueurs. Partagé par le serveur et les duels par code.
-import { RELICS, MAX_RANK, maxRank, cleanSkin } from './content.js';
-import { ELS, SPECIES, TRAITS, BUILDINGS, MAX_LV, allHexes, okEdge, wallMax, raOf, legend } from './data.js';
+import { RELICS, maxRank, cleanSkin } from './content.js';
+import { TOP_LV, ELS, SPECIES, TRAITS, BUILDINGS, MAX_LV, allHexes, okEdge, wallMax, raOf, legend } from './data.js';
 
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
@@ -8,8 +8,8 @@ const HEX = new Set(allHexes().map((h) => h.q + ',' + h.r));
 
 /** Copie propre d'un dragon, ou null s'il est impossible. */
 export function cleanDragon(d) {
-  if (!d || !own(SPECIES, d.sp) || !own(TRAITS, d.trait) || !int(d.lv, 1, 10 + 5 * MAX_RANK)) return null;
-  const rk = d.rk ?? 0; if (!int(rk, 0, maxRank(d)) || d.lv > 10 + 5 * rk) return null;
+  if (!d || !own(SPECIES, d.sp) || !own(TRAITS, d.trait) || !int(d.lv, 1, TOP_LV)) return null;
+  const rk = d.rk ?? 0; if (!int(rk, 0, maxRank(d)) || d.lv > 8 + Math.min(2, rk)) return null;
   if (d.relic && (!own(RELICS, d.relic.k) || !int(d.relic.r, 1, 4))) return null;
   if (d.ra !== undefined && !int(d.ra, 1, 3)) return null;
   if (!Array.isArray(d.g) || d.g.length !== 3 || !d.g.every((x) => int(x, 0, 10))) return null;

@@ -1,5 +1,5 @@
 // Simulation des raids et des incursions, sans rendu. Les événements visuels sortent par `events`.
-import { BUILDINGS, REACTIONS, SPECIES, SPECIES_IDS, PRIMES, LEADS, boost, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine } from './data.js';
+import { WAKE, lvOfPow, BUILDINGS, REACTIONS, SPECIES, SPECIES_IDS, PRIMES, LEADS, boost, SIDES, allHexes, hexDist, hexPos, key, rngFrom, edgeOf, edgeLine } from './data.js';
 import { build, planOf, planFor } from './plans.js';
 import { stats, newDragon } from './fusion.js';
 import { STAGES, RAIDS, TRIALS, biomeOf, biomeFactor, RELIC_IDS } from './content.js';
@@ -248,12 +248,13 @@ export function resim({ base, army, seed, log, ticks, biome = null, force = 1, r
 
 const wildDragon = (rnd, tierMax, lv) => {
   const n = Math.min(3, 1 + Math.floor(rnd() * tierMax)), els = PRIMES.map((e) => [rnd(), e]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
-  const d = grow(newDragon(key(els), rnd), lv), h = d.g[0] * 16 + d.g[1] * 4 + d.g[2] + els[0].charCodeAt(0);
+  const d = grow(newDragon(key(els), rnd), lv), k = Math.max(1, Math.min(25, Math.floor(lv))), h = d.g[0] * 16 + d.g[1] * 4 + d.g[2] + els[0].charCodeAt(0);
   if (lv >= 6 && h % 4 === 0) { const l = SPECIES_IDS.filter((s) => s.length === n && /[LN]/.test(s) && (lv >= 10 || !s.includes('N'))); if (l.length) d.sp = l[h * 7 % l.length]; } // une base sur quatre découvre Lumière, puis Ombre
-  const x = (d.g[0] * 7 + d.g[1] * 3 + d.g[2] + d.lv * 5) % 20; // rareté tirée de ses gènes
-  d.ra = d.lv < 5 ? 1 : x < 1 ? 3 : x < 5 ? 2 : 1; return d;
+  const x = (d.g[0] * 7 + d.g[1] * 3 + d.g[2] + k * 5) % 20; // rareté tirée de ses gènes
+  d.ra = k < 5 ? 1 : x < 1 ? 3 : x < 5 ? 2 : 1; return d;
 };
-const grow = (d, lv) => { d.lv = Math.max(1, Math.min(25, Math.floor(lv))); d.rk = Math.max(0, Math.ceil((d.lv - 10) / 5)); return d; };
+/** Dragon de la campagne : sa force suit une échelle continue de 1 à 25, `lv` n'est que le niveau affiché. */
+export const grow = (d, f) => { const k = Math.max(1, Math.min(25, Math.floor(f))); d.pw = (1 + .13 * (k - 1)) * (1 + .15 * Math.max(0, Math.ceil((k - 10) / 5))); d.q = (k - 1) / 24; d.lv = lvOfPow(d.pw / WAKE[k > 20 ? 3 : k > 15 ? 2 : k > 10 ? 1 : 0]); return d; };
 
 /** Base ennemie d'un niveau donné (0 = premier raid) : un village ouvert au début, puis une forteresse au plan choisi. Déterministe. */
 export function enemyBase(level, seed = level * 97 + 5, plan = planOf(level)) {

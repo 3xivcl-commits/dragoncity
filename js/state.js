@@ -1,5 +1,5 @@
 // Progression, économie et sauvegarde. Aucune dépendance au DOM ; les temps sont en millisecondes.
-import { ADULT, ELS, BUILDINGS, OBSTACLES, SPECIES, PRISM, MAX_LV, SPECIES_IDS, accordOf, legend, allHexes, hexDist, wallMax, okEdge, enclose, raOf } from './data.js';
+import { ADULT, TOP_LV, POW, WAKE, lvOfPow, ELS, BUILDINGS, OBSTACLES, SPECIES, PRISM, MAX_LV, SPECIES_IDS, accordOf, legend, allHexes, hexDist, wallMax, okEdge, enclose, raOf } from './data.js';
 import { STAGES, RAIDS, RELICS, FEATS, maxRank, TRIALS, GAMES, GAME_PAID, EVENTS, EVENT_ODDS, EVENT_PAY, eventMedal, dayKey, dailyTrial, levelCap, rollMissions, progress } from './content.js';
 import { relicDrop, reward } from './battle.js';
 import { breed, newDragon, dailySpecies } from './fusion.js';
@@ -13,7 +13,7 @@ const WILD = { ronce: [[-1, 1], [-3, 1], [0, 2], [-2, 2], [1, -3], [-2, -1], [2,
 export function fresh(now = Date.now(), rnd = Math.random) {
   const s = {
     v: 1, uid: 1, last: now, eclats: 500, ess: { B: 15, M: 15, S: 0, O: 0, G: 0, R: 0, L: 0, N: 0 },
-    pend: { B: 0, M: 0, S: 0, O: 0, G: 0, R: 0, L: 0, N: 0 }, buildings: [], obst: [], qv: 2, dragons: [], eggs: [], found: {},
+    pend: { B: 0, M: 0, S: 0, O: 0, G: 0, R: 0, L: 0, N: 0 }, buildings: [], obst: [], qv: 2, nv: 1, dragons: [], eggs: [], found: {},
     stars: STAGES.map(() => 0), rift: 0, held: 0, nextInc: 0, pity: 0, fusions: 0, quest: 0, team: [], daily: '', mute: false,
     trials: TRIALS.map(() => 0), games: {}, stat: {}, feat: {}, relics: [], mis: {}, skin: { th: 'origine', c: 'B', e: 'R', f: 'pointe' },
   };
@@ -55,11 +55,13 @@ export const shown = (s, b) => (b.type === 'puits' ? (b.pend < 20 ? 0 : b.pend /
 export const capS = (s) => 100 + sumLv(s, 'coffre') * 60;
 export const wellRate = (b) => 45 * b.lv ** 1.25; // éclats par minute
 export const wellCap = (b) => wellRate(b) * 60;
-export const essRate = (d) => 1.6 * (d.trait === 'prospecteur' ? 2 : 1) * (1 + .1 * (d.lv - 1)); // par minute, réparti
+export const essRate = (d) => 1.6 * (d.trait === 'prospecteur' ? 2 : 1) * (1 + .77 * (POW[d.lv] - 1)); // par minute, réparti
 export const incTime = (s, sp) => [0, 8, 20, 50, 150][SPECIES[sp].tier] * 1e3 * (1 - .1 * (lvOf(s, 'couvoir') - 1));
 export const restTime = (d) => [0, 10, 25, 45, 90][SPECIES[d.sp].tier] * 1e3 * (d.trait === 'infatigable' ? .5 : 1);
 export const fuseCost = (a, b) => 30 * (SPECIES[a.sp].tier + SPECIES[b.sp].tier);
-export const feedCost = (d) => ({ e: Math.round((d.lv < ADULT ? 30 : 60) * SPECIES[d.sp].tier * 1.45 ** (Math.min(d.lv, 10) - 1) * [0, 1.14, 1.17, 1.2, 1.2][SPECIES[d.sp].tier] ** Math.max(0, d.lv - 10)), s: Math.round((3 + 3 * d.lv) * (d.lv < ADULT ? .5 : 1) / Math.min(3, SPECIES[d.sp].els.length)) + 1 });
+// Repas : léger pour les bébés, un vrai choix de 4 à 8, un long objectif pour 9 et 10.
+const MEAL = [0, 30, 50, 90, 700, 1700, 3800, 9000, 38000, 120000], MEAL_S = [0, 4, 6, 8, 18, 30, 45, 65, 120, 200];
+export const feedCost = (d) => ({ e: (MEAL[d.lv] || 0) * SPECIES[d.sp].tier, s: Math.round((MEAL_S[d.lv] || 0) / Math.min(3, SPECIES[d.sp].els.length)) + 1 });
 export const upCost = (type, lv) => Math.round(BUILDINGS[type].cost * 2.1 ** lv / 10) * 10;
 export const upTime = (type, lv) => BUILDINGS[type].time * 1e3 * 2 ** lv;
 export const maxCount = (s, type) => BUILDINGS[type].max[lvOf(s, 'coeur') - 1];
@@ -242,7 +244,7 @@ export function feed(s, d) {
   return {};
 }
 // ---------- Éveil : un jumeau de la même espèce se fond dans le dragon ----------
-export const wakeCost = (d) => ({ e: Math.round(2500 * [0, .35, .6, 1, 1.5][SPECIES[d.sp].tier] * 4 ** (d.rk || 0)), s: 30 + 25 * (d.rk || 0) });
+export const wakeCost = (d) => ({ e: Math.round(6000 * [0, .35, .6, 1, 1.5][SPECIES[d.sp].tier] * 3 ** (d.rk || 0)), s: 50 + 35 * (d.rk || 0) });
 /** Jumeau sacrifié : le plus faible, jamais un gardien ni un membre de l'escouade. */
 export const twin = (s, d) => { const g = guards(s); return s.dragons.filter((x) => x !== d && x.sp === d.sp && !x.fav && !g.has(x.id) && !s.team.includes(x.id)).sort((a, b) => !!a.pearl - !!b.pearl || (a.rk || 0) - (b.rk || 0) || a.lv - b.lv || raOf(a) - raOf(b))[0]; };
 export function wakeBlock(s, d) {
@@ -306,7 +308,7 @@ export function release(s, d) {
 }
 /** Doublons à libérer sans regret : on garde les `keep` meilleurs de chaque espèce, et tout ce qui a une valeur particulière. */
 export const precious = (s, d, g = guards(s)) => !!(d.fav || d.pearl || d.name || d.relic || raOf(d) === 3 || g.has(d.id) || s.team.includes(d.id));
-export const worthOf = (d) => raOf(d) * 100 + (d.rk || 0) * 60 + d.lv * 6 + d.g[0] + d.g[1] + d.g[2];
+export const worthOf = (d) => raOf(d) * 100 + (d.rk || 0) * 60 + d.lv * 15 + d.g[0] + d.g[1] + d.g[2];
 export function dupes(s, keep = 1) {
   const g = guards(s), by = {}; for (const d of s.dragons) (by[d.sp] ||= []).push(d);
   return Object.values(by).flatMap((l) => l.sort((a, b) => worthOf(b) - worthOf(a)).slice(keep).filter((d) => !precious(s, d, g)));
@@ -382,7 +384,7 @@ export const QUESTS = [
   { t: 'Complète le grimoire', go: 'grimoire', p: T(SPECIES_IDS.length), e: 9999 },
   { t: 'Vaincs Karn, le premier boss', go: 'raid', p: (s) => [s.stars[9] ? 1 : 0, 1], e: 1500 },
   { t: 'Équipe une relique', go: 'relics', p: (s) => [s.dragons.filter((d) => d.relic).length, 1], e: 1500 },
-  { t: 'Éveille un dragon de niveau 10', go: 'dragons', p: (s) => [s.stat.wake || 0, 1], e: 4000 },
+  { t: 'Éveille un dragon de niveau 8', go: 'dragons', p: (s) => [s.stat.wake || 0, 1], e: 4000 },
   { t: 'Libère trois biomes', go: 'raid', p: (s) => [[9, 19, 29].filter((i) => s.stars[i]).length, 3], e: 10000 },
   { t: 'Passe le Cœur au niveau 8', go: 'coeur', p: (s) => [lvOf(s, 'coeur'), 8], e: 25000 },
   { t: 'Termine la campagne', go: 'raid', p: (s) => [wins(s), RAIDS], e: 60000 },
@@ -403,6 +405,8 @@ export function migrate(s) {
   s.stat ||= { fuse: s.fusions, hatch: s.dragons.length - 2, raid: wins(s), star: s.stars.reduce((p, x) => p + x, 0), defend: s.held, boss: s.stars.filter((x, i) => x && STAGES[i].boss).length };
   for (const k of ['feat', 'relics', 'mis', 'skin']) s[k] ||= d[k];
   for (const d of [...s.dragons, ...s.eggs.map((e) => e.d)]) { if (!s.nacre && raOf(d) === 3) d.pearl = true; d.ra = raOf(d); if (!d.pearl) delete d.pearl; } // une version a brièvement retiré la nacre des légendaires : on la leur rend
+  // Passage de l'échelle 1 à 35 à celle de 1 à 10 : le chiffre baisse, jamais la force
+  if (!s.nv) { s.nv = 1; for (const d of [...s.dragons, ...s.eggs.map((e) => e.d)]) { const rk = d.rk || 0; d.lv = Math.min(levelCap(d), lvOfPow((1 + .13 * (d.lv - 1)) * (1 + .15 * rk) / WAKE[rk])); } }
   if (!s.qv) { s.qv = 2; s.quest++; } s.obst ||= []; s.grow ||= s.last + 3e5; // une quête de plus au début ; un terrain déjà habité commence dégagé
   s.trials = TRIALS.map((_, i) => s.trials?.[i] || 0); s.games ||= {};
   for (const e of ['L', 'N']) { s.ess[e] ||= 0; s.pend[e] ||= 0; if (s.stars[STAGES.findIndex((x) => x.gift === e)] && !s.found[e] && !s.eggs.some((x) => x.d.sp === e)) s.eggs.push({ id: s.uid++, d: newDragon(e), until: Date.now() + 6e3, total: 6e3 }); } // raid déjà gagné : l'œuf l'attend

@@ -1,7 +1,7 @@
 // Le cœur du jeu : ce que donne le mélange de deux dragons. Fonctions pures.
 import { RELIC_V, maxRank } from './content.js';
 import { SPECIES_K } from './balance.js';
-import { ELS, SPECIES, SPECIES_IDS, TRAITS, TIER_POWER, ELEMENTS, RARE, raOf, key, accordOf, MASTER } from './data.js';
+import { POW, WAKE, ELS, SPECIES, SPECIES_IDS, TRAITS, TIER_POWER, ELEMENTS, RARE, raOf, key, accordOf, MASTER } from './data.js';
 
 // Part de chaque complexité (1, 2, 3 essences, prisme) selon le nombre d'essences réunies.
 export const SIZE_SHARE = {
@@ -82,7 +82,7 @@ export function breed(a, b, opts, rnd = Math.random) {
 
 export function stats(d) {
   const s = SPECIES[d.sp], avg = (k) => s.els.reduce((p, e) => p + ELEMENTS[e][k], 0) / s.els.length;
-  const m = TIER_POWER[s.tier] * (1 + .13 * (d.lv - 1)) * (1 + .15 * (d.rk || 0)) * (SPECIES_K[d.sp] || 1);
+  const m = TIER_POWER[s.tier] * (d.pw ?? POW[d.lv] * WAKE[d.rk || 0]) * (SPECIES_K[d.sp] || 1);
   const R = (k, f = 1) => (d.relic?.k === k ? RELIC_V[d.relic.r] * f : 0);
   const votes = {};
   for (const e of s.els) votes[ELEMENTS[e].pref] = (votes[ELEMENTS[e].pref] || 0) + 1;
@@ -90,7 +90,7 @@ export function stats(d) {
   const pref = best.length > 1 && best[0][1] === best[1][1] ? 'proche' : best[0][0];
   return {
     hp: Math.round(320 * avg('hp') * m * (1 + .05 * d.g[0]) * (d.trait === 'cuirasse' ? 1.2 : 1) * (1 + R('ecaille', 1.2))),
-    dmg: Math.round(24 * avg('dmg') * m * (1 + RARE[raOf(d)].atk * Math.min(1, .5 + .5 * (d.lv - 1) / 24)) * (1 + .05 * d.g[1]) * (d.trait === 'feroce' ? 1.15 : 1) * (1 + R('croc') + R('manteau', .6))),
+    dmg: Math.round(24 * avg('dmg') * m * (1 + RARE[raOf(d)].atk * Math.min(1, .5 + .5 * (d.q ?? (d.lv - 1) / 9))) * (1 + .05 * d.g[1]) * (d.trait === 'feroce' ? 1.15 : 1) * (1 + R('croc') + R('manteau', .6))),
     spd: 2.1 * avg('spd') * (1 + .04 * d.g[2]) * (d.trait === 'veloce' ? 1.25 : 1),
     rng: avg('rng') * (d.trait === 'perçant' ? 1.25 : 1) * (1 + R('oeil')),
     react: (s.tier === 2 ? MASTER : 1) * (d.trait === 'alchimiste' ? 1.3 : 1) * (1 + R('prisme', 1.5)),
@@ -99,7 +99,7 @@ export function stats(d) {
   };
 }
 /** Attaque au bout de sa vie (dernier niveau, tous ses éveils), sans relique : c'est la rareté qui la décide. */
-export const maxAtk = (d, ra = raOf(d)) => stats({ ...d, ra, lv: 10 + 5 * maxRank(d), rk: maxRank(d), relic: null }).dmg;
+export const maxAtk = (d, ra = raOf(d)) => stats({ ...d, ra, lv: 10, rk: maxRank(d), relic: null }).dmg;
 export const power = (d) => { const s = stats(d); return Math.round(Math.sqrt(s.hp * s.dmg * s.rate) * (.8 + s.spd / 10) / 2); };
 
 /** Mélange du jour : le même pour tout le monde à une date donnée. */

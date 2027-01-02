@@ -97,6 +97,11 @@ test('les obstacles repoussent, sans jamais envahir', () => {
   const c = [...s.buildings, ...s.obst].map((o) => `${o.q},${o.r}`); assert.equal(new Set(c).size, c.length);
   s.obst = []; while (G.freeHex(s) && s.buildings.length < 53) { const h = G.freeHex(s); s.buildings.push({ id: s.uid++, type: 'nid', lv: 1, ...h }); } assert.equal(G.regrow(s), null, 'laisse de la place');
 });
+test('niveaux : de plus en plus longs, un éveil pour 9 puis pour 10, et anciennes parties sans perte de force', () => {
+  const e = (lv, sp = 'B') => G.feedCost(mk(sp, lv)).e; for (let l = 1; l < 9; l++) assert.ok(e(l + 1) > e(l) * 1.5); const sum = (a, b) => { let t = 0; for (let l = a; l < b; l++) t += e(l); return t; };
+  assert.ok(sum(1, 4) < 200 && sum(4, 8) > 10000 && sum(8, 10) > sum(1, 8) * 5); assert.equal(G.feedCost(mk('B', 10)).e, 0);
+  for (const [lv, rk] of [[1, 0], [4, 0], [7, 0], [10, 0], [15, 1], [20, 2], [25, 3], [30, 4], [35, 5]]) { const s = G.fresh(T0); delete s.nv; Object.assign(s.dragons[0], { lv, rk }); const d = G.migrate(JSON.parse(JSON.stringify(s))).dragons[0], old = (1 + .13 * (lv - 1)) * (1 + .15 * rk), now = stats(d).hp / stats({ ...d, lv: 1, rk: 0 }).hp; assert.ok(now > old * .95, `${lv}/${rk} : ${old} puis ${now}`); assert.ok(d.lv <= 8 + Math.min(2, rk)); if (lv === 4) assert.equal(d.lv, 4); }
+});
 test('construction et amélioration', () => {
   const s = G.fresh(T0); s.eclats = 1e5;
   const { b } = G.build(s, 'nid', 3, 0, T0); assert.equal(G.housing(s), 6);
@@ -122,7 +127,7 @@ test('campagne : 60 raids gagnables par l\'escouade attendue, sans mur', () => {
   for (let i = 0; i < 60; i++) if (!STAGES[i].rule) { const p = avg(i); assert.ok(p > .5, `raid ${i + 1} : ${p}`); } // les raids uniques ont leur propre objectif, jugé plus bas
 });
 test('équilibrage : une escouade trop faible ou sans mélange réussit moins bien', () => {
-  let weak = 0, good = 0; for (const L of [16, 26, 36, 46, 56]) { good += avg(L); weak += avg(L, (d) => ({ ...d, lv: Math.max(1, d.lv - 7), rk: 0 })); }
+  let weak = 0, good = 0; for (const L of [16, 26, 36, 46, 56]) { good += avg(L); weak += [1, 2, 3, 4].reduce((p, i) => p + play(squad(L, i, 7), { ...raidSetup(L), seed: i }, i).pct(), 0) / 4; }
   assert.ok(weak < good * .75, `${weak} contre ${good}`);
   const mono = play(Array.from({ length: 9 }, () => mk('R', 10)), raidSetup(35)); assert.ok(mono.stars() < 2);
 });
@@ -138,7 +143,7 @@ test('biomes : bonus, malus et manteau', () => {
 });
 test('éveil, reliques et forge', () => {
   const s = G.fresh(T0); s.eclats = 1e6; ELS.forEach((e) => { s.ess[e] = 999; });
-  const d = s.dragons[0], t = G.addDragon(s, { ...mk('B'), g: [9, 0, 0] }).d; assert.ok(G.wake(s, d).err, 'niveau trop bas'); d.lv = 10; assert.ok(G.feed(s, d).err);
+  const d = s.dragons[0], t = G.addDragon(s, { ...mk('B'), g: [9, 0, 0] }).d; assert.ok(G.wake(s, d).err, 'niveau trop bas'); d.lv = 8; assert.ok(G.feed(s, d).err);
   s.team = [t.id]; assert.ok(G.wake(s, d).err, 'jumeau en escouade protégé'); s.team = [];
   const hp = stats(d).hp, n = s.dragons.length; assert.ok(G.wake(s, d).d); assert.equal(s.dragons.length, n - 1); assert.ok(!s.dragons.includes(t)); assert.equal(d.g[0], 9); assert.ok(stats(d).hp > hp); assert.ok(!G.feed(s, d).err); assert.ok(cleanDragon(d));
   for (let i = 0; i < 3; i++) G.addRelic(s, { k: 'croc', r: 1 }); const { x } = G.forge(s, 'croc', 1); assert.deepEqual([x.r, s.relics.length], [2, 1]);
@@ -205,7 +210,7 @@ test('raretés : elles fixent l\'attaque maximale, l\'espèce seule ne suffit pa
 });
 test('raretés : anciens nacrés promus, sans perte ; validation et surnoms', () => {
   const s = G.fresh(T0); delete s.dragons[0].ra; s.dragons[0].pearl = true; const m = G.migrate(JSON.parse(JSON.stringify(s))); assert.equal(m.dragons[0].ra, 3); assert.equal(m.dragons[1].ra, 1);
-  for (const lv of [1, 10, 25]) assert.ok(power({ ...mk('B', lv), ra: 3 }) >= Math.floor(power(mk('B', lv)) * 1.1) - 1, 'jamais moins fort que l\'ancien nacré');
+  for (const lv of [1, 5, 10]) assert.ok(power({ ...mk('B', lv), ra: 3 }) >= Math.floor(power(mk('B', lv)) * 1.1) - 1, 'jamais moins fort que l\'ancien nacré');
   assert.equal(cleanDragon({ ...mk('B'), ra: 4 }), null); assert.equal(cleanDragon({ ...mk('B'), ra: 2, name: 'Zed' }).name, undefined); assert.equal(cleanDragon({ ...mk('B'), pearl: true }).ra, 3);
   assert.equal(cleanNick('  Petit   Feu '), 'Petit Feu'); assert.equal(cleanNick('<b>x</b>'), null); assert.equal(cleanNick('x'.repeat(15)), null); assert.equal(cleanNick(''), '');
 });
@@ -227,7 +232,7 @@ test('épreuves : règles remplissables, sceau à briser, Mélandrake exclu, gag
   });
   assert.ok(w / k > .6 && w / k < .97, w / k);
   assert.match(ruleBlock(TRIALS[0].rule, [mk('R')]), /Braise, Marée/); assert.ok(ruleBlock(TRIALS[8].rule, [mk('B'), mk('B')]));
-  const B = new Battle({ ...trialSetup(0), army: [{ ...mk('BM', 25), rk: 3 }] }), c = B.core(), hp = c.hp; B.deploy(0, 0, 9.5); B.gauge = GAUGE; B.cast('B', 'O', c.x, c.y); assert.equal(c.hp, hp, 'scellé'); B.gauge = GAUGE; B.cast('B', 'M', c.x, c.y); assert.equal(c.seal.n, 1); B.gauge = GAUGE; B.cast('B', 'M', c.x, c.y); assert.equal(c.seal, null); B.gauge = GAUGE; B.cast('B', 'O', c.x, c.y); assert.ok(c.hp < hp);
+  const B = new Battle({ ...trialSetup(0), army: [{ ...mk('BM', 10), rk: 3 }] }), c = B.core(), hp = c.hp; B.deploy(0, 0, 9.5); B.gauge = GAUGE; B.cast('B', 'O', c.x, c.y); assert.equal(c.hp, hp, 'scellé'); B.gauge = GAUGE; B.cast('B', 'M', c.x, c.y); assert.equal(c.seal.n, 1); B.gauge = GAUGE; B.cast('B', 'M', c.x, c.y); assert.equal(c.seal, null); B.gauge = GAUGE; B.cast('B', 'O', c.x, c.y); assert.ok(c.hp < hp);
 });
 test('épreuves : récompenses, œuf rare une seule fois, épreuve du jour stable', () => {
   const s = G.fresh(T0), a = G.endTrial(s, 0, 3), n = s.eggs.length; assert.ok(a.first && a.relic && n === 1 && s.eggs[0].d.ra === 2); const b = G.endTrial(s, 0, 3); assert.ok(!b.first && !b.egg && s.eggs.length === n && b.e < a.e / 4);
@@ -251,7 +256,7 @@ test('raids uniques : plus de la moitié de la campagne, variés, gagnables par 
   let w = 0; for (const s of U) { let one = 0; for (let j = 0; j < 4; j++) { const q = ruleSquad(s.rule, j + 1, s.L, s.L); assert.equal(ruleBlock(s.rule, q), null, s.name); one += play(q, { ...raidSetup(s.L), seed: j }, j).stars() > 0; } assert.ok(one > 0, `${s.name} jamais gagné`); w += one; } assert.ok(w / U.length / 4 > .75, w / U.length / 4);
 });
 test('raids uniques : captif, pillage, renforts, air toxique et contournement', () => {
-  const at = (k) => STAGES.findIndex((s) => s.rule?.[k]), go = (L, army) => new Battle({ ...raidSetup(L), army }), run = (B, f) => { for (let i = 0; i < 1500 && !B.over; i++) { B.step(1 / 30); B.events.length = 0; f?.(B); } return B; }, big = (sp) => ({ ...mk(sp, 25), rk: 3 });
+  const at = (k) => STAGES.findIndex((s) => s.rule?.[k]), go = (L, army) => new Battle({ ...raidSetup(L), army }), run = (B, f) => { for (let i = 0; i < 1500 && !B.over; i++) { B.step(1 / 30); B.events.length = 0; f?.(B); } return B; }, big = (sp) => ({ ...mk(sp, 10), rk: 3 });
   let B = go(at('captive'), [big('BM')]); const n = B.ents.find((e) => e.captive); assert.ok(n); B.deploy(0, 0, 11.5); n.hp = 1; run(B); assert.ok(B.freed && B.freed.side === 'att');
   B = go(at('loot'), [big('BM')]); assert.ok(B.ents.some((e) => e.prize)); B.ents.forEach((e) => { if (!e.prize) e.hp = 0; }); assert.equal(B.stars(), 0, 'jarres debout'); B.ents.forEach((e) => { e.hp = 0; }); assert.equal(B.stars(), 3);
   B = go(at('spawn'), [big('R')]); B.deploy(0, 0, 11.5); let foes = 0; run(B, () => { foes = Math.max(foes, B.ents.filter((e) => e.d && e.side === 'def' && e.hp > 0).length); }); assert.ok(foes > 0 && foes <= 6);

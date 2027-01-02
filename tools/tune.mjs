@@ -4,7 +4,7 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 import { SPECIES, SPECIES_IDS, ELS, PRIMES, rngFrom } from '../js/data.js';
-import { Battle, enemyBase, GAUGE, raidSetup, trialSetup, plainForce, DAY_LV } from '../js/battle.js';
+import { Battle, grow, enemyBase, GAUGE, raidSetup, trialSetup, plainForce, DAY_LV } from '../js/battle.js';
 import { biomeOf, STAGES, TRIALS, ruleOk, ruleEls } from '../js/content.js';
 import { SPECIES_K, STRENGTH, TRIAL_FORCE, TRIAL_DAY, BASE } from '../js/balance.js';
 
@@ -20,13 +20,13 @@ export function play(army, o, side = 0) {
   return B;
 }
 /** Escouade attendue au raid `level`, sans optimisation particulière. */
-export function squad(level, seed) {
+export function squad(level, seed, down = 0) {
   if (level === 0) return ['B', 'M'].map((sp) => ({ sp, lv: 1, rk: 0, g: [2, 2, 2], trait: 'infatigable' }));
   const rnd = rngFrom(seed * 31 + level), size = Math.min(9, 4 + Math.floor(level / 7)), els = level < 2 ? ['B', 'M', 'S'] : level < 4 ? ['B', 'M', 'S', 'O'] : level < 6 ? ['B', 'M', 'S', 'O', 'G'] : level < 14 ? PRIMES : level < 24 ? ELS.slice(0, 7) : ELS;
   return Array.from({ length: size }, (_, i) => {
     const tier = level < 2 ? (i ? 1 : 2) : level < 8 ? (i % 2 ? 1 : 2) : level < 18 ? (i % 3 ? 2 : 3) : [3, 2, 3, 3, 1, 3, 2, 3, 3][i]; // un pur pour son don, des alliages pour leurs réactions
-    const pool = SPECIES_IDS.filter((s) => SPECIES[s].tier === tier && [...s].every((e) => els.includes(e))), lv = Math.max(1, Math.min(25, Math.round(1 + level * .4)));
-    const g = Math.min(8, 2 + Math.floor(level / 9)); return { sp: pool[Math.floor(rnd() * pool.length)], lv, rk: Math.max(0, Math.ceil((lv - 10) / 5)), g: [g, g, g], trait: 'infatigable', ra: level > 44 && i === 0 ? 3 : level > 11 && i % 3 === 0 ? 2 : 1, ...(level > 12 && { relic: { k: ['croc', 'ecaille', 'prisme'][i % 3], r: Math.min(4, 1 + Math.floor(level / 18)) } }) };
+    const pool = SPECIES_IDS.filter((s) => SPECIES[s].tier === tier && [...s].every((e) => els.includes(e))), lv = Math.max(1, Math.min(25, Math.round(1 + level * .4)) - down);
+    const g = Math.min(8, 2 + Math.floor(level / 9)); return { ...grow({ sp: pool[Math.floor(rnd() * pool.length)] }, lv), g: [g, g, g], trait: 'infatigable', ra: level > 44 && i === 0 ? 3 : level > 11 && i % 3 === 0 ? 2 : 1, ...(level > 12 && { relic: { k: ['croc', 'ecaille', 'prisme'][i % 3], r: Math.min(4, 1 + Math.floor(level / 18)) } }) };
   });
 }
 /** Escouade d'un joueur qui respecte la règle d'une épreuve, avec ce qu'on possède à ce stade. */
@@ -52,7 +52,7 @@ export const uniqScore = (L, force, n = 14) => { let p = 0; for (let j = 0; j < 
 function bisect(f, lo, hi, n) { for (let i = 0; i < n; i++) { const m = Math.sqrt(lo * hi); if (f(m)) lo = m; else hi = m; } return Math.sqrt(lo * hi); }
 /** Force de base qu'une escouade d'une seule espèce peut détruire à 60 %. */
 function worth(id) {
-  const lv = 8, army = Array.from({ length: 5 }, () => ({ sp: id, lv, rk: 0, g: [4, 4, 4], trait: 'infatigable' }));
+  const lv = 8, army = Array.from({ length: 5 }, () => ({ ...grow({ sp: id }, lv), g: [4, 4, 4], trait: 'infatigable' }));
   return [12, 17, 23, 34].reduce((p, L) => p * bisect((k) => [0, 1, 2].reduce((s, i) => s + play(army, { base: enemyBase(L), force: k }, i).pct(), 0) / 3 > .6, .05, 6, 7), 1) ** .25;
 }
 if (!isMainThread) { parentPort.on('message', ([k, x]) => parentPort.postMessage(k === 'sp' ? worth(x) : k === 'ep' ? bisect((m) => trialScore(x[0], m * plainForce(x[1] ?? TRIALS[x[0]].L), x[1] ? 10 : 16, { L: x[1] }) > 2, .04, 6, 7) : k === 'raid' && STAGES[x].rule ? bisect((m) => uniqScore(x, m) > (STAGES[x].boss ? 2 : 2.15), .04, 5, 8) : bisect((m) => score(x, m) > goal(x), .04, 5, 9))); }

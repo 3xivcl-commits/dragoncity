@@ -134,12 +134,12 @@ export const RELIC_IDS = Object.keys(RELICS);
 // Les rangs simples s'éveillent plus souvent, leurs jumeaux étant plus faciles à trouver : au bout du compte, un pur vaut une trinité.
 const RANKS = [0, 5, 4, 3, 3];
 export const MAX_RANK = 5, maxRank = (d) => RANKS[SPECIES[d.sp].tier];
-export const levelCap = (d) => 10 + 5 * (d.rk || 0);
+export const levelCap = (d) => 8 + Math.min(2, d.rk || 0);
 
 // ---------- Missions et exploits, fondés sur des compteurs cumulés ----------
 export const COUNTERS = ['fuse', 'hatch', 'raid', 'star', 'defend', 'feed', 'react', 'build', 'cast', 'boss', 'duel', 'rare', 'relic', 'wake', 'trial', 'game', 'pearl'];
-const DAY = [['fuse', 4, 'Réalise 4 fusions'], ['hatch', 3, 'Fais éclore 3 œufs'], ['raid', 3, 'Remporte 3 raids'], ['defend', 1, 'Repousse une incursion'], ['feed', 5, 'Nourris 5 fois tes dragons'], ['react', 80, 'Déclenche 80 réactions'], ['cast', 4, 'Lance 4 résonances'], ['game', 2, 'Joue à 2 mini-jeux'], ['trial', 1, 'Réussis une épreuve']];
-const WEEK = [['raid', 20, 'Remporte 20 raids'], ['fuse', 30, 'Réalise 30 fusions'], ['defend', 7, 'Repousse 7 incursions'], ['react', 800, 'Déclenche 800 réactions'], ['build', 4, 'Achève 4 travaux'], ['feed', 40, 'Nourris 40 fois tes dragons']];
+const DAY = [['fuse', 4, 'Réalise 4 fusions'], ['hatch', 3, 'Fais éclore 3 œufs'], ['raid', 3, 'Remporte 3 raids'], ['defend', 1, 'Repousse une incursion'], ['feed', 3, 'Nourris 3 fois tes dragons'], ['react', 80, 'Déclenche 80 réactions'], ['cast', 4, 'Lance 4 résonances'], ['game', 2, 'Joue à 2 mini-jeux'], ['trial', 1, 'Réussis une épreuve']];
+const WEEK = [['raid', 20, 'Remporte 20 raids'], ['fuse', 30, 'Réalise 30 fusions'], ['defend', 7, 'Repousse 7 incursions'], ['react', 800, 'Déclenche 800 réactions'], ['build', 4, 'Achève 4 travaux'], ['feed', 20, 'Nourris 20 fois tes dragons']];
 export const FEATS = [
   ['fuse', 'Alchimiste', 'fusions', [10, 60, 300]], ['raid', 'Conquérant', 'raids gagnés', [10, 60, 250]], ['star', 'Sans pitié', 'étoiles de campagne', [30, 90, 180]],
   ['defend', 'Rempart', 'incursions repoussées', [5, 30, 120]], ['react', 'Résonant', 'réactions', [200, 3000, 20000]], ['boss', 'Tueur de rois', 'boss vaincus', [1, 6, 30]],

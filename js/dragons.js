@@ -36,7 +36,7 @@ export const boxOf = (id, v) => VUES[artOf(id)][v];
 export const sizeOf = (id) => (SIZE[artOf(id)] || 1.3) * [0, 1, 1.06, 1.13, 1.28][SPECIES[id].tier];
 
 /** Taille selon le niveau : petit à la naissance, adulte au niveau 10, géant au niveau 25 après ses éveils. */
-export const growth = (lv = 1) => (lv < 10 ? .7 + .3 * ((lv - 1) / 9) ** .8 : 1 + .2 * Math.min(1, (lv - 10) / 15));
+export const growth = (lv = 1) => .7 + .5 * ((Math.min(10, lv) - 1) / 9) ** .9;
 
 // ---------- Chargement ----------
 const imgs = {}; let ping = 0;

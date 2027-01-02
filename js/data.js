@@ -98,6 +98,10 @@ export const elName = (k) => (ELEMENTS[k] || FUSED[k]).name;
 
 /** Un dragon est bébé jusqu'au niveau 3, adulte à partir du niveau 4 : il peut alors avoir des petits. */
 export const ADULT = 4;
+// Dix niveaux, trois temps : bébé jusqu'à 4 (début), adulte de 4 à 8 (milieu), puis 9 et 10 tout à la fin, un éveil ouvrant chacun d'eux.
+export const TOP_LV = 10, POW = [0, 1, 1.15, 1.32, 1.5, 1.75, 2.05, 2.4, 2.8, 3.4, 4.12], WAKE = [1, 1.15, 1.3, 1.45, 1.85, 2.3];
+/** Niveau affiché d'une force donnée. */
+export const lvOfPow = (p) => { let n = 1; while (n < TOP_LV && POW[n] < p * .97) n++; return n; };
 const sp = (name, txt) => ({ name, txt });
 const RAW = {
   B: sp('Braisillon', 'La cendre se réchauffe là où il a dormi.'),

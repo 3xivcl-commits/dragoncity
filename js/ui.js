@@ -122,7 +122,7 @@ export class UI {
     }
   }
   /** Taille du dragon dans sa fiche : elle suit son niveau, et glisse quand il vient d'en gagner un. */
-  #grown({ sp, lv }) { const to = growth(+lv) / growth(25), k = sp + this.view?.arg, g = this.grown; if (g?.k !== k) this.grown = { k, v: to }; else g.v += (to - g.v) * (calm ? 1 : .12); return this.grown.v; }
+  #grown({ sp, lv }) { const to = growth(+lv) / growth(10), k = sp + this.view?.arg, g = this.grown; if (g?.k !== k) this.grown = { k, v: to }; else g.v += (to - g.v) * (calm ? 1 : .12); return this.grown.v; }
   /** Des images viennent d'arriver : on redessine les vignettes. */
   art() { for (const r of ['#panel', '#battle', '#overlay']) this.paint($(r)); }
   live(t) { if (this.view) this.paint($('#panel'), t, true); if (!$('#overlay').hidden) this.paint($('#overlay'), t, true); }
@@ -264,9 +264,9 @@ export class UI {
       <p><b>${TRAITS[d.trait].name}</b> : ${TRAITS[d.trait].txt.toLowerCase()}. En raid, il vise ${PREFS[st.pref]}.</p><h3>Gènes ${ask('genes')}</h3>${genes(d)}
       <p class="role">${role(d.sp)}</p>${this.accord(d.sp)}${s.tier > 1 ? `<h3>Réactions en combat ${ask('reactions')}</h3><div>${reactionsOf(d.sp).slice(0, s.tier === 4 ? 15 : 3).map((r) => `<p><b>${REACTIONS[r].name}</b> : <span class="muted">${REACTIONS[r].txt}</span></p>`).join('')}</div>` : '<p class="muted">Un pur marque sa cible de son essence. Une autre essence par-dessus déclenche la réaction.</p>'}
       <h3>Relique</h3>${d.relic ? relic(d.relic, `<button class="btn alt" data-act="bare:${d.id}">Retirer</button>`) : `<button class="btn alt" data-act="open:relics:${d.id}">Équiper une relique (${this.S.relics.length})</button>`}
-      ${rk < maxRank(d) ? `<h3>Éveil ${ask('niveaux')}</h3>${this.tip('eveil', 'Un jumeau de la même espèce se fond en lui : +15 % de vie et d\'attaque, 5 niveaux de plus, et le meilleur des deux.')}<p class="muted">Coût : ${n(w.e)} éclats et ${w.s} de chaque essence.${no ? ` ${no}` : ''}</p><button class="btn red" data-act="wake:${d.id}" ${no ? 'disabled' : ''}>Éveiller</button>` : ''}
+      ${rk < maxRank(d) ? `<h3>Éveil ${ask('niveaux')}</h3>${this.tip('eveil', 'Un jumeau de la même espèce se fond en lui : +15 % de vie et d\'attaque, un niveau de plus jusqu\'à 10, et le meilleur des deux.')}<p class="muted">Coût : ${n(w.e)} éclats et ${w.s} de chaque essence.${no ? ` ${no}` : ''}</p><button class="btn red" data-act="wake:${d.id}" ${no ? 'disabled' : ''}>Éveiller</button>` : ''}
       <div class="row"><button class="btn alt" data-act="mixWith:${d.id}">Au creuset</button><button class="btn alt" data-act="fav:${d.id}">${I.lock}${d.fav ? 'Retirer le cadenas' : 'Protéger'}</button><button class="btn alt" data-act="release:${d.id}">Libérer contre des essences</button></div>`,
-      f: `<button class="btn big" data-act="feed:${d.id}" ${full ? 'disabled' : ''}>${full ? (rk < maxRank(d) ? 'Niveau maximal : éveille-le' : 'Niveau maximal') : `<span>Nourrir : ${n(c.e)} ${I.gem} et ${c.s} de chaque ${s.tier < 4 ? raw(d.sp) : 'essence'}</span>`}</button>` };
+      f: `<button class="btn big" data-act="feed:${d.id}" ${full ? 'disabled' : ''}>${full ? (d.lv < 10 ? `Éveille-le pour passer au niveau ${d.lv + 1}` : 'Niveau maximal') : `<span>Nourrir : ${n(c.e)} ${I.gem} et ${c.s} de chaque ${s.tier < 4 ? raw(d.sp) : 'essence'}</span>`}</button>` };
   }
   nick(id) { const v = cleanNick($('#d-name')?.value); if (v === null) return this.no('14 caractères au plus : lettres, chiffres, espaces, tirets.'); const d = this.D(id); if (v) d.name = v; else delete d.name; this.app.save(); document.activeElement?.blur(); this.draw(); this.toast(v ? `Ton ${SPECIES[d.sp].name} s'appelle maintenant ${v}.` : 'Surnom retiré.'); }
   feed(id) { const d = this.D(id), r = G.feed(this.S, d); if (r.err) return this.no(r.err); this.app.sound('coin'); if (d.lv === ADULT) { this.toast(`${d.name || SPECIES[d.sp].name} est adulte : il peut maintenant avoir des petits.`); this.app.sound('hatch'); } this.app.save(); this.draw(); this.hud(); }
