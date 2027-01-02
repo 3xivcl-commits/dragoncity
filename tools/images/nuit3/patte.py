@@ -32,8 +32,8 @@ def sur(q,A,C,m,o=.5):                # pose avec une ombre de contact
 def main(pouce,fond,milieu,devant):   # du plus loin au plus près ; chaque doigt : (attache, angle, longueur, largeur, écrasement)
     q=base.copy();A=np.zeros_like(pa);d=lambda c:pose(base,ta,(622,899),*c)
     q,A=sur(q,A,*d(pouce),o=0);q,A=sur(q,A,*d(fond));q,A=sur(q,A,base,pa,.3);q,A=sur(q,A,*d(milieu));q,A=sur(q,A,*d(devant));return np.dstack([q,A*255])
-MAIN_FOND=main(((588,896),0,-.72,.78,.95),((636,893),-24,.94,.88),((628,904),-7,1.02,.86),((601,905),36,1.,1.12,.56))
-MAIN_DEVANT=main(((631,874),-44,.84,.8,.95),((632,901),-10,.92,.86),((619,908),8,.96,.86),((595,906),48,1.,1.12,.56))
+MAIN_FOND=main(((595,895),30,-.76,.8,.95),((636,893),-24,.94,.88),((628,904),-7,1.02,.86),((601,905),36,1.,1.12,.56))
+MAIN_DEVANT=main(((629,873),-30,.73,.77,.95),((632,901),-10,.92,.86),((619,908),8,.96,.86),((595,906),48,1.,1.12,.56))
 def patte(q,pied,pts,wr,z,ton,haut,fondu,voile=None):
     # pts : (y, centre, largeur) ; wr : poignet (x,y) ; z : taille du pied
     global Lm
