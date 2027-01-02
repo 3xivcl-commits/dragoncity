@@ -20,11 +20,22 @@ for l in ([(643,262),(668,262),(668,279),(660,284),(652,283),(644,280)],):
 garde=q;q=src.copy();comble([(582,877),(593,877),(593,896),(583,895)]);base=q;q=garde
 Y,X=np.mgrid[:1024,:1024].astype(float)
 ech=lambda t,sx,sy:np.stack([nd.map_coordinates(t[...,c],[sy,sx],order=1) for c in range(t.shape[2])],-1)
-pa=P([(560,826),(608,826),(612,845),(621,860),(634,875),(645,877),(660,875),(675,884),(688,893),(700,916),(674,909),(660,901),(674,925),(655,919),(640,918),(625,921),(608,917),(597,909),(589,897),(583,884),(573,864),(566,850)],.7)
+# main : paume, puis trois doigts en éventail (fond, milieu, devant) et l'ergot derrière
+pa=P([(560,826),(608,826),(612,845),(621,860),(634,872),(645,882),(645,900),(632,913),(612,915),(598,909),(589,897),(583,884),(573,864),(566,850)],.8)
 ta=P([(609,902),(613,891),(622,883),(634,879),(648,883),(657,892),(663,901),(674,925),(656,919),(640,919),(624,921),(614,915)],.8)
-dx,dy=-37,5;ta2=np.roll(ta,(dy,dx),(0,1));to=np.roll(base,(dy,dx),(0,1))
-om=np.clip(nd.gaussian_filter(np.roll(ta2,(1,5),(0,1)),4),0,1)
-pq=base*(1-.5*om*(1-ta2))[...,None];pq=pq*(1-ta2[...,None])+to*ta2[...,None];pied=np.dstack([pq,np.maximum(pa,ta2)*255])
+er=P([(642,901),(649,896),(660,901),(674,925),(656,919),(642,918)],.6)
+def pose(c,m,p0,p1,ang,zx,zy=None):   # tourne autour de p0 (source), pose en p1
+    zy=zy or zx;t=np.radians(ang);x=X-p1[0];y=Y-p1[1];u=(x*np.cos(t)+y*np.sin(t))/zx+p0[0];v=(-x*np.sin(t)+y*np.cos(t))/zy+p0[1]
+    return ech(c,u,v),nd.map_coordinates(m,[v,u],order=1)
+def sur(q,A,C,m,o=.5):                # pose avec une ombre de contact
+    h=np.clip(nd.gaussian_filter(m,4.5)*1.3,0,1)*(1-m)*A;q=q*(1-o*h)[...,None];return q*(1-m[...,None])+C*m[...,None],np.maximum(A,m)
+pq=base.copy();A=np.zeros_like(pa)
+pq,A=sur(pq,A,*pose(base,er,(643,909),(568,853),88,.62,.72),o=0)
+pq,A=sur(pq,A,*pose(base,ta,(622,899),(634,882),-22,.98,.9))
+pq,A=sur(pq,A,base,pa,.3)
+pq,A=sur(pq,A,*pose(base,ta,(622,899),(629,899),12,1.))
+pq,A=sur(pq,A,*pose(base,ta,(622,899),(604,902),54,.82,.98))
+pied=np.dstack([pq,A*255])
 def patte(q,pts,wr,z,ton,haut,fondu,voile=None):
     # pts : (y, centre, largeur) ; wr : poignet (x,y) ; z : taille du pied
     global Lm
@@ -36,7 +47,7 @@ def patte(q,pts,wr,z,ton,haut,fondu,voile=None):
     B=T*np.array([66,80,99])*(1-.2*t)*omb
     ba=np.clip((1-np.abs(u))*w/1.6,0,1)*np.clip((Y-haut)/fondu,0,1)*np.clip((wr[1]+14-Y)/20,0,1)
     F=F[...,:3]*np.array([1.3,1.3,1.27]);v=1 if voile is None else voile(Y)[...,None]
-    if voile is not None:ba=ba*libre;fa=fa*libre
+    if voile is not None:ba=ba*libre;fa=fa*np.where(Y>770,1,libre)
     q=q*(1-ba[...,None])+B*ton*v*ba[...,None];return q*(1-fa[...,None])+F*ton*v*fa[...,None]
 ombre=lambda q,x,y,r:q*(1-.35*np.exp(-(((X-x)/r)**2+((Y-y)/8)**2))*(q[...,0]>70))[...,None]
 # patte droite : effacer l'ancienne (sombre, sous le ventre), dessiner la fine derrière le ventre
