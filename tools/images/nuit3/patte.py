@@ -29,14 +29,12 @@ def pose(c,m,p0,p1,ang,zx,zy=None,ky=1):   # tourne autour de p0 (source), pose 
     return ech(c,u,v),nd.map_coordinates(m,[v,u],order=1)
 def sur(q,A,C,m,o=.5):                # pose avec une ombre de contact
     h=np.clip(nd.gaussian_filter(m,4.5)*1.3,0,1)*(1-m)*A;q=q*(1-o*h)[...,None];return q*(1-m[...,None])+C*m[...,None],np.maximum(A,m)
-pq=base.copy();A=np.zeros_like(pa)
-pq,A=sur(pq,A,*pose(base,ta,(622,899),(588,896),0,-.72,.78,.95),o=0)
-pq,A=sur(pq,A,*pose(base,ta,(622,899),(636,893),-24,.94,.88))
-pq,A=sur(pq,A,base,pa,.3)
-pq,A=sur(pq,A,*pose(base,ta,(622,899),(628,904),-7,1.02,.86))
-pq,A=sur(pq,A,*pose(base,ta,(622,899),(601,905),36,1.,1.12,.56))
-pied=np.dstack([pq,A*255])
-def patte(q,pts,wr,z,ton,haut,fondu,voile=None):
+def main(pouce,fond,milieu,devant):   # du plus loin au plus près ; chaque doigt : (attache, angle, longueur, largeur, écrasement)
+    q=base.copy();A=np.zeros_like(pa);d=lambda c:pose(base,ta,(622,899),*c)
+    q,A=sur(q,A,*d(pouce),o=0);q,A=sur(q,A,*d(fond));q,A=sur(q,A,base,pa,.3);q,A=sur(q,A,*d(milieu));q,A=sur(q,A,*d(devant));return np.dstack([q,A*255])
+MAIN_FOND=main(((588,896),0,-.72,.78,.95),((636,893),-24,.94,.88),((628,904),-7,1.02,.86),((601,905),36,1.,1.12,.56))
+MAIN_DEVANT=main(((631,874),-44,.84,.8,.95),((632,901),-10,.92,.86),((619,908),8,.96,.86),((595,906),48,1.,1.12,.56))
+def patte(q,pied,pts,wr,z,ton,haut,fondu,voile=None):
     # pts : (y, centre, largeur) ; wr : poignet (x,y) ; z : taille du pied
     global Lm
     sx=583+(X-wr[0])/z;sy=838+(Y-wr[1])/z;F=ech(pied,sx,sy);fa=F[...,3]/255*np.clip((Y-(wr[1]-10))/18,0,1)
@@ -48,7 +46,7 @@ def patte(q,pts,wr,z,ton,haut,fondu,voile=None):
     ba=np.clip((1-np.abs(u))*w/1.6,0,1)*np.clip((Y-haut)/fondu,0,1)*np.clip((wr[1]+14-Y)/20,0,1)
     F=F[...,:3]*np.array([1.3,1.3,1.27]);v=1 if voile is None else voile(Y)[...,None]
     if voile is not None:ba=ba*libre;fa=fa*np.where(Y>770,1,libre)
-    sol=wr[1]+72*z;ct=np.clip(nd.gaussian_filter(np.roll(fa,5,0),4)*1.25,0,1)*np.clip((Y-sol+22)/22,0,1)*(1-fa)
+    sol=wr[1]+72*z;ct=np.clip(nd.gaussian_filter(np.roll(fa,5,0),4)*1.25,0,1)*np.clip((Y-sol+48)/30,0,1)*(1-fa)
     q=q*(1-.62*ct)[...,None]
     q=q*(1-ba[...,None])+B*ton*v*ba[...,None];return q*(1-fa[...,None])+F*ton*v*fa[...,None]
 ombre=lambda q,x,y,r:q*(1-.35*np.exp(-(((X-x)/r)**2+((Y-y)/8)**2))*(q[...,0]>70))[...,None]
@@ -62,8 +60,8 @@ libre=nd.gaussian_filter(vieux*1.,.7);libre=np.clip(libre*1.3,0,1)
 for l,f in (([(512,838),(548,838),(600,905),(600,925),(512,915)],3.),([(528,762),(556,758),(556,815),(528,815)],1.)):
     m=P(l,f)[...,None];q=q*(1-m)+f2*m
 q=ombre(q,640,922,70)
-q=patte(q,[(684,611,58),(735,614,58),(775,613,53),(805,610,46),(838,604,40),(860,604,40)],(604,836),.9,.8,660,10,lambda y:np.clip(.22+.78*(y-715)/130,.22,1))
+q=patte(q,MAIN_FOND,[(684,611,58),(735,614,58),(775,613,53),(805,610,46),(838,604,40),(860,604,40)],(604,836),.9,.8,660,10,lambda y:np.clip(.22+.78*(y-715)/130,.22,1))
 q=ombre(q,535,942,72)
-q=patte(q,[(636,508,80),(664,499,72),(700,500,64),(745,508,63),(775,509,62),(805,501,53),(832,491,48),(860,489,51),(880,489,51)],(485,858),.94,1,626,46)
+q=patte(q,MAIN_DEVANT,[(636,508,80),(664,499,72),(700,500,64),(745,508,63),(775,509,62),(805,501,53),(832,491,48),(860,489,51),(880,489,51)],(485,858),.94,1,626,46)
 I=Image.fromarray(np.clip(q,0,255).astype('uint8'));I.save(N+'GN.webp',quality=95)
 W=Image.new('RGB',(1700,850));W.paste(I.resize((850,850)),(0,0));W.paste(I.crop((400,560,800,960)).resize((850,850),3),(850,0));W.save(S+'o.png')
