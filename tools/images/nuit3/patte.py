@@ -32,8 +32,8 @@ def sur(q,A,C,m,o=.5):                # pose avec une ombre de contact
 def main(pouce,fond,milieu,devant):   # du plus loin au plus près ; chaque doigt : (attache, angle, longueur, largeur, écrasement)
     q=base.copy();A=np.zeros_like(pa);d=lambda c:pose(base,ta,(622,899),*c)
     q,A=sur(q,A,*d(pouce),o=0);q,A=sur(q,A,*d(fond));q,A=sur(q,A,base,pa,.3);q,A=sur(q,A,*d(milieu));q,A=sur(q,A,*d(devant));return np.dstack([q,A*255])
-MAIN_FOND=main(((595,895),30,-.76,.8,.95),((636,893),-24,.94,.88),((628,904),-7,1.02,.86),((601,905),36,1.,1.12,.56))
-MAIN_DEVANT=main(((629,873),-30,.73,.77,.95),((632,901),-10,.92,.86),((619,908),8,.96,.86),((595,906),48,1.,1.12,.56))
+MAIN_FOND=main(((590,902),12,-.7,.8,.95),((636,893),-24,.94,.88),((629,904),-7,1.02,.86),((607,906),30,1.,1.1,.56))
+MAIN_DEVANT=main(((640,885),-44,.72,.78,.95),((634,904),-4,.9,.86),((617,911),14,.94,.86),((594,908),52,1.,1.12,.56))
 def patte(q,pied,pts,wr,z,ton,haut,fondu,voile=None):
     # pts : (y, centre, largeur) ; wr : poignet (x,y) ; z : taille du pied
     global Lm
@@ -60,7 +60,7 @@ libre=nd.gaussian_filter(vieux*1.,.7);libre=np.clip(libre*1.3,0,1)
 for l,f in (([(512,838),(548,838),(600,905),(600,925),(512,915)],3.),([(528,762),(556,758),(556,815),(528,815)],1.)):
     m=P(l,f)[...,None];q=q*(1-m)+f2*m
 q=ombre(q,640,922,70)
-q=patte(q,MAIN_FOND,[(684,611,58),(735,614,58),(775,613,53),(805,610,46),(838,604,40),(860,604,40)],(604,836),.9,.8,660,10,lambda y:np.clip(.22+.78*(y-715)/130,.22,1))
+q=patte(q,MAIN_FOND,[(684,611,58),(735,614,58),(775,613,53),(805,613,46),(838,610,40),(860,610,40)],(610,836),.9,.8,660,10,lambda y:np.clip(.22+.78*(y-715)/130,.22,1))
 q=ombre(q,535,942,72)
 q=patte(q,MAIN_DEVANT,[(636,508,80),(664,499,72),(700,500,64),(745,508,63),(775,509,62),(805,501,53),(832,491,48),(860,489,51),(880,489,51)],(485,858),.94,1,626,46)
 I=Image.fromarray(np.clip(q,0,255).astype('uint8'));I.save(N+'GN.webp',quality=95)
