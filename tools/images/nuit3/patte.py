@@ -24,17 +24,17 @@ ech=lambda t,sx,sy:np.stack([nd.map_coordinates(t[...,c],[sy,sx],order=1) for c 
 pa=P([(560,826),(608,826),(612,845),(621,860),(634,872),(645,882),(645,900),(632,913),(612,915),(598,909),(589,897),(583,884),(573,864),(566,850)],.8)
 ta=P([(609,902),(613,891),(622,883),(634,879),(648,883),(657,892),(663,901),(674,925),(656,919),(640,919),(624,921),(614,915)],.8)
 er=P([(642,901),(649,896),(660,901),(674,925),(656,919),(642,918)],.6)
-def pose(c,m,p0,p1,ang,zx,zy=None):   # tourne autour de p0 (source), pose en p1
-    zy=zy or zx;t=np.radians(ang);x=X-p1[0];y=Y-p1[1];u=(x*np.cos(t)+y*np.sin(t))/zx+p0[0];v=(-x*np.sin(t)+y*np.cos(t))/zy+p0[1]
+def pose(c,m,p0,p1,ang,zx,zy=None,ky=1):   # tourne autour de p0 (source), pose en p1
+    zy=zy or zx;t=np.radians(ang);x=X-p1[0];y=(Y-p1[1])/ky;u=(x*np.cos(t)+y*np.sin(t))/zx+p0[0];v=(-x*np.sin(t)+y*np.cos(t))/zy+p0[1]
     return ech(c,u,v),nd.map_coordinates(m,[v,u],order=1)
 def sur(q,A,C,m,o=.5):                # pose avec une ombre de contact
     h=np.clip(nd.gaussian_filter(m,4.5)*1.3,0,1)*(1-m)*A;q=q*(1-o*h)[...,None];return q*(1-m[...,None])+C*m[...,None],np.maximum(A,m)
 pq=base.copy();A=np.zeros_like(pa)
 pq,A=sur(pq,A,*pose(base,er,(643,909),(568,853),88,.62,.72),o=0)
-pq,A=sur(pq,A,*pose(base,ta,(622,899),(634,882),-22,.98,.9))
+pq,A=sur(pq,A,*pose(base,ta,(622,899),(637,893),-24,1.,.88))
 pq,A=sur(pq,A,base,pa,.3)
-pq,A=sur(pq,A,*pose(base,ta,(622,899),(629,899),12,1.))
-pq,A=sur(pq,A,*pose(base,ta,(622,899),(604,902),54,.82,.98))
+pq,A=sur(pq,A,*pose(base,ta,(622,899),(628,904),-7,1.02,.86))
+pq,A=sur(pq,A,*pose(base,ta,(622,899),(601,905),36,1.,1.12,.56))
 pied=np.dstack([pq,A*255])
 def patte(q,pts,wr,z,ton,haut,fondu,voile=None):
     # pts : (y, centre, largeur) ; wr : poignet (x,y) ; z : taille du pied
@@ -48,6 +48,8 @@ def patte(q,pts,wr,z,ton,haut,fondu,voile=None):
     ba=np.clip((1-np.abs(u))*w/1.6,0,1)*np.clip((Y-haut)/fondu,0,1)*np.clip((wr[1]+14-Y)/20,0,1)
     F=F[...,:3]*np.array([1.3,1.3,1.27]);v=1 if voile is None else voile(Y)[...,None]
     if voile is not None:ba=ba*libre;fa=fa*np.where(Y>770,1,libre)
+    sol=wr[1]+72*z;ct=np.clip(nd.gaussian_filter(np.roll(fa,5,0),4)*1.25,0,1)*np.clip((Y-sol+22)/22,0,1)*(1-fa)
+    q=q*(1-.62*ct)[...,None]
     q=q*(1-ba[...,None])+B*ton*v*ba[...,None];return q*(1-fa[...,None])+F*ton*v*fa[...,None]
 ombre=lambda q,x,y,r:q*(1-.35*np.exp(-(((X-x)/r)**2+((Y-y)/8)**2))*(q[...,0]>70))[...,None]
 # patte droite : effacer l'ancienne (sombre, sous le ventre), dessiner la fine derrière le ventre
