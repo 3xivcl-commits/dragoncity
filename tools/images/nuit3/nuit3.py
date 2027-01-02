@@ -1,4 +1,5 @@
 # CF_ACCOUNT_ID=... python3 nuit3.py DOSSIER [lot ...] : peint les corrections demandées (saute ce qui existe déjà)
+# Rosegel, Aimantaure, Quartzile (src/SG OR GR), Thermidrac, Voltanguille : dessin de base, rien à peindre
 # lots : retouche, pose, refaire (ordre de priorité), puis apex IMAGE_DE_BRAISILLON_CHOISIE
 import os, sys, importlib.util
 from concurrent.futures import ThreadPoolExecutor
@@ -8,14 +9,9 @@ G = (7, 11, 17)
 K = "Retouch this picture lightly. Keep everything exactly as it is: the same dragon, same pose, same head, same bright colors, %s. Blend all parts smoothly with natural shading. Detailed polished 3D game art. Plain flat background of the same color."
 AILES = '; it stands on four legs, and two open wings grow from its back, one on each side'
 RETOUCHE = {
- 'B': 'dark red body, two big bright red wings, grey plated belly, lava cracks, flame on the tail. The head is an elegant noble dragon head covered in fine red scales: long narrow snout, sharp brow ridges, small fangs, two long black horns swept back, short spikes along the jaw, a flame mane behind the horns',
- 'SG': 'pink roses over the skin, ice thorns, icy blue wings; one smooth belly of wide pink horizontal plates, rounded at the bottom',
- 'OR': 'dark metal skin, glowing purple horns, purple wings; one smooth belly of wide dark grey horizontal plates, rounded at the bottom',
- 'GR': 'grey stone skin, pink and blue crystals, pink wings; one smooth belly of wide light grey horizontal plates, rounded at the bottom',
  'MR': 'cracked brown mud skin, catfish whiskers, blue wings, light blue plated belly, thick tail that tapers to a pointed tip',
  'R': 'rocky brown scales, small orange wings' + AILES, 'SR': 'bark brown scales, green moss, green wings' + AILES,
- 'GL': 'white scales, golden belly, ice horns, blue feather wings' + AILES, 'RL': 'white scales, crystals on the back, glowing golden wings' + AILES,
- 'GN': 'dark blue scales, white mane, icy horns, dark wings with frosty edges' + AILES}
+ 'GL': 'white scales, golden belly, ice horns, blue feather wings' + AILES, 'RL': 'white scales, crystals on the back, glowing golden wings' + AILES,}
 F = "The same dragon character as in the picture, same head, same colors, in a new pose, three quarter view from the front, body turned toward the viewer. %s Detailed polished 3D game art, entire creature inside the frame with wide margin, plain flat %s background."
 q = "It stands proudly on four strong legs, chest facing the viewer, head turned to the right. Two big symmetrical wings are wide open on the left and on the right side of the body, both completely visible. One tail curves out on the left. "
 s = "Its long body stands upright at the front, then lies on the ground in one simple open S curve going to the left, getting thinner and thinner until one pointed tail tip, completely visible. "
@@ -23,11 +19,14 @@ POSE = {
  'M': (s + 'Turquoise scales, orange belly plates, pink and violet fins on the head, a fan shaped fin at the tail tip.', 'light grey'),
  'L': (s + 'Golden scales, cream belly, two wide open golden wings, two arms with claws.', 'dark blue'),
  'MN': (s + 'Dark navy scales with glowing cyan spots, cyan belly, two wide open cyan wings, two arms with claws.', 'light grey'),
- 'GN': (q + 'Dark wings with frosty white edges, white mane, dark blue scales.', 'dark burgundy'),
  'R': (q + 'Small orange wings, rocky brown scales, stones on the back.', 'light grey'), 'SR': (q + 'Green wings, brown bark scales, green moss.', 'light grey'),
  'GL': (q + 'Light blue feather wings, white scales, golden belly.', 'dark burgundy'), 'RL': (q + 'Glowing golden wings, white scales, crystals on the back.', 'dark blue')}
 R = "3D game character render of a fantasy dragon, three quarter view facing right. %s Belly of wide horizontal reptile plates. Elegant dragon head with a long narrow snout. Detailed polished 3D game art, entire creature inside the frame with wide margin, plain flat %s background."
 REFAIRE = {
+ 'B': [(R % ("A powerful fire dragon standing upright, deep crimson scales, two huge bright red wings spread wide on both sides, two strong arms with claws, two legs, dark grey belly, glowing lava cracks on the shoulders and thighs, one long tail ending in a flame. The head: two long black horns swept straight back, small fangs, sharp brow ridges, spikes along the jaw, a mane of fire running down the neck.", 'light grey'), None),
+       ("The same crimson fire dragon as in the picture, same body, same pose, same red wings, same lava cracks and flame tail. Its head has two long black horns swept straight back, a long narrow snout, sharp brow ridges, small fangs, a mane of fire down the neck. Detailed polished 3D game art, plain flat light grey background.", 'B0')],
+ 'GN': [(R % ("An elegant blizzard night dragon, dark midnight blue scales, thick snow white mane around the neck, two long pale ice horns, two huge dark wings with frosty white edges spread wide on both sides, two arms with claws, two legs, one long tail with a white furry tip, glowing white eyes.", 'dark burgundy'), None),
+        (F % (q + 'Dark wings with frosty white edges, thick white mane, dark blue scales, ice horns, all four paws flat on the ground.', 'dark burgundy'), 'GN0')],
  'ML': [("Keep this same pearl white dragon with rainbow pastel scales, long antler-like horns, pink ears, and the big rainbow fins along the tail. Its long ribbon body floats in one clean continuous S curve, same thickness, solid all along, from the neck to one thin tail tip. Four small clawed legs: two at the front under the chest, two at the back. Detailed polished 3D game art, plain flat dark blue background.", 'ML0')],
  'N': [(R % ("A black and purple bat dragon, sleek night predator. Its two arms are its two huge wings, as in a bat: each wing ends at the wrist with a clawed hand resting on the ground, and the violet membrane stretches from the long fingers to the flank. It crouches on two back legs and its two wing hands, four limbs in total. Glowing white eyes, long curved horns, torn membrane edges, thin whip tail.", 'light grey'), None),
        ("The same dark purple dragon as in the picture with a fiercer head: longer horns, glowing white eyes, row of spikes on the neck, black scales with violet glow, torn bat wings wide open, a clawed hand at each wing wrist, two back legs, long whip tail. Detailed polished 3D game art, plain flat light grey background.", 'N0')],
