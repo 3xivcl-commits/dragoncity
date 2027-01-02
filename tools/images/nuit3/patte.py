@@ -14,36 +14,43 @@ comble([(480,764),(500,758),(500,806),(484,800)]);comble([(497,790),(535,786),(5
 
 w=(np.abs(src-np.array([92,44,46])).sum(2)<26)*1.;w=nd.binary_erosion(w>0,iterations=3)*1.;k=nd.gaussian_filter(w,12)+1e-6
 fd=np.stack([nd.gaussian_filter(src[...,c]*w,12)/k for c in range(3)],-1)
-for l in ([(643,262),(668,262),(668,279),(660,284),(652,283),(644,280)],[(524,845),(546,845),(549,902),(524,902)]):
+for l in ([(643,262),(668,262),(668,279),(660,284),(652,283),(644,280)],):
     m=P(l,1.)[...,None];q=q*(1-m)+fd*m
-# patte avant proche = la patte droite, même contour, agrandie de Z
+# pattes avant fines, trois griffes : un même pied et une même forme pour les deux
 garde=q;q=src.copy();comble([(582,877),(593,877),(593,896),(583,895)]);base=q;q=garde
 Y,X=np.mgrid[:1024,:1024].astype(float)
-plein=nd.binary_opening((np.abs(src-fd).sum(2)>34)|(np.abs(src-np.array([92,44,46])).sum(2)>60),iterations=1)
-ys=np.arange(690,862);G=[];D=[]
-for y in ys:
-    r=plein[y];x=590 if y>=765 else 640
-    while r[x]:x+=1
-    D.append(x-1);x=590
-    while r[x]:x-=1
-    G.append(x+1 if y>=765 else np.nan)
-G=np.array(G,float);D=np.array(D,float);G[np.isnan(G)]=G[~np.isnan(G)][0]
-print([(int(y),int(g),int(d)) for y,g,d in zip(ys[::12],G[::12],D[::12])])
-Z=1.1;wx,wy=497,862;tx=lambda x:wx+(x-583)*Z;ty=lambda y:wy+(y-838)*Z
-pied=P([(560,826),(608,826),(612,845),(621,860),(634,875),(645,877),(660,875),(675,884),(688,893),(700,916),(674,909),(660,901),(674,925),(655,919),(640,918),(625,921),(608,917),(597,909),(589,897),(583,884),(573,864),(562,868),(559,856),(563,848)],.7)
-sx=583+(X-wx)/Z;sy=838+(Y-wy)/Z
-ech=lambda sx,sy:np.stack([nd.map_coordinates(base[...,c],[sy,sx],order=1) for c in range(3)],-1)
-F=ech(sx,sy)*np.array([1.3,1.3,1.27]);fa=nd.map_coordinates(pied,[sy,sx],order=1)*np.clip((Y-(wy-10))/18,0,1)
-yy=np.r_[[618,640,664],ty(ys)];g=np.interp(Y[:,0],yy,np.r_[[484,473,462],tx(G)]);d=np.interp(Y[:,0],yy,np.r_[[556,560,563],tx(D)])
-g=nd.gaussian_filter1d(g,4)[:,None];d=nd.gaussian_filter1d(d,4)[:,None];u=np.clip((X-(g+d)/2)/((d-g)/2),-1.3,1.3)
-T=ech(405+u*36,655+(Y-620)*.62);T=T/np.maximum(nd.gaussian_filter(T,(14,14,0)),1)
-t=np.clip((Y-640)/210,0,1)[...,None];om=(1.08-.52*np.abs(u+.15)**2.2)[...,None]
-B=T*np.array([66,80,99])*(1-.2*t)*np.clip(om,.42,1.1)
-ba=np.clip((1-np.abs(u))*((d-g)/2)/1.6,0,1)*np.clip((Y-622)/50,0,1)*np.clip((wy+14-Y)/20,0,1)
-ba=np.where(np.abs(u)>=1,0,ba)
-o=np.exp(-(((X-545)/80)**2+((Y-956)/9)**2));q=q*(1-.35*o*(q[...,0]>70))[...,None]
-q=q*(1-ba[...,None])+B*ba[...,None];q=q*(1-fa[...,None])+F*fa[...,None]
-z=np.s_[690:930,592:705];dr=nd.binary_erosion(plein,iterations=1)[z]&(fa[z]<.01)&(ba[z]<.01)
-print('patte droite inchangée :',np.abs(q-src).max(2)[z][dr].max())
+ech=lambda t,sx,sy:np.stack([nd.map_coordinates(t[...,c],[sy,sx],order=1) for c in range(t.shape[2])],-1)
+pa=P([(560,826),(608,826),(612,845),(621,860),(634,875),(645,877),(660,875),(675,884),(688,893),(700,916),(674,909),(660,901),(674,925),(655,919),(640,918),(625,921),(608,917),(597,909),(589,897),(583,884),(573,864),(566,850)],.7)
+ta=P([(609,902),(613,891),(622,883),(634,879),(648,883),(657,892),(663,901),(674,925),(656,919),(640,919),(624,921),(614,915)],.8)
+dx,dy=-37,5;ta2=np.roll(ta,(dy,dx),(0,1));to=np.roll(base,(dy,dx),(0,1))
+om=np.clip(nd.gaussian_filter(np.roll(ta2,(1,5),(0,1)),4),0,1)
+pq=base*(1-.5*om*(1-ta2))[...,None];pq=pq*(1-ta2[...,None])+to*ta2[...,None];pied=np.dstack([pq,np.maximum(pa,ta2)*255])
+def patte(q,pts,wr,z,ton,haut,fondu,voile=None):
+    # pts : (y, centre, largeur) ; wr : poignet (x,y) ; z : taille du pied
+    global Lm
+    sx=583+(X-wr[0])/z;sy=838+(Y-wr[1])/z;F=ech(pied,sx,sy);fa=F[...,3]/255*np.clip((Y-(wr[1]-10))/18,0,1)
+    pts=np.array(pts,float);li=lambda j:nd.gaussian_filter1d(np.interp(Y[:,0],pts[:,0],pts[:,j]),7)[:,None]
+    c,w=li(1),li(2)/2;u=np.clip((X-c)/w,-1.3,1.3)
+    T=ech(base,406+u*27,655+(Y-pts[0,0])*.55);T=T/np.maximum(nd.gaussian_filter(T,(14,14,0)),1)
+    t=np.clip((Y-pts[0,0])/(wr[1]-pts[0,0]),0,1)[...,None];omb=np.clip(1.08-.52*np.abs(u+.15)**2.2,.42,1.1)[...,None]
+    B=T*np.array([66,80,99])*(1-.2*t)*omb
+    ba=np.clip((1-np.abs(u))*w/1.6,0,1)*np.clip((Y-haut)/fondu,0,1)*np.clip((wr[1]+14-Y)/20,0,1)
+    F=F[...,:3]*np.array([1.3,1.3,1.27]);v=1 if voile is None else voile(Y)[...,None]
+    if voile is not None:ba=ba*libre;fa=fa*libre
+    q=q*(1-ba[...,None])+B*ton*v*ba[...,None];return q*(1-fa[...,None])+F*ton*v*fa[...,None]
+ombre=lambda q,x,y,r:q*(1-.35*np.exp(-(((X-x)/r)**2+((Y-y)/8)**2))*(q[...,0]>70))[...,None]
+# patte droite : effacer l'ancienne (sombre, sous le ventre), dessiner la fine derrière le ventre
+som=nd.gaussian_filter(src.mean(2),.8)<88
+zone=P([(541,758),(563,758),(580,751),(600,738),(620,720),(640,696),(646,684),(665,684),(712,880),(712,934),(541,934)],0)>.5
+loin=(np.abs(src-fd).sum(2)>20)|plein if 'plein' in globals() else (np.abs(src-np.array([92,44,46])).sum(2)>30)
+vieux=zone&((Y>766)|nd.binary_dilation(som,iterations=2)|(X>645));vieux=nd.binary_dilation(vieux,iterations=2)&((Y>766)|(X>645)|(som|((np.abs(src-np.array([92,44,46])).sum(2)<70))))
+m=nd.gaussian_filter(vieux*1.,.8)[...,None];bg=np.array([91,44,46.]);f2=np.where((np.abs(fd-bg).sum(2)<14)[...,None],fd,bg);q=q*(1-m)+f2*m
+libre=nd.gaussian_filter(vieux*1.,.7);libre=np.clip(libre*1.3,0,1)
+for l,f in (([(512,838),(548,838),(600,905),(600,925),(512,915)],3.),([(528,762),(556,758),(556,815),(528,815)],1.)):
+    m=P(l,f)[...,None];q=q*(1-m)+f2*m
+q=ombre(q,640,922,70)
+q=patte(q,[(684,611,58),(735,614,58),(775,613,53),(805,607,46),(838,598,40),(860,597,40)],(597,838),.9,.8,660,10,lambda y:np.clip(.22+.78*(y-715)/130,.22,1))
+q=ombre(q,535,942,72)
+q=patte(q,[(636,508,80),(664,499,72),(700,500,64),(745,508,63),(775,509,62),(805,503,53),(832,494,45),(860,490,43),(880,490,43)],(490,858),.94,1,626,46)
 I=Image.fromarray(np.clip(q,0,255).astype('uint8'));I.save(N+'GN.webp',quality=95)
-W=Image.new('RGB',(1700,850));W.paste(I.resize((850,850)),(0,0));W.paste(I.crop((300,500,750,950+0)).resize((850,850),3),(850,0));W.save(S+'o.png')
+W=Image.new('RGB',(1700,850));W.paste(I.resize((850,850)),(0,0));W.paste(I.crop((400,560,800,960)).resize((850,850),3),(850,0));W.save(S+'o.png')

@@ -54,4 +54,4 @@ Dessins (trois quarts) dans `tools/images/encours` ; `_A` et `_B` quand il y a d
 - Nuit 3 prête : `tools/images/nuit3/nuit3.py DOSSIER` (retouche, pose, refaire, puis apex). Thermidrac (`src/BG`) et Voltanguille (`src/MO`) : premier dessin repris tel quel. Page de choix : `tools/images/page`.
 - Après avoir vu les montages : Rosegel, Aimantaure, Quartzile reprennent leur dessin de base (`nuit3/src/SG OR GR`, seuls tétons et nombril effacés, ne plus toucher au torse). Montages de Braisillon et Blizzombre refusés (trop d'erreurs) : repeints de zéro dans le lot `refaire`, à lancer en premier.
 - Blizzombre : l'utilisateur adore le montage, seules les pattes étaient à refaire. Corrigé à la main (`nuit3/src/GN`, `patte.py`) : plus de redessin complet, seulement une retouche légère, et garder le montage si elle n'apporte rien.
-- Blizzombre, patte avant gauche : copie du contour de la droite ; ne jamais modifier la patte droite (remise à l'identique).
+- Blizzombre, pattes avant (dernière demande) : fines, même forme des deux côtés, trois griffes chacune (`nuit3/src/GN`).

@@ -10,7 +10,7 @@ K = "Retouch this picture lightly. Keep everything exactly as it is: the same dr
 AILES = '; it stands on four legs, and two open wings grow from its back, one on each side'
 RETOUCHE = {
  'MR': 'cracked brown mud skin, catfish whiskers, blue wings, light blue plated belly, thick tail that tapers to a pointed tip',
- 'GN': 'dark blue scales, white mane, icy horns, dark wings with frosty edges, four straight legs with four paws flat on the ground' + AILES,
+ 'GN': 'dark blue scales, white mane, icy horns, dark wings with frosty edges, two slender front legs with exactly three claws each, four paws flat on the ground' + AILES,
  'R': 'rocky brown scales, small orange wings' + AILES, 'SR': 'bark brown scales, green moss, green wings' + AILES,
  'GL': 'white scales, golden belly, ice horns, blue feather wings' + AILES, 'RL': 'white scales, crystals on the back, glowing golden wings' + AILES,}
 F = "The same dragon character as in the picture, same head, same colors, in a new pose, three quarter view from the front, body turned toward the viewer. %s Detailed polished 3D game art, entire creature inside the frame with wide margin, plain flat %s background."
